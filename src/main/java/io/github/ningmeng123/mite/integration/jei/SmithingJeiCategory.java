@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.integration.jei;
 
 import io.github.ningmeng123.mite.curse.PlayerCurses;
 import io.github.ningmeng123.mite.curse.R196Curse;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import java.math.BigDecimal;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -39,10 +40,12 @@ public final class SmithingJeiCategory implements IRecipeCategory<SmithingJeiRec
     @Override public void setRecipe(IRecipeLayoutBuilder builder, SmithingJeiRecipe recipe, IFocusGroup focuses) {
         builder.addInputSlot(7, 14).setStandardSlotBackground().addItemStacks(recipe.templates());
         builder.addInputSlot(35, 14).setStandardSlotBackground().addItemStacks(recipe.bases());
-        builder.addInputSlot(63, 14).setStandardSlotBackground().addItemStacks(recipe.additions())
-                .addRichTooltipCallback((slot, tooltip) -> tooltip.add(Component.translatable("jei.mite.material_upgrade_inventory")));
-        builder.addOutputSlot(129, 14).setOutputSlotBackground().addItemStack(recipe.output())
-                .addRichTooltipCallback((slot, tooltip) -> tooltip.add(Component.translatable("jei.mite.material_upgrade_preservation")));
+        var addition = builder.addInputSlot(63, 14).setStandardSlotBackground().addItemStacks(recipe.additions());
+        var output = builder.addOutputSlot(129, 14).setOutputSlotBackground().addItemStack(recipe.output());
+        if (!(recipe.output().getItem() instanceof PhantomBladeItem)) {
+            addition.addRichTooltipCallback((slot, tooltip) -> tooltip.add(Component.translatable("jei.mite.material_upgrade_inventory")));
+            output.addRichTooltipCallback((slot, tooltip) -> tooltip.add(Component.translatable("jei.mite.material_upgrade_preservation")));
+        }
         var minimum = recipe.minimumTable();
         var compatible = minimum.compatibleTables();
         builder.addSlot(RecipeIngredientRole.CATALYST, 7, 39).setStandardSlotBackground()
@@ -65,7 +68,12 @@ public final class SmithingJeiCategory implements IRecipeCategory<SmithingJeiRec
     @Override public void draw(SmithingJeiRecipe recipe, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
         arrow.draw(graphics, 95, 15);
         drawFit(graphics, Component.translatable("jei.mite.material_upgrade_table", recipe.minimumTable().block().getName()), 29, 43);
-        drawFit(graphics, Component.translatable("jei.mite.material_upgrade_ingots", recipe.additions().getFirst().getCount()), 5, 62);
+        if (recipe.output().getItem() instanceof PhantomBladeItem) {
+            int blocks = recipe.additions().isEmpty() ? 1 : 2;
+            drawFit(graphics, Component.translatable("jei.mite.phantom_blade_blocks", blocks, recipe.bases().getFirst().getHoverName()), 5, 62);
+        } else {
+            drawFit(graphics, Component.translatable("jei.mite.material_upgrade_ingots", recipe.additions().getFirst().getCount()), 5, 62);
+        }
         var player = Minecraft.getInstance().player;
         int level = player == null ? 0 : player.experienceLevel;
         boolean clumsy = player != null && PlayerCurses.has(player, R196Curse.CLUMSINESS);

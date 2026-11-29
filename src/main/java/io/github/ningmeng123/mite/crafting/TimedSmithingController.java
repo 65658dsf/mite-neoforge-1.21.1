@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
 public final class TimedSmithingController {
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final ThreadLocal<Completion> COMPLETING = new ThreadLocal<>();
-    private record Prepared(SmithingMenu menu, RecipeHolder<SmithingRecipe> recipe, ItemStack result, int ingots,
+    private record Prepared(SmithingMenu menu, RecipeHolder<SmithingRecipe> recipe, ItemStack result, int additionCount,
             SmithingTableTier table) {}
     private static final class Session {
         final Prepared prepared;
@@ -62,12 +62,13 @@ public final class TimedSmithingController {
         return menu instanceof SmithingMenu && MaterialUpgradeRequirements.usesTemplate(menu.getSlot(SmithingMenu.TEMPLATE_SLOT).getItem());
     }
 
-    public static boolean previewAllowed(SmithingMenu menu) {
+    public static boolean previewAllowed(SmithingMenu menu, @Nullable RecipeHolder<SmithingRecipe> recipe) {
         if (!applies(menu)) return true;
+        if (recipe == null) return false;
         ItemStack result = menu.getSlot(SmithingMenu.RESULT_SLOT).getItem();
         if (!allowedAtTable(SmithingTableTier.current(menu), result)) return false;
-        int required = MaterialUpgradeRequirements.ingots(result);
-        return required > 0 && menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).getItem().getCount() >= required;
+        int required = MaterialUpgradeRequirements.additionCount(recipe.value(), result);
+        return menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).getItem().getCount() >= required;
     }
 
     private static Prepared prepare(ServerPlayer player, AbstractContainerMenu menu) {
@@ -79,11 +80,11 @@ public final class TimedSmithingController {
         ItemStack result = recipe.get().value().assemble(input, player.level().registryAccess());
         SmithingTableTier table = SmithingTableTier.current(smithing);
         if (!allowedAtTable(table, result)) return null;
-        int ingots = MaterialUpgradeRequirements.ingots(result);
-        if (ingots <= 0 || input.addition().getCount() < ingots
+        int additionCount = MaterialUpgradeRequirements.additionCount(recipe.get().value(), result);
+        if (input.addition().getCount() < additionCount
                 || !result.isItemEnabled(player.level().enabledFeatures())
                 || !ItemStack.matches(result, menu.getSlot(SmithingMenu.RESULT_SLOT).getItem())) return null;
-        return new Prepared(smithing, recipe.get(), result, ingots, table == null ? SmithingTableTier.VANILLA : table);
+        return new Prepared(smithing, recipe.get(), result, additionCount, table == null ? SmithingTableTier.VANILLA : table);
     }
 
     private static boolean allowedAtTable(@Nullable SmithingTableTier table, ItemStack result) {
@@ -162,7 +163,7 @@ public final class TimedSmithingController {
         Prepared prepared = prepare(player, player.containerMenu);
         if (prepared == null || player.level() != session.level || prepared.menu() != session.prepared.menu()
                 || !prepared.recipe().id().equals(session.prepared.recipe().id())
-                || prepared.ingots() != session.prepared.ingots()
+                || prepared.additionCount() != session.prepared.additionCount()
                 || !ItemStack.matches(prepared.result(), session.prepared.result())
                 || !TimedCraftingController.matches(session.inputs, inputs(prepared.menu()))
                 || !canUseTable(player, prepared.menu())) {
@@ -239,9 +240,12 @@ public final class TimedSmithingController {
         if (completion == null || !completion.claimed || completion.session.prepared.menu() != menu) return false;
         if (slot == SmithingMenu.TEMPLATE_SLOT) completion.validated = TimedCraftingController.matches(completion.session.inputs, inputs(menu));
         if (!completion.validated) return false;
-        ItemStack ingredient = menu.getSlot(slot).getItem();
-        ingredient.shrink(slot == SmithingMenu.ADDITIONAL_SLOT ? completion.session.prepared.ingots() : 1);
-        menu.getSlot(slot).set(ingredient);
+        int count = slot == SmithingMenu.ADDITIONAL_SLOT ? completion.session.prepared.additionCount() : 1;
+        if (count > 0) {
+            ItemStack ingredient = menu.getSlot(slot).getItem();
+            ingredient.shrink(count);
+            menu.getSlot(slot).set(ingredient);
+        }
         return true;
     }
 
@@ -250,7 +254,7 @@ public final class TimedSmithingController {
         if (completion == null || !completion.claimed || !completion.validated || completion.session.prepared.menu() != menu) return;
         for (int slot = 0; slot < 3; slot++) {
             ItemStack expected = completion.session.inputs.get(slot).copy();
-            expected.shrink(slot == SmithingMenu.ADDITIONAL_SLOT ? completion.session.prepared.ingots() : 1);
+            expected.shrink(slot == SmithingMenu.ADDITIONAL_SLOT ? completion.session.prepared.additionCount() : 1);
             if (!ItemStack.matches(expected, menu.getSlot(slot).getItem())) return;
         }
         completion.committed = true;

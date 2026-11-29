@@ -1,27 +1,16 @@
 {
-  "type": "mite:phantom_blade",
-  "category": "equipment",
-  "group": "mite_phantom_blades",
-  "key": {
-    "C": [
-      {
-        "item": "mite:iron_phantom_blade"
-      },
-      {
-        "item": "mite:ancient_metal_phantom_blade"
-      }
-    ],
-    "S": {
-      "item": "mite:mithril_sword"
-    }
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "mite:mithril_block"
   },
-  "pattern": [
-    "SSS",
-    "SCS",
-    "SSS"
-  ],
+  "base": {
+    "item": "mite:mithril_block"
+  },
   "result": {
     "count": 1,
     "id": "mite:mithril_phantom_blade"
+  },
+  "template": {
+    "item": "mite:equipment_upgrade_smithing_template"
   }
 }

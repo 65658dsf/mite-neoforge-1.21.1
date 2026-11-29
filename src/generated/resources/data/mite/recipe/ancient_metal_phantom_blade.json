@@ -1,22 +1,14 @@
 {
-  "type": "mite:phantom_blade",
-  "category": "equipment",
-  "group": "mite_phantom_blades",
-  "key": {
-    "C": {
-      "item": "mite:iron_phantom_blade"
-    },
-    "S": {
-      "item": "mite:ancient_metal_sword"
-    }
+  "type": "minecraft:smithing_transform",
+  "addition": [],
+  "base": {
+    "item": "mite:ancient_metal_block"
   },
-  "pattern": [
-    "SSS",
-    "SCS",
-    "SSS"
-  ],
   "result": {
     "count": 1,
     "id": "mite:ancient_metal_phantom_blade"
+  },
+  "template": {
+    "item": "mite:equipment_upgrade_smithing_template"
   }
 }

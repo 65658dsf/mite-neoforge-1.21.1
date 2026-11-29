@@ -60,7 +60,7 @@ public final class CraftingProgressOverlay {
         var template = menu.getSlot(SmithingMenu.TEMPLATE_SLOT).getItem();
         var base = menu.getSlot(SmithingMenu.BASE_SLOT).getItem();
         var addition = menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).getItem();
-        if (level == null || !MaterialUpgradeRequirements.usesTemplate(template) || base.isEmpty() || addition.isEmpty()) return;
+        if (level == null || !MaterialUpgradeRequirements.usesTemplate(template) || base.isEmpty()) return;
         for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
             var recipe = holder.value();
             if (!recipe.isTemplateIngredient(template) || !recipe.isBaseIngredient(base) || !recipe.isAdditionIngredient(addition)) continue;
@@ -75,9 +75,10 @@ public final class CraftingProgressOverlay {
                 event.getGuiGraphics().drawCenteredString(Minecraft.getInstance().font, label, x, y, 0xFFFF7070);
                 return;
             }
-            int required = MaterialUpgradeRequirements.ingots(result);
+            int required = MaterialUpgradeRequirements.additionCount(recipe, result);
             int available = addition.getCount();
-            var label = Component.translatable("screen.mite.smithing_ingredients", addition.getHoverName(), available, required);
+            var label = required == 0 ? Component.translatable("screen.mite.smithing_empty_addition")
+                    : Component.translatable("screen.mite.smithing_ingredients", addition.getHoverName(), available, required);
             event.getGuiGraphics().drawCenteredString(Minecraft.getInstance().font, label, x, y,
                     available < required ? 0xFFFF7070 : 0xFFFFFFFF);
             return;

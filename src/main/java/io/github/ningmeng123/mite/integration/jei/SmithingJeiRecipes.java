@@ -31,12 +31,12 @@ public final class SmithingJeiRecipes {
                     || !holder.value().isTemplateIngredient(template)) continue;
             ItemStack output = holder.value().getResultItem(level.registryAccess());
             if (output.isEmpty()) continue;
-            int required = MaterialUpgradeRequirements.ingots(output);
+            int required = MaterialUpgradeRequirements.additionCount(holder.value(), output);
             var templates = Arrays.stream(ingredients.mite$templateIngredient().getItems()).map(ItemStack::copy).toList();
             var bases = Arrays.stream(ingredients.mite$baseIngredient().getItems()).map(ItemStack::copy).toList();
             var additions = Arrays.stream(ingredients.mite$additionIngredient().getItems())
                     .map(stack -> stack.copyWithCount(required)).toList();
-            if (templates.isEmpty() || bases.isEmpty() || additions.isEmpty()) continue;
+            if (templates.isEmpty() || bases.isEmpty() || (required > 0 && additions.isEmpty())) continue;
             pages.add(new SmithingJeiRecipe(holder, templates, bases, additions, output,
                     MaterialUpgradeRequirements.difficulty(output)));
             originals.add(holder);

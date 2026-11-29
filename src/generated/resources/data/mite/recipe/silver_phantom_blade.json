@@ -1,22 +1,16 @@
 {
-  "type": "mite:phantom_blade",
-  "category": "equipment",
-  "group": "mite_phantom_blades",
-  "key": {
-    "C": {
-      "item": "mite:silver_block"
-    },
-    "S": {
-      "item": "mite:silver_sword"
-    }
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "mite:silver_block"
   },
-  "pattern": [
-    "SSS",
-    "SCS",
-    "SSS"
-  ],
+  "base": {
+    "item": "mite:silver_block"
+  },
   "result": {
     "count": 1,
     "id": "mite:silver_phantom_blade"
+  },
+  "template": {
+    "item": "mite:equipment_upgrade_smithing_template"
   }
 }

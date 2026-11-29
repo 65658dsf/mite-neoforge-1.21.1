@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.mixin;
 import io.github.ningmeng123.mite.crafting.MaterialEquipmentUpgrade;
 import io.github.ningmeng123.mite.crafting.MaterialUpgradeRequirements;
 import io.github.ningmeng123.mite.item.EquipmentQuality;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
@@ -21,8 +22,9 @@ public abstract class QualitySmithingMixin {
     private void mite$requireCompleteUpgradeMaterials(SmithingRecipeInput input, Level level,
             CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && MaterialUpgradeRequirements.usesTemplate(input.template())) {
-            ItemStack result = ((SmithingTransformRecipe)(Object)this).getResultItem(level.registryAccess());
-            if (input.addition().getCount() < MaterialUpgradeRequirements.ingots(result)) cir.setReturnValue(false);
+            SmithingTransformRecipe recipe = (SmithingTransformRecipe)(Object)this;
+            ItemStack result = recipe.getResultItem(level.registryAccess());
+            if (input.addition().getCount() < MaterialUpgradeRequirements.additionCount(recipe, result)) cir.setReturnValue(false);
         }
     }
 
@@ -31,7 +33,11 @@ public abstract class QualitySmithingMixin {
             CallbackInfoReturnable<ItemStack> cir) {
         ItemStack result = cir.getReturnValue();
         if (!result.isEmpty() && input.template().is(MiteUpgradeTemplates.UPGRADE_TEMPLATE.get())) {
-            cir.setReturnValue(MaterialEquipmentUpgrade.assemble(input.base(), result.getItem()));
+            if (result.getItem() instanceof PhantomBladeItem) {
+                cir.setReturnValue(((SmithingTransformRecipe)(Object)this).getResultItem(registries).copy());
+            } else {
+                cir.setReturnValue(MaterialEquipmentUpgrade.assemble(input.base(), result.getItem()));
+            }
             return;
         }
         EquipmentQuality.preserve(input.base(), result);

@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_previous_core_or_block": {
+    "has_metal_block": {
       "conditions": {
         "items": [
           {
-            "items": "mite:copper_phantom_blade"
+            "items": "minecraft:iron_block"
           }
         ]
       },
@@ -14,7 +14,7 @@
   },
   "requirements": [
     [
-      "has_previous_core_or_block"
+      "has_metal_block"
     ]
   ],
   "rewards": {

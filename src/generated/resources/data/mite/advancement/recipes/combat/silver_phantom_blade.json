@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_previous_core_or_block": {
+    "has_metal_block": {
       "conditions": {
         "items": [
           {
@@ -14,7 +14,7 @@
   },
   "requirements": [
     [
-      "has_previous_core_or_block"
+      "has_metal_block"
     ]
   ],
   "rewards": {

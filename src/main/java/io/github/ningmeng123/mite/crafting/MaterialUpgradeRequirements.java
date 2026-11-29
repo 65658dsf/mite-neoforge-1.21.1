@@ -5,6 +5,7 @@ import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat;
 import io.github.ningmeng123.mite.furnace.EquipmentRecycling;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
 import io.github.ningmeng123.mite.rules.MaterialUpgradeCostRules;
 import java.io.InputStreamReader;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import net.minecraft.world.item.AnimalArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.SmithingRecipe;
 
 /** Shared material requirements for server smithing, previews and optional addons. @author NingMeng123 */
 public final class MaterialUpgradeRequirements {
@@ -23,6 +25,13 @@ public final class MaterialUpgradeRequirements {
 
     public static boolean usesTemplate(ItemStack template) {
         return template.is(MiteUpgradeTemplates.UPGRADE_TEMPLATE.get());
+    }
+
+    public static int additionCount(SmithingRecipe recipe, ItemStack result) {
+        if (result.getItem() instanceof PhantomBladeItem) {
+            return recipe.isAdditionIngredient(ItemStack.EMPTY) ? 0 : 1;
+        }
+        return ingots(result);
     }
 
     public static int ingots(ItemStack result) {

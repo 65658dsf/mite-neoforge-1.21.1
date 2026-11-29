@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.crafting.MaterialUpgradeRequirements;
 import io.github.ningmeng123.mite.crafting.SmithingTableTier;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRules;
 import io.github.ningmeng123.mite.integration.jei.SmithingJeiRecipes;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -26,8 +27,9 @@ public final class SmithingJeiGameTests {
         helper.assertValueEqual(index.originals().size(), index.recipes().size(), "Only replaced native pages are hidden");
         boolean helmet = false;
         int ancientMetalPages = 0;
+        int singleBlockBlades = 0;
         for (var page : index.recipes()) {
-            int required = MaterialUpgradeRequirements.ingots(page.output());
+            int required = MaterialUpgradeRequirements.additionCount(page.source().value(), page.output());
             helper.assertTrue(page.additions().stream().allMatch(stack -> stack.getCount() == required),
                     "Every displayed alternative requires the full target-material cost");
             helper.assertTrue(page.additions().stream().allMatch(stack -> required <= stack.getMaxStackSize()),
@@ -38,7 +40,11 @@ public final class SmithingJeiGameTests {
                     "Displayed timing matches the server at level zero and default quality");
             var template = page.templates().getFirst().copy();
             var base = page.bases().getFirst().copy();
-            var addition = page.additions().getFirst().copy();
+            var addition = page.additions().isEmpty() ? ItemStack.EMPTY : page.additions().getFirst().copy();
+            if (page.output().getItem() instanceof PhantomBladeItem && required == 0) {
+                helper.assertTrue(page.additions().isEmpty(), "Single-block blades display a blank right slot");
+                singleBlockBlades++;
+            }
             helper.assertTrue(page.source().value().matches(new SmithingRecipeInput(template, base, addition), helper.getLevel()),
                     "The full-cost JEI example matches its real native recipe");
             if (required > 1) {
@@ -76,6 +82,7 @@ public final class SmithingJeiGameTests {
         }
         helper.assertTrue(helmet, "The full-cost mithril helmet example is part of the loaded catalog");
         helper.assertTrue(ancientMetalPages >= 20, "The loaded catalog displays the fixed cost for all ancient metal equipment families");
+        helper.assertValueEqual(singleBlockBlades, 2, "Both one-block phantom blade recipes appear in JEI");
         helper.succeed();
     }
 }
