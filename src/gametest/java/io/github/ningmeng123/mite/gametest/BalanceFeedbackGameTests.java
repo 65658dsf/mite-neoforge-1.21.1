@@ -86,7 +86,7 @@ public final class BalanceFeedbackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void adultMeatCountsRemainGuaranteedEvenWhenIllOrAfterMassiveFall(GameTestHelper h) {
+    public static void healthyAdultMeatCountsRemainGuaranteedAfterMassiveFall(GameTestHelper h) {
         for (Animal animal : ANIMALS) {
             boolean[] found = new boolean[4];
             for (int draw = 0; draw < 48; draw++) {
@@ -95,7 +95,7 @@ public final class BalanceFeedbackGameTests {
                 mob.setNoAi(true);
                 ((AgeableMob)mob).setAge(0);
                 h.getLevel().addFreshEntity(mob);
-                SourceVanillaMobLoot.setLivestockNeeds(mob, 0F, 0F, 0F);
+                SourceVanillaMobLoot.setLivestockNeeds(mob, 1F, 1F, 1F);
                 mob.getPersistentData().putBoolean("mite_massive_fall_031", true);
                 mob.getRandom().setSeed(draw * 104729L);
                 List<ItemStack> drops = new ArrayList<>();
@@ -110,7 +110,7 @@ public final class BalanceFeedbackGameTests {
                 finally { NeoForge.EVENT_BUS.unregister(listener); mob.discard(); }
                 int meat = drops.stream().filter(stack -> stack.is(animal.meat())).mapToInt(ItemStack::getCount).sum();
                 if (animal.type() == EntityType.CHICKEN) {
-                    h.assertValueEqual(meat, 1, "Adult chicken always drops exactly one meat even when ill or after a massive fall");
+                    h.assertValueEqual(meat, 1, "A healthy adult chicken drops exactly one meat after a massive fall");
                     continue;
                 }
                 h.assertTrue(meat >= 1 && meat <= 3, animal.type() + " adult meat is always within the three equal outcomes");

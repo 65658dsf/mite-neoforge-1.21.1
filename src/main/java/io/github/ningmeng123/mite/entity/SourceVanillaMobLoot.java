@@ -169,18 +169,18 @@ public final class SourceVanillaMobLoot {
             emit(mob,Items.BONE,reduced(mob,random.nextInt(3),recent));
         } else if (type==EntityType.COW || type==EntityType.MOOSHROOM) {
             emit(mob,Items.LEATHER,random.nextInt(3)+1);
-            emit(mob,cooked?Items.COOKED_BEEF:Items.BEEF,random.nextInt(3)+1);
+            if (well(mob)) emit(mob,cooked?Items.COOKED_BEEF:Items.BEEF,random.nextInt(3)+1);
         } else if (type==EntityType.PIG) {
             // The native installed saddle return is kept in dropEquipment, once, outside few-items suppression.
-            emit(mob,cooked?Items.COOKED_PORKCHOP:Items.PORKCHOP,random.nextInt(3)+1);
+            if (well(mob)) emit(mob,cooked?Items.COOKED_PORKCHOP:Items.PORKCHOP,random.nextInt(3)+1);
         } else if (type==EntityType.SHEEP) {
             Sheep sheep=(Sheep)mob;
             if(!sheep.isSheared() && !cooked && random.nextInt(2)==0) emit(mob,item("minecraft:"+sheep.getColor().getName()+"_wool"),1);
-            emit(mob,cooked?Items.COOKED_MUTTON:Items.MUTTON,random.nextInt(3)+1);
+            if (well(mob)) emit(mob,cooked?Items.COOKED_MUTTON:Items.MUTTON,random.nextInt(3)+1);
             if(random.nextInt(2)==0) emit(mob,Items.LEATHER,1);
         } else if (type==EntityType.CHICKEN) {
             if(!cooked) emit(mob,Items.FEATHER,feathers(mob));
-            emit(mob,cooked?Items.COOKED_CHICKEN:Items.CHICKEN,1);
+            if (well(mob)) emit(mob,cooked?Items.COOKED_CHICKEN:Items.CHICKEN,1);
         } else if (type==EntityType.HORSE || type==EntityType.DONKEY || type==EntityType.MULE || type==EntityType.ZOMBIE_HORSE || type==EntityType.SKELETON_HORSE) {
             int count=random.nextInt(3)+1;
             for(int i=0;i<count;i++) { boolean blank=random.nextInt(4)==0; Item skin=type==EntityType.SKELETON_HORSE?Items.BONE:type==EntityType.ZOMBIE_HORSE?(blank?null:Items.ROTTEN_FLESH):Items.LEATHER; if(skin!=null) emit(mob,skin,1); }

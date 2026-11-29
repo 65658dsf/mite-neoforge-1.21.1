@@ -2,6 +2,8 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.entity.OrdinarySkeletonState;
 import io.github.ningmeng123.mite.entity.SourceVanillaMobLoot;
+import io.github.ningmeng123.mite.entity.animal.Livestock032;
+import io.github.ningmeng123.mite.entity.animal.LivestockRules032;
 import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.rules.R196RangedRules.Material;
@@ -20,6 +22,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -62,7 +65,41 @@ public final class IndependentNativeMobLootGameTests {
             var drops=death(h,e,n,true); h.assertTrue(count(drops,Items.LEATHER)==skins && count(drops,Items.BEEF)==meat,"rr source counts through real native death atseed"+n); }
         h.succeed();
     }
-    @GameTest(template="empty") public static void illCowKeepsLeatherAndStillProducesMeat(GameTestHelper h) { var e=mob(h,EntityType.COW); SourceVanillaMobLoot.setLivestockNeeds(e,.249F,1F,1F); var drops=death(h,e,3,true); h.assertTrue(count(drops,Items.LEATHER)>=1 && count(drops,Items.BEEF)>=1,"Adult meat no longer depends on nutrition needs"); h.succeed(); }
+    @GameTest(template = "empty")
+    public static void sickLivestockDropNoRawOrCookedMeat(GameTestHelper h) {
+        List<Item> meat = List.of(Items.BEEF, Items.COOKED_BEEF, Items.PORKCHOP, Items.COOKED_PORKCHOP,
+                Items.MUTTON, Items.COOKED_MUTTON, Items.CHICKEN, Items.COOKED_CHICKEN);
+        for (var type : List.of(EntityType.COW, EntityType.MOOSHROOM, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN)) {
+            for (boolean burning : new boolean[]{false, true}) {
+                var animal = mob(h, type);
+                SourceVanillaMobLoot.setLivestockNeeds(animal, Math.nextDown(.25F), 1F, 1F);
+                if (burning) animal.igniteForSeconds(10);
+                var drops = death(h, animal, 3, true, animal.damageSources().generic(), true);
+                h.assertTrue(drops.stream().noneMatch(stack -> meat.contains(stack.getItem())),
+                        type + " drops no meat while sick, including when burning: " + burning);
+                if (animal instanceof Cow) h.assertTrue(count(drops, Items.LEATHER) >= 1, "Sick cows still drop leather");
+                animal.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void beefReturnsOnlyAfterLivestockRecoveryCompletes(GameTestHelper h) {
+        for (int remainingTicks : new int[]{1, 0}) {
+            var cow = mob(h, EntityType.COW);
+            SourceVanillaMobLoot.setLivestockNeeds(cow, 1F, .2F, 1F);
+            SourceVanillaMobLoot.setLivestockNeeds(cow, 1F, 1F, 1F);
+            for (int tick = remainingTicks; tick < LivestockRules032.RECOVERY_TICKS; tick++) {
+                Livestock032.tickRecovery(cow);
+            }
+            var drops = death(h, cow, 3, true, cow.damageSources().generic(), true);
+            h.assertValueEqual(count(drops, Items.BEEF), remainingTicks == 0 ? 3 : 0,
+                    "Beef is gated by recovery even after all needs are met");
+            cow.discard();
+        }
+        h.succeed();
+    }
     @GameTest(template="empty") public static void exactlyQuarterWellnessStillProducesMeat(GameTestHelper h) { var e=mob(h,EntityType.MOOSHROOM); SourceVanillaMobLoot.setLivestockNeeds(e,.25F,.25F,.25F); var drops=death(h,e,5,true); h.assertTrue(count(drops,Items.BEEF)>=1 && count(drops,Items.LEATHER)>=1,"Inclusive source .25 across inherited rr mooshroom"); h.succeed(); }
     @GameTest(template="empty") public static void sheepIndependentWoolMeatLeatherDraws(GameTestHelper h) { Sheep e=mob(h,EntityType.SHEEP); e.setColor(DyeColor.BLUE); Random r=new Random(9); boolean wool=r.nextInt(2)==0; int meat=r.nextInt(3)+1; boolean skin=r.nextInt(2)==0; var drops=death(h,e,9,true); h.assertTrue(count(drops,Items.BLUE_WOOL)==(wool?1:0) && count(drops,Items.MUTTON)==meat && count(drops,Items.LEATHER)==(skin?1:0),"Source rz death pools preserve draw order and woolcolor"); h.succeed(); }
     @GameTest(template="empty") public static void shearedSheepHasNoNativeGuaranteedWool(GameTestHelper h) { Sheep e=mob(h,EntityType.SHEEP); e.setSheared(true); var drops=death(h,e,0,true); h.assertTrue(drops.stream().noneMatch(s->s.is(Items.WHITE_WOOL)) && count(drops,Items.MUTTON)==new Random(0).nextInt(3)+1,"No duplicate native sheep loot survives source scope"); h.succeed(); }
