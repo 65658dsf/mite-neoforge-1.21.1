@@ -9,6 +9,8 @@
     "TimedCropChunkMixin",
     "TimedCropLevelTickMixin",
     "MonsterPreyTargetMixin",
+    "DrownedPursuitMixin",
+    "DrownedPursuitMixin$ReturnToWater",
     "NativeVindicatorTargetRangeMixin",
     "MonsterPreyContinuationMixin",
     "NativeMeleeTargetMemoryMixin",

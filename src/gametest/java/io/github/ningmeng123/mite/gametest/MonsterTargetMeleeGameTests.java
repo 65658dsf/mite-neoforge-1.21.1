@@ -13,24 +13,36 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestListener;
+import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -526,6 +538,84 @@ public final class MonsterTargetMeleeGameTests {
             player.setGameMode(GameType.SURVIVAL);
         }
         @Override public void close() { player.server.getPlayerList().remove(player); channel.finishAndReleaseAll(); }
+    }
+
+    @GameTest(template = "empty", batch = "drowned_shoreline", timeoutTicks = 240)
+    public static void daytimeDrownedFollowsAnAcquiredPlayerOntoLand(GameTestHelper h) {
+        var level = h.getLevel();
+        long oldTime = level.getDayTime();
+        level.setDayTime(1000L);
+        var origin = new BlockPos(875_012, h.absolutePos(BlockPos.ZERO).getY() + 10, 875_012);
+        var chunk = new ChunkPos(origin);
+        level.setChunkForced(chunk.x, chunk.z, true);
+        for (int x = -3; x <= 10; ++x) for (int z = -2; z <= 2; ++z) {
+            boolean pool = x >= -2 && x <= 2 && Math.abs(z) <= 1;
+            level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(origin.offset(x, 0, z), (pool ? Blocks.WATER : Blocks.STONE).defaultBlockState());
+            level.setBlockAndUpdate(origin.offset(x, 4, z), Blocks.STONE.defaultBlockState());
+        }
+        var fixture = new SurvivalPlayer(h);
+        var player = fixture.player;
+        player.getAttribute(Attributes.MAX_HEALTH).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("mite", "drowned_shoreline_test_health"), 100D, AttributeModifier.Operation.ADD_VALUE));
+        player.setHealth(player.getMaxHealth());
+        Vec3 shore = Vec3.atBottomCenterOf(origin.offset(8, 1, 0));
+        Vec3 pool = Vec3.atBottomCenterOf(origin.east(2));
+        player.moveTo(shore);
+        player.setNoGravity(true);
+        var drowned = EntityType.DROWNED.create(level);
+        drowned.moveTo(Vec3.atBottomCenterOf(origin));
+        EventHooks.finalizeMobSpawn(drowned, level, level.getCurrentDifficultyAt(origin), MobSpawnType.SPAWN_EGG, null);
+        drowned.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        drowned.setNoAi(true);
+        drowned.setNoGravity(true);
+        drowned.setPersistenceRequired();
+        h.testInfo.addListener(new GameTestListener() {
+            @Override public void testStructureLoaded(GameTestInfo info) {}
+            @Override public void testAddedForRerun(GameTestInfo original, GameTestInfo rerun, GameTestRunner runner) {}
+            @Override public void testPassed(GameTestInfo info, GameTestRunner runner) { cleanup(); }
+            @Override public void testFailed(GameTestInfo info, GameTestRunner runner) { cleanup(); }
+            private void cleanup() {
+                drowned.discard();
+                fixture.close();
+                level.setDayTime(oldTime);
+                level.setChunkForced(chunk.x, chunk.z, false);
+            }
+        });
+        var selector = drowned.targetSelector.getAvailableGoals().stream()
+                .filter(goal -> goal.getPriority() == 2 && goal.getGoal() instanceof NearestAttackableTargetGoal<?>)
+                .findFirst().orElseThrow().getGoal();
+        h.assertTrue(level.addFreshEntity(drowned), "The drowned is added to the real level");
+        float[] healthAtShore = {0F};
+        h.startSequence().thenWaitUntil(() -> {
+            h.assertTrue(level.isDay(), "The shoreline case runs during the day");
+            h.assertTrue(drowned.isInWater(), "The drowned should tick in the prepared pool: " + drowned.position());
+            h.assertTrue(level.players().contains(player) && drowned.hasLineOfSight(player), "The survival player is visible on the shore");
+        }).thenExecute(() -> {
+            for (int i = 0; i < 64; ++i) {
+                h.assertFalse(selector.canUse(), "An unprovoked drowned still does not acquire dry players during the day");
+            }
+            player.moveTo(pool);
+            // The embedded connection does not tick player movement and fluid state.
+            player.doTick();
+            h.assertTrue(player.isInWater(), "The survival player enters the pool");
+            drowned.setNoGravity(false);
+            drowned.setNoAi(false);
+        }).thenWaitUntil(() -> {
+            h.assertTrue(player.isInWater() && drowned.getTarget() == player, "The native selector acquires the player in water");
+        }).thenExecute(() -> {
+            player.moveTo(shore);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.doTick();
+            h.assertFalse(player.isInWater(), "The survival player exits the pool");
+            healthAtShore[0] = player.getHealth();
+        }).thenWaitUntil(() -> {
+            h.assertTrue(drowned.getTarget() == player, "The drowned retains the same player when they leave the water");
+            h.assertTrue(!drowned.isInWater() && !player.isInWater() && player.getHealth() < healthAtShore[0],
+                    "The drowned should reach the dry shore and land a melee hit: " + drowned.position());
+        }).thenExecute(() -> player.moveTo(shore.add(0D, 100D, 0D)))
+                .thenWaitUntil(() -> h.assertTrue(drowned.getTarget() == null, "A player outside follow range is released"))
+                .thenSucceed();
     }
 
     @GameTest(template = "empty")
