@@ -1,0 +1,18 @@
+{
+  "author": "NingMeng123",
+  "recipes": {
+    "minecraft:arrow": {"difficulty": 75.0, "required_bench": "flint", "source_order": 378},
+    "mite:obsidian_arrow": {"difficulty": 72.22222, "required_bench": "obsidian", "source_order": 379},
+    "mite:vibranium_arrow": {"difficulty": 5738.88889, "required_bench": "vibranium", "source_order": -1},
+    "mite:vibranium_arrow_dismantle": {"difficulty": 40.0, "required_bench": null, "source_order": -1},
+    "mite:obsidian_fletching_table": {"difficulty": 640.0, "required_bench": "flint", "source_order": -1},
+    "mite:copper_fletching_table": {"difficulty": 640.0, "required_bench": "flint", "source_order": -1},
+    "mite:silver_fletching_table": {"difficulty": 640.0, "required_bench": "flint", "source_order": -1},
+    "mite:gold_fletching_table": {"difficulty": 640.0, "required_bench": "flint", "source_order": -1},
+    "mite:iron_fletching_table": {"difficulty": 640.0, "required_bench": "copper", "source_order": -1},
+    "mite:ancient_metal_fletching_table": {"difficulty": 640.0, "required_bench": "iron", "source_order": -1},
+    "mite:mithril_fletching_table": {"difficulty": 640.0, "required_bench": "ancient_metal", "source_order": -1},
+    "mite:adamantium_fletching_table": {"difficulty": 640.0, "required_bench": "mithril", "source_order": -1},
+    "mite:vibranium_fletching_table": {"difficulty": 640.0, "required_bench": "adamantium", "source_order": -1}
+  }
+}

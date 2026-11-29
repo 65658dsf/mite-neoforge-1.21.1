@@ -86,13 +86,15 @@ public final class WorkbenchJeiRecipesGameTests {
                 Map.entry("mite:gold_crafting_table", 4F), Map.entry("mite:iron_crafting_table", 8F), Map.entry("mite:ancient_metal_crafting_table", 16F),
                 Map.entry("mite:mithril_crafting_table", 64F), Map.entry("mite:adamantium_crafting_table", 256F), Map.entry("mite:vibranium_crafting_table", 512F));
         var profiles = WorkbenchJeiRecipes.profiles();
-        helper.assertTrue(profiles.keySet().equals(capacities.keySet()), "The viewer exposes exactly ten enabled material benches and inventory crafting");
+        helper.assertTrue(profiles.values().stream().filter(profile -> !profile.fletching()).map(WorkbenchJeiRecipes.Profile::id)
+                .collect(Collectors.toSet()).equals(capacities.keySet()), "The viewer exposes exactly ten material workbenches and inventory crafting");
         capacities.forEach((id, capacity) -> {
             helper.assertValueEqual(profiles.get(id).capacity(), capacity, "Workbench material capacity comes from the independent source tier table: " + id);
             helper.assertValueEqual(profiles.get(id).gridSize(), id.equals("minecraft:inventory") ? 2 : 3,
                     "Inventory uses a physical 2x2 grid while every material table provides 3x3");
         });
         helper.assertTrue(WorkbenchJeiRecipes.build(helper.getLevel()).stream().map(WorkbenchJeiRecipe::workstationId)
+                .filter(id -> !profiles.get(id).fletching())
                 .collect(Collectors.toSet()).equals(capacities.keySet()), "Every profile has usable recipe pages");
         helper.succeed();
     }
@@ -318,7 +320,9 @@ public final class WorkbenchJeiRecipesGameTests {
                 "The hidden-original index retains every unique milk recipe ID exactly once");
         var milkPages = index.recipes().stream().filter(WorkbenchJeiRecipesGameTests::mixedMilk).toList();
         helper.assertValueEqual(milkPages.size(), 94, "Each of ten tables has nine cheese quantities; the 2x2 inventory has four quantities");
-        for (String station : WorkbenchJeiRecipes.profiles().keySet()) {
+        for (var profile : WorkbenchJeiRecipes.profiles().values()) {
+            if (profile.fletching()) continue;
+            String station = profile.id();
             int maximum = station.equals("minecraft:inventory") ? 4 : 9;
             var stationPages = milkPages.stream().filter(page -> page.workstationId().equals(station)).toList();
             helper.assertValueEqual(stationPages.size(), maximum, "Seven equivalent source recipes collapse to one page per executable batch quantity");

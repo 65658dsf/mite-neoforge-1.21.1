@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Literal source expectations, separate from the production recipe representation. @author NingMeng123 */
 class R196RangedRulesTest {
     @Test void registeredArrowValuesMatchItemArrowAndAkc() {
-        float[] damage = {1F, 1.5F, 2F, 2F, 1.5F, 1.5F, 2.5F, 2.5F, 3F, 3.5F};
-        float[] recovery = {.3F, .4F, .6F, .6F, .5F, .5F, .7F, .8F, .8F, .9F};
+        float[] damage = {1F, 1.5F, 2F, 2F, 1.5F, 1.5F, 2.5F, 2.5F, 3F, 3.5F, 4F};
+        float[] recovery = {.3F, .4F, .6F, .6F, .5F, .5F, .7F, .8F, .8F, .9F, .95F};
         for (int i = 0; i < damage.length; i++) {
             assertEquals(damage[i], Material.values()[i].arrowDamage());
             assertEquals(recovery[i], Material.values()[i].recovery);
@@ -27,6 +27,7 @@ class R196RangedRulesTest {
             assertEquals(enchantability[i], Material.values()[i].enchantability);
         }
         assertFalse(Material.RUSTED_IRON.hasRod());
+        assertFalse(Material.VIBRANIUM.hasRod());
     }
     @Test void DawnAndDuskUseAdjustedTimeAndTheSameMinimum() {
         assertEquals(600, R196RangedRules.biteChanceDenominator(23500L, false, false, 0, false));

@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.data;
 
 import io.github.ningmeng123.mite.registry.MiteItems;
 import io.github.ningmeng123.mite.registry.MiteFunctionalBlocks;
+import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,6 +51,19 @@ public final class WorkbenchRecipes extends RecipeProvider {
             ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, table.get())
                     .pattern("I I").pattern(" T ").define('I', ingot).define('T', Items.SMITHING_TABLE)
                     .unlockedBy("has_matching_workbench", has(MiteWorkbenches.TABLES.get(material).get()))
+                    .save(output, table.getId());
+        });
+        MiteFletchingTables.TABLES.forEach((material, table) -> {
+            var upgrade = switch (material) {
+                case "obsidian" -> Items.OBSIDIAN;
+                case "copper" -> Items.COPPER_INGOT;
+                case "gold" -> Items.GOLD_INGOT;
+                case "iron" -> Items.IRON_INGOT;
+                default -> BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mite", material + "_ingot"));
+            };
+            ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, table.get())
+                    .pattern("I").pattern("T").define('I', upgrade).define('T', Items.FLETCHING_TABLE)
+                    .unlockedBy("has_fletching_table", has(Items.FLETCHING_TABLE))
                     .save(output, table.getId());
         });
         // The retired automatic crafter has no obtainable recipe.

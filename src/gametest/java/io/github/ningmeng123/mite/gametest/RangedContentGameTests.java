@@ -85,9 +85,9 @@ public final class RangedContentGameTests {
         helper.succeed();
     }
     @GameTest(template = "ranged_027")
-    public static void AllTenMaterialsKeepIdentityAndFractionalDamageAcrossNbtAndTrackingData(GameTestHelper helper) {
+    public static void AllMaterialsKeepIdentityAndFractionalDamageAcrossNbtAndTrackingData(GameTestHelper helper) {
         Player player = player(helper);
-        float[] expected = {1F, 1.5F, 2F, 2F, 1.5F, 1.5F, 2.5F, 2.5F, 3F, 3.5F};
+        float[] expected = {1F, 1.5F, 2F, 2F, 1.5F, 1.5F, 2.5F, 2.5F, 3F, 3.5F, 4F};
         for (int index = 0; index < Material.values().length; index++) {
             Material material = Material.values()[index];
             Arrow arrow = (Arrow)((ArrowItem)MiteRangedItems.arrow(material)).createArrow(helper.getLevel(), new ItemStack(MiteRangedItems.arrow(material)), player, new ItemStack(Items.BOW));
@@ -111,7 +111,7 @@ public final class RangedContentGameTests {
     @GameTest(template = "ranged_027")
     public static void RealArrowHitsUseFractionalSourceDamageAndSilverUndeadBonus(GameTestHelper helper) {
         Player player = player(helper);
-        float[] sourceDamage = {3F, 4.5F, 6F, 6F, 4.5F, 4.5F, 7.5F, 7.5F, 9F, 10.5F};
+        float[] sourceDamage = {3F, 4.5F, 6F, 6F, 4.5F, 4.5F, 7.5F, 7.5F, 9F, 10.5F, 12F};
         for (int index = 0; index < Material.values().length; index++) {
             Material material = Material.values()[index];
             Cow target = new Cow(EntityType.COW, helper.getLevel());

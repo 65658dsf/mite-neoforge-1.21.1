@@ -158,7 +158,7 @@ public final class TimedCraftingController {
                 || upperBodyInWeb(player)
                 || prepared.result().isEmpty() || !ItemStack.matches(prepared.result(), prepared.menu().getSlot(0).getItem())
                 || capacity < prepared.rule().requiredCapacity()
-                || !maintenance && !WorkbenchRules.allows(prepared.menu(), prepared.result())
+                || !WorkbenchRules.allows(prepared.menu(), prepared.result(), player.level())
                 || !CraftingAccessRules.canCraft(prepared.grid(), prepared.result())
                 || !CraftingQuality.canManufacture(player, prepared.quality())
                 || prepared.quality().cost() > 0 && player.totalExperience < prepared.quality().cost()

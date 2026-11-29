@@ -41,8 +41,10 @@ public final class WorkbenchJeiGroupingGameTests {
     @GameTest(template = "empty")
     public static void equalCapacityMetalsShareOneCategoryWithoutLosingTheirCatalysts(GameTestHelper helper) {
         var categories = WorkbenchJeiRecipes.categoryProfiles();
-        helper.assertTrue(categories.keySet().equals(Set.of(INVENTORY, FLINT, "mite:obsidian_crafting_table",
-                COPPER, IRON, "mite:ancient_metal_crafting_table", MITHRIL, ADAMANTIUM, VIBRANIUM)),
+        helper.assertTrue(categories.values().stream().filter(profile -> !profile.fletching())
+                .map(WorkbenchJeiRecipes.Profile::id).collect(java.util.stream.Collectors.toSet())
+                .equals(Set.of(INVENTORY, FLINT, "mite:obsidian_crafting_table",
+                        COPPER, IRON, "mite:ancient_metal_crafting_table", MITHRIL, ADAMANTIUM, VIBRANIUM)),
                 "Eight distinct table capacities and inventory produce exactly nine categories");
         helper.assertTrue(!categories.containsKey("mite:silver_crafting_table")
                 && !categories.containsKey("mite:gold_crafting_table"),

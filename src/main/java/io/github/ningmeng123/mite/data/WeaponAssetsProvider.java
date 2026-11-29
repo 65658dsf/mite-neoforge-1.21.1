@@ -10,10 +10,10 @@ import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 
-/** Thirty arrow-material pull sprites per source reinforced bow, plus five source sphere sprites. @author NingMeng123 */
+/** Arrow-material pull sprites for reinforced bows, plus five source sphere sprites. @author NingMeng123 */
 public final class WeaponAssetsProvider implements DataProvider {
     public static final List<String> BOW_MATERIALS = List.of("ancient_metal", "mithril", "vibranium");
-    public static final List<String> ARROW_MATERIALS = List.of("flint", "obsidian", "copper", "silver", "rusted_iron", "gold", "iron", "mithril", "adamantium", "ancient_metal");
+    public static final List<String> ARROW_MATERIALS = List.of("flint", "obsidian", "copper", "silver", "rusted_iron", "gold", "iron", "mithril", "adamantium", "ancient_metal", "vibranium");
     private final Path root;
     public WeaponAssetsProvider(PackOutput output) { root = output.getOutputFolder(); }
     @Override public CompletableFuture<?> run(CachedOutput cache) {

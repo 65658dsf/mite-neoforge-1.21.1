@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/fletching_table",
+  "textures": {
+    "east": "mite:block/mithril_block",
+    "west": "mite:block/mithril_block"
+  }
+}

@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.data;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.ningmeng123.mite.crafting.RangedRodConversionRecipe;
+import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.rules.R196RangedRules.Material;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.Tags;
 
 /** Exact guarded-runtime arrow/rod recipes, including source arrowhead dismantling. @author NingMeng123 */
@@ -62,5 +64,14 @@ public final class RangedRecipes {
                 }
             }
         } catch (Exception error) { throw new IllegalStateException("Cannot generate guarded R196 ranged recipes", error); }
+        var material = Material.VIBRANIUM;
+        var id = MiteRangedItems.arrowId(material);
+        var arrow = MiteRangedItems.arrow(material);
+        var head = MiteRangedItems.arrowhead(material);
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, arrow).pattern("A").pattern("B").pattern("C")
+                .define('A', head).define('B', Tags.Items.RODS_WOODEN).define('C', Items.FEATHER)
+                .unlockedBy("has_input", InventoryChangeTrigger.TriggerInstance.hasItems(head)).save(output, id);
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, head).requires(arrow)
+                .unlockedBy("has_input", InventoryChangeTrigger.TriggerInstance.hasItems(arrow)).save(output, id.withSuffix("_dismantle"));
     }
 }

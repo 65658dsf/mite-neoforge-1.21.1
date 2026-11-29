@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.crafting;
 
+import io.github.ningmeng123.mite.block.MaterialFletchingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialSmithingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialWorkbenchBlock;
 import io.github.ningmeng123.mite.registry.MiteTools;
@@ -13,6 +14,7 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -41,7 +43,16 @@ public final class WorkbenchRules {
         };
     }
     public static float capacity(BlockState state) {
-        return state.getBlock() instanceof MaterialWorkbenchBlock bench ? materialCapacity(bench.material()) : 0F;
+        return state.getBlock() instanceof MaterialWorkbenchBlock bench ? materialCapacity(bench.material()) : fletchingCapacity(state);
+    }
+
+    public static float fletchingCapacity(BlockState state) {
+        if (state.is(Blocks.FLETCHING_TABLE)) return materialCapacity("flint");
+        return state.getBlock() instanceof MaterialFletchingTableBlock table ? materialCapacity(table.material()) : 0F;
+    }
+
+    public static boolean requiresFletchingTable(ItemStack result) {
+        return result.getItem() instanceof ArrowItem;
     }
     @Nullable
     public static Block requiredWorkbench(ItemStack result) {
@@ -52,6 +63,10 @@ public final class WorkbenchRules {
     }
     public static float required(ItemStack result) {
         if (result.isEmpty()) return 0;
+        if (requiresFletchingTable(result)) {
+            var material = io.github.ningmeng123.mite.registry.MiteRangedItems.arrowMaterial(result);
+            return materialCapacity(material == null ? "flint" : material.id);
+        }
         if (result.is(Items.NETHERITE_INGOT)) return materialCapacity("mithril");
         if (result.getItem() instanceof io.github.ningmeng123.mite.phantom.PhantomBladeItem blade)
             return materialCapacity(blade.material());
@@ -73,27 +88,19 @@ public final class WorkbenchRules {
                 || copper.getBlock() == Blocks.OXIDIZED_COPPER_TRAPDOOR || copper.getBlock() == Blocks.WAXED_COPPER_TRAPDOOR
                 || copper.getBlock() == Blocks.WAXED_EXPOSED_COPPER_TRAPDOOR || copper.getBlock() == Blocks.WAXED_WEATHERED_COPPER_TRAPDOOR
                 || copper.getBlock() == Blocks.WAXED_OXIDIZED_COPPER_TRAPDOOR)) return materialCapacity("copper");
-        var arrow = io.github.ningmeng123.mite.registry.MiteRangedItems.arrowMaterial(result);
         var rod = io.github.ningmeng123.mite.registry.MiteRangedItems.rodMaterial(result);
         var carrotRod = io.github.ningmeng123.mite.registry.MiteRangedItems.carrotRodMaterial(result);
-        var ranged = arrow != null ? arrow : rod != null ? rod : carrotRod;
+        var ranged = rod != null ? rod : carrotRod;
         if (ranged != null) return ranged == io.github.ningmeng123.mite.rules.R196RangedRules.Material.FLINT
                 || ranged == io.github.ningmeng123.mite.rules.R196RangedRules.Material.OBSIDIAN ? 0F : materialCapacity(ranged.id);
         if (result.is(Items.FLINT_AND_STEEL)) return materialCapacity("iron");
         if (result.getItem() instanceof io.github.ningmeng123.mite.item.RunestoneItem item)
             return item.getBlock() == io.github.ningmeng123.mite.registry.MiteWorldBlocks.MITHRIL_RUNESTONE.get()
                     ? materialCapacity("mithril") : materialCapacity("adamantium");
-        if (result.getItem() instanceof BlockItem item && item.getBlock() instanceof MaterialWorkbenchBlock bench) {
-            // RecipeHelper excludes obsidian when finding the preceding metal workbench stage.
-            return switch (bench.material()) {
-                case "copper", "silver", "gold" -> 1F;
-                case "iron" -> 4F;
-                case "ancient_metal" -> 8F;
-                case "mithril" -> 16F;
-                case "adamantium" -> 64F;
-                case "vibranium" -> 256F;
-                default -> 0F;
-            };
+        if (result.getItem() instanceof BlockItem item) {
+            if (item.getBlock() instanceof MaterialWorkbenchBlock bench) return workshopConstructionCapacity(bench.material());
+            if (item.getBlock() instanceof MaterialFletchingTableBlock table)
+                return Math.max(materialCapacity("flint"), workshopConstructionCapacity(table.material()));
         }
         var armor = EquipmentDurability.armorProfile(result);
         // Leather is not a metal; retained metal armor follows the same material equipment requirement.
@@ -101,6 +108,7 @@ public final class WorkbenchRules {
         return materialCapacity(MiteTools.requiredBenchMaterial(result));
     }
     public static boolean allows(AbstractContainerMenu menu, ItemStack result) {
+        if (!correctStation(menu, result)) return false;
         Block bench = requiredWorkbench(result);
         if (bench != null) return menu instanceof CraftingMenu && menu instanceof WorkbenchAccess access
                 && access.mite$isWorkbench(bench);
@@ -110,13 +118,30 @@ public final class WorkbenchRules {
     }
     public static boolean allows(AbstractContainerMenu menu, ItemStack result, Level level) {
         if (allows(menu, result)) return true;
-        if (requiredWorkbench(result) != null) return false;
+        if (requiresFletchingTable(result) || !correctStation(menu, result) || requiredWorkbench(result) != null) return false;
         if (!(menu instanceof CraftingMenu || menu instanceof InventoryMenu)
                 || !(menu.getSlot(1).container instanceof CraftingContainer grid)) return false;
         var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), level);
         return recipe.isPresent()
                 && io.github.ningmeng123.mite.api.MiteExtensions.policy().isMaintenanceRecipe(recipe.get().value())
                 && ItemStack.matches(result, recipe.get().value().assemble(grid.asCraftInput(), level.registryAccess()));
+    }
+    private static boolean correctStation(AbstractContainerMenu menu, ItemStack result) {
+        boolean fletching = menu instanceof WorkbenchAccess access && access.mite$isFletchingTable();
+        return requiresFletchingTable(result) == fletching;
+    }
+
+    private static float workshopConstructionCapacity(String material) {
+        // RecipeHelper excludes obsidian when finding the preceding metal workbench stage.
+        return switch (material) {
+            case "copper", "silver", "gold" -> 1F;
+            case "iron" -> 4F;
+            case "ancient_metal" -> 8F;
+            case "mithril" -> 16F;
+            case "adamantium" -> 64F;
+            case "vibranium" -> 256F;
+            default -> 0F;
+        };
     }
     public static boolean allowsCrafter(Level level, BlockPos pos, ItemStack result) {
         return false;

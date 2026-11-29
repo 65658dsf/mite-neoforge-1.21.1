@@ -6,6 +6,7 @@ import io.github.ningmeng123.mite.item.R196FishingRodItem;
 import io.github.ningmeng123.mite.item.R196CarrotOnAStickItem;
 import io.github.ningmeng123.mite.crafting.RangedRodConversionRecipe;
 import io.github.ningmeng123.mite.ranged.ArrowRecovery;
+import io.github.ningmeng123.mite.rules.R196RangedRules;
 import io.github.ningmeng123.mite.rules.R196RangedRules.Material;
 import java.util.Arrays;
 import java.util.List;
@@ -33,7 +34,8 @@ public final class MiteRangedItems {
             SERIALIZERS.register("rod_conversion", RangedRodConversionRecipe.Serializer::new);
     static {
         for (Material material : Material.values()) {
-            if (material != Material.FLINT) ITEMS.registerItem(arrowId(material).getPath(), props -> new R196ArrowItem(material, props));
+            if (material != Material.FLINT) ITEMS.registerItem(arrowId(material).getPath(), props ->
+                    new R196ArrowItem(material, material == Material.VIBRANIUM ? props.fireResistant() : props));
             if (material.hasRod() && material != Material.IRON)
                 ITEMS.registerItem(rodId(material).getPath(), props -> new R196FishingRodItem(material, props));
             if (material.hasRod() && material != Material.IRON)
@@ -46,14 +48,14 @@ public final class MiteRangedItems {
                 : ResourceLocation.fromNamespaceAndPath(Mite.MOD_ID, (material == Material.GOLD ? "golden" : material.id) + "_arrow");
     }
     public static ResourceLocation rodId(Material material) {
-        if (!material.hasRod()) throw new IllegalArgumentException("R196 has no rusted-iron fishing rod");
+        if (!material.hasRod()) throw new IllegalArgumentException("No fishing rod for " + material.id);
         return material == Material.IRON ? ResourceLocation.withDefaultNamespace("fishing_rod")
                 : ResourceLocation.fromNamespaceAndPath(Mite.MOD_ID, "fishing_rod_" + material.id + "_hook");
     }
     public static Item arrow(Material material) { return BuiltInRegistries.ITEM.get(arrowId(material)); }
     public static Item rod(Material material) { return BuiltInRegistries.ITEM.get(rodId(material)); }
     public static ResourceLocation carrotRodId(Material material) {
-        if (!material.hasRod()) throw new IllegalArgumentException("No rusted carrot rod");
+        if (!material.hasRod()) throw new IllegalArgumentException("No carrot on a stick for " + material.id);
         return material == Material.IRON ? ResourceLocation.withDefaultNamespace("carrot_on_a_stick")
                 : ResourceLocation.fromNamespaceAndPath(Mite.MOD_ID, "carrot_on_a_stick_" + material.id + "_hook");
     }
@@ -91,7 +93,13 @@ public final class MiteRangedItems {
         bus.addListener(MiteRangedItems::setup);
     }
     private static void defaults(ModifyDefaultComponentsEvent event) {
-        event.modify(Items.ARROW, builder -> builder.set(DataComponents.MAX_STACK_SIZE, 16));
+        event.modify(Items.ARROW, builder -> {
+            builder.set(DataComponents.MAX_STACK_SIZE, 16);
+            builder.set(DataComponents.LORE, R196ArrowItem.damageLore(Material.FLINT.arrowDamage()));
+        });
+        var standardLore = R196ArrowItem.damageLore(R196RangedRules.DEFAULT_ARROW_DAMAGE);
+        event.modify(Items.TIPPED_ARROW, builder -> builder.set(DataComponents.LORE, standardLore));
+        event.modify(Items.SPECTRAL_ARROW, builder -> builder.set(DataComponents.LORE, standardLore));
         event.modify(Items.FISHING_ROD, builder -> builder.set(DataComponents.MAX_DAMAGE, 16));
     }
     private static void setup(FMLCommonSetupEvent event) {

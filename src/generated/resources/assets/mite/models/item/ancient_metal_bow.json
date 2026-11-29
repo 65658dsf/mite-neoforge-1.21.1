@@ -240,6 +240,30 @@
         "pull": 0.9,
         "pulling": 1
       }
+    },
+    {
+      "model": "mite:item/ancient_metal_bow_vibranium_0",
+      "predicate": {
+        "mite:arrow_material": 10,
+        "pull": 0.0,
+        "pulling": 1
+      }
+    },
+    {
+      "model": "mite:item/ancient_metal_bow_vibranium_1",
+      "predicate": {
+        "mite:arrow_material": 10,
+        "pull": 0.65,
+        "pulling": 1
+      }
+    },
+    {
+      "model": "mite:item/ancient_metal_bow_vibranium_2",
+      "predicate": {
+        "mite:arrow_material": 10,
+        "pull": 0.9,
+        "pulling": 1
+      }
     }
   ],
   "textures": {

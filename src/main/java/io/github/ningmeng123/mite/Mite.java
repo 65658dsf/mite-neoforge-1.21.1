@@ -6,6 +6,7 @@ import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.crafting.DisabledVanillaWorkbench;
 import io.github.ningmeng123.mite.mining.GrassMining;
 import io.github.ningmeng123.mite.registry.MiteAttachments;
+import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import io.github.ningmeng123.mite.registry.MiteItems;
 import io.github.ningmeng123.mite.registry.MiteMaterials;
 import io.github.ningmeng123.mite.registry.MiteShards;
@@ -64,6 +65,7 @@ public final class Mite {
         io.github.ningmeng123.mite.registry.MitePhantomBlades.register(modBus);
         io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat.register(modBus);
         MiteWorkbenches.register(modBus);
+        MiteFletchingTables.register(modBus);
         io.github.ningmeng123.mite.registry.MiteFurnaces.register(modBus);
         io.github.ningmeng123.mite.registry.MiteFoodPlants.register(modBus);
         io.github.ningmeng123.mite.registry.MiteFoodSources.register(modBus);

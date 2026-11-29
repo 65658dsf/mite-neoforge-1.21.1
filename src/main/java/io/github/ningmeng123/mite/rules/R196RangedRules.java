@@ -2,12 +2,15 @@ package io.github.ningmeng123.mite.rules;
 
 /** ItemArrow, akc, xv and ul arithmetic from the registered R196 release. @author NingMeng123 */
 public final class R196RangedRules {
+    public static final float DEFAULT_ARROW_DAMAGE = 2F;
+
     public enum Material {
         FLINT("flint", 1F, 1F, 0, .3F), OBSIDIAN("obsidian", 2F, 2F, 0, .4F),
         COPPER("copper", 4F, 3F, 30, .6F), SILVER("silver", 4F, 3F, 30, .6F),
         RUSTED_IRON("rusted_iron", 4F, 2F, 0, .5F), GOLD("gold", 4F, 2F, 50, .5F),
         IRON("iron", 8F, 4F, 30, .7F), ANCIENT_METAL("ancient_metal", 16F, 4F, 40, .8F),
-        MITHRIL("mithril", 64F, 5F, 100, .8F), ADAMANTIUM("adamantium", 256F, 6F, 40, .9F);
+        MITHRIL("mithril", 64F, 5F, 100, .8F), ADAMANTIUM("adamantium", 256F, 6F, 40, .9F),
+        VIBRANIUM("vibranium", 512F, 7F, 0, .95F);
         public final String id;
         public final float durability, materialDamage, recovery;
         public final int enchantability;
@@ -18,7 +21,7 @@ public final class R196RangedRules {
         public float arrowDamage() { return .5F + materialDamage * .5F; }
         public int rodDurability() { return (int)(2F * durability + (this == FLINT ? 1F : 0F)); }
         public boolean hasCraftableArrow() { return this != RUSTED_IRON; }
-        public boolean hasRod() { return this != RUSTED_IRON; }
+        public boolean hasRod() { return this != RUSTED_IRON && this != VIBRANIUM; }
         public static Material byId(String id) {
             for (Material material : values()) if (material.id.equals(id)) return material;
             return null;

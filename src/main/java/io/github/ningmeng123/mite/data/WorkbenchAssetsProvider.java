@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.data;
 
 import com.google.gson.JsonParser;
+import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,19 @@ public final class WorkbenchAssetsProvider implements DataProvider {
             save(work, cache, "assets/mite/models/item/" + name + ".json", "{\"parent\":\"mite:block/" + name + "\"}");
             save(work, cache, "data/mite/loot_table/blocks/" + name + ".json", loot("mite:" + name));
         }
+        MiteFletchingTables.TABLES.forEach((material, table) -> {
+            String name = table.getId().getPath();
+            String side = switch (material) {
+                case "obsidian" -> "minecraft:block/obsidian";
+                case "copper", "gold", "iron" -> "minecraft:block/" + material + "_block";
+                default -> "mite:block/" + material + "_block";
+            };
+            save(work, cache, "assets/mite/blockstates/" + name + ".json", "{\"variants\":{\"\":{\"model\":\"mite:block/" + name + "\"}}}");
+            save(work, cache, "assets/mite/models/block/" + name + ".json", "{\"parent\":\"minecraft:block/fletching_table\","
+                    + "\"textures\":{\"east\":\"" + side + "\",\"west\":\"" + side + "\"}}");
+            save(work, cache, "assets/mite/models/item/" + name + ".json", "{\"parent\":\"mite:block/" + name + "\"}");
+            save(work, cache, "data/mite/loot_table/blocks/" + name + ".json", loot(table.getId().toString()));
+        });
         // Old saves used the vanilla identity for the flint table. Breaking one migrates its drop.
         save(work, cache, "data/minecraft/loot_table/blocks/crafting_table.json", loot("mite:flint_crafting_table"));
         return CompletableFuture.allOf(work.toArray(CompletableFuture[]::new));

@@ -47,7 +47,7 @@ public abstract class RangedArrowMixin implements MaterialArrowView {
     private void mite$sourceDamage(CallbackInfo ci) {
         if ((Object)this instanceof Arrow) {
             var material = MiteRangedItems.arrowMaterial(mite$self().getPickupItemStackOrigin());
-            mite$self().setBaseDamage(material == null ? 2D : material.arrowDamage());
+            mite$self().setBaseDamage(material == null ? R196RangedRules.DEFAULT_ARROW_DAMAGE : material.arrowDamage());
             mite$syncMaterial();
         }
     }

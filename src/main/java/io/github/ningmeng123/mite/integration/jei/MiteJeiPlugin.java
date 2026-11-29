@@ -169,6 +169,11 @@ public final class MiteJeiPlugin implements IModPlugin {
                     .filter(holder -> SuspiciousStewJeiRecipes.isObsoleteVanillaPage(holder, recipeLevel)).toList();
             if (!obsoleteStews.isEmpty()) manager.hideRecipes(RecipeTypes.CRAFTING, obsoleteStews);
         }
+        if (workbenchIndex.recipes().stream().anyMatch(recipe -> TippedArrowJeiRecipes.isDisplayVariant(recipe.displayId()))) {
+            var obsoleteArrows = manager.createRecipeLookup(RecipeTypes.CRAFTING).get()
+                    .filter(holder -> TippedArrowJeiRecipes.isObsoleteVanillaPage(holder, recipeLevel)).toList();
+            if (!obsoleteArrows.isEmpty()) manager.hideRecipes(RecipeTypes.CRAFTING, obsoleteArrows);
+        }
         if (!anvilIndex.coveredItems().isEmpty()) {
             var obsoleteRepairs = manager.createRecipeLookup(RecipeTypes.ANVIL).get()
                     .filter(recipe -> AnvilJeiRecipes.isCoveredNativeRepair(recipe.getUid(), recipe.getLeftInputs(),

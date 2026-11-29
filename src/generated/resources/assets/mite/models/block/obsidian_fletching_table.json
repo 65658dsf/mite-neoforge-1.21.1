@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/fletching_table",
+  "textures": {
+    "east": "minecraft:block/obsidian",
+    "west": "minecraft:block/obsidian"
+  }
+}

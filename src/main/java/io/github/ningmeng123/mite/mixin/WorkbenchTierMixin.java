@@ -22,13 +22,17 @@ public abstract class WorkbenchTierMixin implements WorkbenchAccess {
     @Override public float mite$workbenchCapacity() {
         return access.evaluate((level, pos) -> WorkbenchRules.capacity(level.getBlockState(pos)), 0F);
     }
+    @Override public boolean mite$isFletchingTable() {
+        return access.evaluate((level, pos) -> WorkbenchRules.fletchingCapacity(level.getBlockState(pos)) > 0F, false);
+    }
     @Override public boolean mite$isWorkbench(Block block) {
         return access.evaluate((level, pos) -> level.getBlockState(pos).is(block), false);
     }
     @Inject(method = "stillValid", at = @At("HEAD"), cancellable = true)
     private void mite$validMaterialTable(Player player, CallbackInfoReturnable<Boolean> cir) {
         access.execute((level, pos) -> {
-            if (level.getBlockState(pos).getBlock() instanceof MaterialWorkbenchBlock) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof MaterialWorkbenchBlock || WorkbenchRules.fletchingCapacity(state) > 0F) {
                 cir.setReturnValue(player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64);
             }
         });

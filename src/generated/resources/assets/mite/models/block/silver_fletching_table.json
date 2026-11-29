@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/fletching_table",
+  "textures": {
+    "east": "mite:block/silver_block",
+    "west": "mite:block/silver_block"
+  }
+}

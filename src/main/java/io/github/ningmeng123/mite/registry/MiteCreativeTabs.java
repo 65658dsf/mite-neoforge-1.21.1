@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.registry;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.block.EmeraldEnchantingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialAnvilBlock;
+import io.github.ningmeng123.mite.block.MaterialFletchingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialSmithingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialWorkbenchBlock;
 import io.github.ningmeng123.mite.block.R196FurnaceBlock;
@@ -107,7 +108,8 @@ public final class MiteCreativeTabs {
                 || item instanceof MossyDungeonEyeItem) return Group.TOOLS;
         if (item instanceof BlockItem blockItem) {
             var block = blockItem.getBlock();
-            if (block instanceof MaterialWorkbenchBlock || block instanceof R196FurnaceBlock
+            if (block instanceof MaterialWorkbenchBlock || block instanceof MaterialFletchingTableBlock
+                    || block instanceof R196FurnaceBlock
                     || block instanceof MaterialAnvilBlock || block instanceof MaterialSmithingTableBlock || block instanceof StrongboxBlock
                     || block instanceof EmeraldEnchantingTableBlock || block instanceof RunestoneBlock
                     || block instanceof DoorBlock || block instanceof IronBarsBlock) return Group.FUNCTIONAL_BLOCKS;
