@@ -8,7 +8,7 @@
   "category": "equipment",
   "key": {
     "#": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "X": {
       "tag": "minecraft:planks"

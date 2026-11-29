@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.furnace;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.item.MiteBucketItem;
+import io.github.ningmeng123.mite.registry.MiteTags;
 import io.github.ningmeng123.mite.rules.R196FurnaceRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.furnace.FurnaceFuelBurnTimeEvent;
 
 /** asg's state machine, adapted to modern recipes and validated on every insertion and ignition. @author NingMeng123 */
@@ -74,9 +76,19 @@ public final class FurnaceThermalController {
         return io.github.ningmeng123.mite.api.MiteExtensions.policy().requiredHeat(input,nativeRequiredHeat(input));
     }
     private static int nativeRequiredHeat(ItemStack input) {
-        // Equipment recycling uses the same heat gate as vanilla iron/gold recycling.
-        if (EquipmentRecycling.material(input) != null) return 2;
-        return R196FurnaceRules.requiredHeat(id(input));
+        int sourceHeat = R196FurnaceRules.requiredHeat(id(input));
+        if (input.is(MiteTags.ADAMANTIUM_ORES) || input.is(MiteTags.RAW_ADAMANTIUM)
+                || input.is(Tags.Items.ORES_NETHERITE_SCRAP)) return Math.max(sourceHeat, 4);
+        if (input.is(MiteTags.MITHRIL_ORES) || input.is(MiteTags.RAW_MITHRIL)) return Math.max(sourceHeat, 3);
+        if (input.is(Tags.Items.ORES_COPPER) || input.is(Tags.Items.ORES_IRON) || input.is(Tags.Items.ORES_GOLD)
+                || input.is(Tags.Items.ORES_DIAMOND) || input.is(Tags.Items.ORES_EMERALD)
+                || input.is(Tags.Items.ORES_LAPIS) || input.is(Tags.Items.ORES_REDSTONE) || input.is(Tags.Items.ORES_QUARTZ)
+                || input.is(MiteTags.SILVER_ORES) || input.is(MiteTags.RAW_SILVER)
+                || input.is(Tags.Items.RAW_MATERIALS_COPPER) || input.is(Tags.Items.RAW_MATERIALS_IRON)
+                || input.is(Tags.Items.RAW_MATERIALS_GOLD) || EquipmentRecycling.material(input) != null) {
+            return Math.max(sourceHeat, 2);
+        }
+        return sourceHeat;
     }
     public static boolean canFuel(R196FurnaceRules.Profile profile, ItemStack stack) {
         if (profile == null) return stack.getBurnTime(null) > 0;

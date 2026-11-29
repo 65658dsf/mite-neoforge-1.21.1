@@ -21,6 +21,16 @@ public final class MiteTags {
             TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Mite.MOD_ID, "logs_requiring_axe"));
     public static final TagKey<Item> BELOW_LOG_MINING_TIER =
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Mite.MOD_ID, "below_log_mining_tier"));
+    public static final TagKey<Item> SILVER_ORES = commonItemTag("ores/silver");
+    public static final TagKey<Item> MITHRIL_ORES = commonItemTag("ores/mithril");
+    public static final TagKey<Item> ADAMANTIUM_ORES = commonItemTag("ores/adamantium");
+    public static final TagKey<Item> RAW_SILVER = commonItemTag("raw_materials/silver");
+    public static final TagKey<Item> RAW_MITHRIL = commonItemTag("raw_materials/mithril");
+    public static final TagKey<Item> RAW_ADAMANTIUM = commonItemTag("raw_materials/adamantium");
+
+    private static TagKey<Item> commonItemTag(String path) {
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", path));
+    }
 
     private MiteTags() {
     }

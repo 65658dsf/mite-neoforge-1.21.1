@@ -6,7 +6,7 @@
       "item": "mite:flint_chip"
     },
     "B": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "C": {
       "item": "minecraft:feather"

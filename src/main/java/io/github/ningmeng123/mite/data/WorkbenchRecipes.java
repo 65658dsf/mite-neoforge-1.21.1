@@ -14,6 +14,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.common.conditions.FalseCondition;
+import net.neoforged.neoforge.common.Tags;
 
 /** RecipesMITE 113-131; different log/plank species share a modern table identity. @author NingMeng123 */
 public final class WorkbenchRecipes extends RecipeProvider {
@@ -25,7 +26,7 @@ public final class WorkbenchRecipes extends RecipeProvider {
                 .save(output.withConditions(FalseCondition.INSTANCE), ResourceLocation.withDefaultNamespace("crafting_table"));
         ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, MiteWorkbenches.TABLES.get("obsidian").get())
                 .pattern("OB").pattern("SL").define('O', Items.OBSIDIAN)
-                .define('B', Ingredient.of(Items.STRING, MiteItems.SINEW.get())).define('S', Items.STICK)
+                .define('B', Ingredient.of(Items.STRING, MiteItems.SINEW.get())).define('S', Tags.Items.RODS_WOODEN)
                 .define('L', ItemTags.LOGS).unlockedBy("has_obsidian", has(Items.OBSIDIAN))
                 .save(output, ResourceLocation.fromNamespaceAndPath("mite", "obsidian_crafting_table"));
         for (String material : new String[]{"flint", "obsidian"}) {
@@ -40,7 +41,7 @@ public final class WorkbenchRecipes extends RecipeProvider {
             var ingot = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(namespace, material + "_ingot"));
             ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, MiteWorkbenches.TABLES.get(material).get())
                     .pattern("IL").pattern("SP").define('I', ingot).define('L', Items.LEATHER)
-                    .define('S', Items.STICK).define('P', ItemTags.PLANKS)
+                    .define('S', Tags.Items.RODS_WOODEN).define('P', ItemTags.PLANKS)
                     .unlockedBy("has_ingot", has(ingot))
                     .save(output, ResourceLocation.fromNamespaceAndPath("mite", material + "_crafting_table"));
         }

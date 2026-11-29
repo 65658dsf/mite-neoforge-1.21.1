@@ -6,7 +6,7 @@
       "item": "mite:vibranium_ingot"
     },
     "S": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

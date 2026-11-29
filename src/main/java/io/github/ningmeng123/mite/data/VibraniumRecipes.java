@@ -12,6 +12,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.Tags;
 
 /** Extreme LH diamond alloy and existing MITE equipment shapes. @author NingMeng123 */
 public final class VibraniumRecipes {
@@ -35,7 +36,7 @@ public final class VibraniumRecipes {
         shapes.forEach((family, shape) -> {
             var recipe = ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, MiteTools.get("vibranium_" + family))
                     .define('I', ingot).unlockedBy("has_vibranium", InventoryChangeTrigger.TriggerInstance.hasItems(ingot));
-            if (String.join("", shape).contains("S")) recipe.define('S', Items.STICK);
+            if (String.join("", shape).contains("S")) recipe.define('S', Tags.Items.RODS_WOODEN);
             for (String row : shape) recipe.pattern(row);
             recipe.save(output, ResourceLocation.parse("mite:vibranium_" + family));
         });

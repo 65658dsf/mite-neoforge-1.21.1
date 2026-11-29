@@ -6,7 +6,7 @@
       "item": "mite:silver_nugget"
     },
     "B": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "C": {
       "item": "minecraft:feather"

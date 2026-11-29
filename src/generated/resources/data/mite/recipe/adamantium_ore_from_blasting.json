@@ -4,7 +4,13 @@
   "cookingtime": 100,
   "experience": 0.0,
   "ingredient": {
-    "item": "mite:adamantium_ore"
+    "type": "neoforge:difference",
+    "base": {
+      "tag": "c:ores/adamantium"
+    },
+    "subtracted": {
+      "item": "mite:deepslate_adamantium_ore"
+    }
   },
   "result": {
     "count": 1,

@@ -9,7 +9,7 @@
       "item": "mite:copper_shovel"
     },
     "C": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

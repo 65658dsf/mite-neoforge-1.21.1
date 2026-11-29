@@ -5,7 +5,13 @@
   "experience": 0.0,
   "group": "lapis_lazuli",
   "ingredient": {
-    "item": "minecraft:lapis_ore"
+    "type": "neoforge:difference",
+    "base": {
+      "tag": "c:ores/lapis"
+    },
+    "subtracted": {
+      "item": "minecraft:deepslate_lapis_ore"
+    }
   },
   "result": {
     "count": 4,

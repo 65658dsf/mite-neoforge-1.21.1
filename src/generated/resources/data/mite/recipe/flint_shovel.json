@@ -6,7 +6,7 @@
       "item": "minecraft:flint"
     },
     "B": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "C": [
       {

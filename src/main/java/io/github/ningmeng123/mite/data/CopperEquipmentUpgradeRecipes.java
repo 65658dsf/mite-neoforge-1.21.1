@@ -25,6 +25,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ICondition;
 
 /** Copper equipment replaces one handle component without discounting the full iron head. @author NingMeng123 */
@@ -59,8 +60,10 @@ public final class CopperEquipmentUpgradeRecipes {
     public static VibraniumUpgradeRecipe create(ShapedRecipe original, Item base, Item result) {
         List<Ingredient> ingredients = new ArrayList<>(original.getIngredients());
         int sourceSlot = -1;
+        Ingredient woodenRod = Ingredient.of(Tags.Items.RODS_WOODEN);
         for (int slot = 0; slot < ingredients.size(); slot++) {
-            if (ingredients.get(slot).test(new ItemStack(Items.STICK))) {
+            Ingredient ingredient = ingredients.get(slot);
+            if (ingredient.equals(woodenRod) || ingredient.test(new ItemStack(Items.STICK))) {
                 sourceSlot = slot;
                 break;
             }

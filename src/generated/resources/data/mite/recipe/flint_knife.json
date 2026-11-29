@@ -14,7 +14,7 @@
       }
     ],
     "C": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

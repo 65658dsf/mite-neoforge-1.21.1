@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 0.0,
   "ingredient": {
-    "item": "mite:raw_adamantium"
+    "tag": "c:raw_materials/adamantium"
   },
   "result": {
     "count": 1,

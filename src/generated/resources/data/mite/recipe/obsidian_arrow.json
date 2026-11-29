@@ -6,7 +6,7 @@
       "item": "mite:obsidian_shard"
     },
     "B": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "C": {
       "item": "minecraft:feather"

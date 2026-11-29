@@ -15,7 +15,7 @@
       "item": "mite:copper_axe"
     },
     "F": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

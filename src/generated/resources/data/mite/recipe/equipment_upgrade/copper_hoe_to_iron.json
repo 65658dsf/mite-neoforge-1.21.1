@@ -12,7 +12,7 @@
       "item": "mite:copper_hoe"
     },
     "F": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

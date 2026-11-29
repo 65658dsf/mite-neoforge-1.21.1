@@ -8,12 +8,14 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
+import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.Tags;
 
 /** Exact guarded-runtime arrow/rod recipes, including source arrowhead dismantling. @author NingMeng123 */
 public final class RangedRecipes {
@@ -36,10 +38,23 @@ public final class RangedRecipes {
                     var builder = ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, result, row.get("count").getAsInt());
                     row.getAsJsonArray("pattern").forEach(pattern -> builder.pattern(pattern.getAsString()));
                     var keys = row.getAsJsonObject("key");
-                    keys.entrySet().forEach(key -> builder.define(key.getKey().charAt(0),
-                            BuiltInRegistries.ITEM.get(ResourceLocation.parse(key.getValue().getAsString()))));
-                    var first = BuiltInRegistries.ITEM.get(ResourceLocation.parse(keys.entrySet().iterator().next().getValue().getAsString()));
-                    builder.unlockedBy("has_input", InventoryChangeTrigger.TriggerInstance.hasItems(first)).save(output, id);
+                    keys.entrySet().forEach(key -> {
+                        char symbol = key.getKey().charAt(0);
+                        String item = key.getValue().getAsString();
+                        if (item.equals("minecraft:stick")) {
+                            builder.define(symbol, Tags.Items.RODS_WOODEN);
+                        } else {
+                            builder.define(symbol, BuiltInRegistries.ITEM.get(ResourceLocation.parse(item)));
+                        }
+                    });
+                    String first = keys.entrySet().iterator().next().getValue().getAsString();
+                    var unlock = ItemPredicate.Builder.item();
+                    if (first.equals("minecraft:stick")) {
+                        unlock.of(Tags.Items.RODS_WOODEN);
+                    } else {
+                        unlock.of(BuiltInRegistries.ITEM.get(ResourceLocation.parse(first)));
+                    }
+                    builder.unlockedBy("has_input", InventoryChangeTrigger.TriggerInstance.hasItems(unlock)).save(output, id);
                 } else {
                     var input = BuiltInRegistries.ITEM.get(ResourceLocation.parse(row.get("input").getAsString()));
                     ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result, row.get("count").getAsInt()).requires(input)

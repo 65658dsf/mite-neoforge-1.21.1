@@ -5,7 +5,18 @@
   "experience": 0.0,
   "group": "gold_ingot",
   "ingredient": {
-    "item": "minecraft:gold_ore"
+    "type": "neoforge:difference",
+    "base": {
+      "tag": "c:ores/gold"
+    },
+    "subtracted": [
+      {
+        "item": "minecraft:deepslate_gold_ore"
+      },
+      {
+        "item": "minecraft:nether_gold_ore"
+      }
+    ]
   },
   "result": {
     "count": 1,

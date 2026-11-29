@@ -21,7 +21,7 @@
       "item": "minecraft:iron_ingot"
     },
     "H": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

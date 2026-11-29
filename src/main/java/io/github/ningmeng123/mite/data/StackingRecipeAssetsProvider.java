@@ -13,6 +13,7 @@ import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.Tags;
 
 /** Preserves modern recipe batches that now need several R196-size stacks. @author NingMeng123 */
 public final class StackingRecipeAssetsProvider implements DataProvider {
@@ -41,6 +42,11 @@ public final class StackingRecipeAssetsProvider implements DataProvider {
                 }
                 JsonObject recipe = row.getAsJsonObject("original_json").deepCopy();
                 recipe.addProperty("type", targetType);
+                if (id.equals(ResourceLocation.withDefaultNamespace("rail"))) {
+                    JsonObject rod = new JsonObject();
+                    rod.addProperty("tag", Tags.Items.RODS_WOODEN.location().toString());
+                    recipe.getAsJsonObject("key").add("#", rod);
+                }
                 writes.add(DataProvider.saveStable(cache, recipe,
                         output.resolve("data/" + id.getNamespace() + "/recipe/" + id.getPath() + ".json")));
             }

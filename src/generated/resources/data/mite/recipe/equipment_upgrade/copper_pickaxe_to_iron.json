@@ -15,7 +15,7 @@
       "item": "mite:copper_pickaxe"
     },
     "H": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

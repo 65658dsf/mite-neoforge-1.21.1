@@ -20,6 +20,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.common.conditions.FalseCondition;
+import net.neoforged.neoforge.common.Tags;
 
 /** R196 starter recipes, using ordinary recipes for every binding position. @author NingMeng123 */
 public final class MiteRecipeProvider extends RecipeProvider {
@@ -52,7 +53,7 @@ public final class MiteRecipeProvider extends RecipeProvider {
                 .pattern("FB").pattern("SL")
                 .define('F', Items.FLINT)
                 .define('B', Ingredient.of(Items.STRING, MiteItems.SINEW.get()))
-                .define('S', Items.STICK).define('L', ItemTags.LOGS)
+                .define('S', Tags.Items.RODS_WOODEN).define('L', ItemTags.LOGS)
                 .unlockedBy("has_flint", has(Items.FLINT))
                 .save(output, id("flint_crafting_table"));
 
@@ -61,12 +62,12 @@ public final class MiteRecipeProvider extends RecipeProvider {
         RecipeOutput disabledWoodenTools = output.withConditions(FalseCondition.INSTANCE);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, Items.WOODEN_AXE)
                 .pattern("XX").pattern("X#").pattern(" #")
-                .define('X', ItemTags.PLANKS).define('#', Items.STICK)
+                .define('X', ItemTags.PLANKS).define('#', Tags.Items.RODS_WOODEN)
                 .unlockedBy("has_planks", has(ItemTags.PLANKS))
                 .save(disabledWoodenTools, ResourceLocation.withDefaultNamespace("wooden_axe"));
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, Items.WOODEN_PICKAXE)
                 .pattern("XXX").pattern(" # ").pattern(" # ")
-                .define('X', ItemTags.PLANKS).define('#', Items.STICK)
+                .define('X', ItemTags.PLANKS).define('#', Tags.Items.RODS_WOODEN)
                 .unlockedBy("has_planks", has(ItemTags.PLANKS))
                 .save(disabledWoodenTools, ResourceLocation.withDefaultNamespace("wooden_pickaxe"));
 
@@ -90,7 +91,7 @@ public final class MiteRecipeProvider extends RecipeProvider {
         int variant = 0;
         for (List<String> pattern : hatchetPatterns()) {
             ShapedRecipeBuilder recipe = ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, MiteItems.FLINT_HATCHET.get())
-                    .define('F', Items.FLINT).define('S', Items.STICK)
+                    .define('F', Items.FLINT).define('S', Tags.Items.RODS_WOODEN)
                     .define('B', Ingredient.of(Items.STRING, MiteItems.SINEW.get()))
                     .group("mite:flint_hatchet")
                     .unlockedBy("has_flint", has(Items.FLINT));

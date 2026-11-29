@@ -9,13 +9,13 @@
       "item": "minecraft:iron_ingot"
     },
     "D": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     },
     "F": {
       "item": "minecraft:iron_ingot"
     },
     "G": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

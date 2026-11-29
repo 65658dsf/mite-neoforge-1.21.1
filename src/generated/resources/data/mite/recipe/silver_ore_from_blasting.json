@@ -4,7 +4,13 @@
   "cookingtime": 100,
   "experience": 0.0,
   "ingredient": {
-    "item": "mite:silver_ore"
+    "type": "neoforge:difference",
+    "base": {
+      "tag": "c:ores/silver"
+    },
+    "subtracted": {
+      "item": "mite:deepslate_silver_ore"
+    }
   },
   "result": {
     "count": 1,

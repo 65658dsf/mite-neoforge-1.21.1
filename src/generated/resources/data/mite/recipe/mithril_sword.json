@@ -6,7 +6,7 @@
       "item": "mite:mithril_ingot"
     },
     "B": {
-      "item": "minecraft:stick"
+      "tag": "c:rods/wooden"
     }
   },
   "pattern": [

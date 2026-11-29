@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.rules;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,10 +65,12 @@ class DeepslateOreAssetsTest {
             hasTransparentPixel |= alpha == 0;
         }
         assertTrue(hasVisiblePixel && hasTransparentPixel, "Raw ore artwork must be a visible item with a transparent surround");
+        JsonObject tag = json(GENERATED.resolve("data/c/tags/item/raw_materials/" + metal + ".json"));
+        assertTrue(tag.getAsJsonArray("values").contains(new JsonPrimitive("mite:" + raw)));
         for (String device : new String[]{"smelting", "blasting"}) {
             JsonObject recipe = json(GENERATED.resolve("data/mite/recipe/" + raw + "_from_" + device + ".json"));
             assertEquals("minecraft:" + device, recipe.get("type").getAsString());
-            assertEquals("mite:" + raw, recipe.getAsJsonObject("ingredient").get("item").getAsString());
+            assertEquals("c:raw_materials/" + metal, recipe.getAsJsonObject("ingredient").get("tag").getAsString());
             assertEquals("mite:" + metal + "_ingot", recipe.getAsJsonObject("result").get("id").getAsString());
             assertEquals(1, recipe.getAsJsonObject("result").get("count").getAsInt());
         }

@@ -4,7 +4,7 @@
   "cookingtime": 100,
   "experience": 0.0,
   "ingredient": {
-    "item": "mite:raw_mithril"
+    "tag": "c:raw_materials/mithril"
   },
   "result": {
     "count": 1,

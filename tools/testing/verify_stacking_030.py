@@ -148,12 +148,14 @@ def main():
             original = json.loads(raw)
             check(original == row["original_json"], "Recorded original native recipe changed: " + row["id"])
             expected = {**original, "type": row["adapted_type"]}
+            if row["id"] == "minecraft:rail":
+                expected["key"] = {**original["key"], "#": {"tag": "c:rods/wooden"}}
             check(expected["type"] in {"mite:stacking_shaped", "mite:stacking_shapeless"}, "Invalid adapter serializer: " + row["id"])
             check(original["result"]["count"] == row["output_count"] > row["maximum_stack"],
                   "Batch quantity no longer preserves original over-limit result: " + row["id"])
             path = row["source_entry"]
             generated = file_bytes("src/generated/resources/" + path)
-            check(generated is not None and json.loads(generated) == expected, "Generated batch changes fields beyond type: " + row["id"])
+            check(generated is not None and json.loads(generated) == expected, "Generated batch differs from expected adaptation: " + row["id"])
             check(path in names and json.loads(mod.read(path)) == expected, "Packaged batch missing/changes original fields: " + row["id"])
             counts["packaged_adapted_batch_recipes_checked"] += 1
         for row in recipes["existing_overrides"]:
