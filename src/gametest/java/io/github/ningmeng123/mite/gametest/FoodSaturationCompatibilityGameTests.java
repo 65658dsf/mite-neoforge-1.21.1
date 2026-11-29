@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.gametest;
 
+import io.github.ningmeng123.mite.client.AppleSkinNutritionView;
 import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.NutritionState;
@@ -14,32 +15,39 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Displaying source nutrition must never produce a second food-energy buffer. @author NingMeng123 */
+/** Food values shown in AppleSkin track the reserves that actually change. @author NingMeng123 */
 @GameTestHolder("mite")
 @PrefixGameTestTemplate(false)
 public final class FoodSaturationCompatibilityGameTests {
     private FoodSaturationCompatibilityGameTests() {}
 
     @GameTest(template = "empty")
-    public static void breadAndBakedPotatoConsumeSatiationAndNutritionTogether(GameTestHelper helper) {
+    public static void breadAndBakedPotatoRestoreSaturationAndSpendItFirst(GameTestHelper helper) {
         for (Item item : new Item[]{Items.BREAD, Items.BAKED_POTATO}) {
             Player player = player(helper);
             ItemStack serving = new ItemStack(item, 2);
-            int saturation = item == Items.BREAD ? 8 : 6;
+            int nutrition = item == Items.BREAD ? 8 : 6;
             helper.assertValueEqual(serving.get(DataComponents.FOOD).nutrition(), 2,
                     "Food preview restores two hunger points: " + item);
-            helper.assertValueEqual(serving.get(DataComponents.FOOD).saturation(), (float) saturation,
-                    "Food preview carries the requested saturation-layer value: " + item);
+            helper.assertValueEqual(serving.get(DataComponents.FOOD).saturation(), 2F,
+                    "Food properties report the actual saturation gain: " + item);
+            helper.assertValueEqual(AppleSkinNutritionView.previewGain(player, serving), 2F,
+                    "AppleSkin forecasts the same two points of saturation and satiation: " + item);
             ItemStack remaining = serving.finishUsingItem(helper.getLevel(), player);
             helper.assertValueEqual(remaining.getCount(), 1, "The actual player consumes only one serving: " + item);
-            assertReserves(helper, player, 2, saturation);
-            for (int spent = 1; spent <= saturation; spent++) {
+            assertReserves(helper, player, 2, nutrition);
+            helper.assertValueEqual(AppleSkinNutritionView.current(player), 2F,
+                    "The gold layer displays the just-restored saturation: " + item);
+            for (int saturation = 1; saturation >= 0; saturation--) {
                 player.getFoodData().addExhaustion(4F);
                 player.getFoodData().tick(player);
-                assertReserves(helper, player, Math.max(0, 2 - spent), saturation - spent);
+                helper.assertValueEqual(AppleSkinNutritionView.current(player), (float) saturation,
+                        "Each exhaustion deduction removes one gold point: " + item);
+                assertReserves(helper, player, 2, nutrition);
             }
-            helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 0F,
-                    "The food preview leaves the separate seed buffer at zero: " + item);
+            player.getFoodData().addExhaustion(4F);
+            player.getFoodData().tick(player);
+            assertReserves(helper, player, 1, nutrition - 1);
         }
         helper.succeed();
     }
@@ -55,8 +63,8 @@ public final class FoodSaturationCompatibilityGameTests {
         for (int index = 0; index < milk.length; index++) {
             Player player = player(helper);
             ItemStack serving = new ItemStack(milk[index]);
-            helper.assertValueEqual(serving.get(DataComponents.FOOD).saturation(), 4F,
-                    "Every source milk bucket previews absolute nutrition four");
+            helper.assertValueEqual(serving.get(DataComponents.FOOD).saturation(), 0F,
+                    "Every source milk bucket reports zero actual saturation gain");
             ItemStack returned = serving.finishUsingItem(helper.getLevel(), player);
             assertReserves(helper, player, 0, 4);
             helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 0F,
@@ -80,12 +88,14 @@ public final class FoodSaturationCompatibilityGameTests {
         assertReserves(helper, player, 4, 3);
         helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 1F,
                 "The previously requested seed exception supplies one separate buffer, not a copy of nutrition");
+        helper.assertValueEqual(AppleSkinNutritionView.current(player), 1F,
+                "Only the one native saturation point appears in the gold layer");
         helper.assertValueEqual(NutritionState.get(player).protein(), 0,
                 "The seed still supplies no protein or other source micronutrients");
         new ItemStack(MiteFoods.CHEESE.get()).finishUsingItem(helper.getLevel(), player);
         assertReserves(helper, player, 7, 6);
-        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 1F,
-                "Cheese's display value three is not added to the existing seed buffer");
+        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 4F,
+                "Cheese adds its three saturation points to the existing seed point");
         helper.assertValueEqual(NutritionState.get(player).protein(), 24000,
                 "Cheese nutrition is applied exactly once to protein as well");
         helper.succeed();
@@ -103,6 +113,8 @@ public final class FoodSaturationCompatibilityGameTests {
         var metadata = serving.get(DataComponents.FOOD);
         helper.assertValueEqual(metadata.nutrition(), 0, "Dried kelp previews zero hunger gain");
         helper.assertValueEqual(metadata.saturation(), 0.5F, "Dried kelp previews exactly half a point of saturation");
+        helper.assertValueEqual(AppleSkinNutritionView.previewGain(player, serving), 0.5F,
+                "AppleSkin forecasts the same fractional gain as actual ingestion");
         ItemStack remaining = serving.finishUsingItem(helper.getLevel(), player);
 
         helper.assertValueEqual(remaining.getCount(), 1, "The actual player consumes one piece of dried kelp");
@@ -113,6 +125,8 @@ public final class FoodSaturationCompatibilityGameTests {
                 "Only plant nutrients increase, by exactly 100");
 
         player.getFoodData().setSaturation(3.75F);
+        helper.assertValueEqual(AppleSkinNutritionView.previewGain(player, remaining), 0.25F,
+                "AppleSkin caps the gold preview by the player's satiation");
         remaining.finishUsingItem(helper.getLevel(), player);
         helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 4F,
                 "The existing saturation cap still applies to dried kelp");

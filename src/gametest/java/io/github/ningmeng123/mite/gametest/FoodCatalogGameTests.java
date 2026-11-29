@@ -36,9 +36,9 @@ public final class FoodCatalogGameTests {
         verifyComponents(helper, MiteFoodCatalog.sourceProfiles());
         verifyComponents(helper, MiteFoodCatalog.modernProfiles());
         helper.assertValueEqual(profile(Items.BREAD), new FoodProfile(2, 8, false, false, false, 0, false, false),
-                "User-adapted bread restores two hunger points and eight saturation-layer points");
+                "User-adapted bread restores two satiation and eight nutrition");
         helper.assertValueEqual(profile(Items.BAKED_POTATO), new FoodProfile(2, 6, false, false, false, 0, false, false),
-                "User-adapted baked potato restores two hunger points and six saturation-layer points");
+                "User-adapted baked potato restores two satiation and six nutrition");
         for (Item item : new Item[]{Items.BREAD, Items.BAKED_POTATO}) {
             helper.assertFalse(MiteFoodCatalog.sourceProfiles().containsKey(item), "User-adapted food source classification: " + item);
             helper.assertTrue(MiteFoodCatalog.modernProfiles().containsKey(item), "User-adapted food belongs to adaptation profiles: " + item);
@@ -175,9 +175,8 @@ public final class FoodCatalogGameTests {
             helper.assertTrue(food != null, "Mapped food has native component: " + item);
             helper.assertTrue(food.canAlwaysEat(), "Native use delegates fullness decisions to authoritative dual resource rules: " + item);
             helper.assertValueEqual(food.nutrition(), profile.satiation(), "Native HUD metadata represents S, not modern saturation: " + item);
-            float expectedSaturation = profile.saturationGain() > 0F ? profile.saturationGain() : profile.nutrition();
-            helper.assertValueEqual(food.saturation(), item == Items.WHEAT_SEEDS ? 1F : expectedSaturation,
-                    "AppleSkin metadata shows explicit saturation or absolute source nutrition: " + item);
+            helper.assertValueEqual(food.saturation(), item == Items.WHEAT_SEEDS ? 1F : profile.saturationGain(),
+                    "AppleSkin metadata shows the actual native saturation gain: " + item);
             helper.assertValueEqual(food.eatDurationTicks(), 32, "Catalog use duration is32 ticks: " + item);
         });
     }

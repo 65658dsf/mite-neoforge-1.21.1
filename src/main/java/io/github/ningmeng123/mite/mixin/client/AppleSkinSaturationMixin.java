@@ -26,14 +26,14 @@ import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-/** Optional AppleSkin 3.0.9 nutrition HUD; strict pinned selectors, no external dependency. @author NingMeng123 */
+/** Optional AppleSkin 3.0.9 saturation HUD and leveled food layout. @author NingMeng123 */
 @Pseudo
 @Mixin(targets = "squeek.appleskin.client.HUDOverlayHandler$SaturationOverlay", remap = false)
 public abstract class AppleSkinSaturationMixin {
     private static final String RENDER = "render(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/gui/GuiGraphics;IIII)V";
 
     @Redirect(method = RENDER, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;getSaturationLevel()F", remap = false), require = 3, allow = 3, remap = false)
-    private float mite$nutritionCurrent(FoodData food, Minecraft minecraft, Player player, GuiGraphics graphics, int left, int right, int top, int tick) {
+    private float mite$currentSaturation(FoodData food, Minecraft minecraft, Player player, GuiGraphics graphics, int left, int right, int top, int tick) {
         return AppleSkinNutritionView.current(player);
     }
 
@@ -42,14 +42,18 @@ public abstract class AppleSkinSaturationMixin {
         return AppleSkinNutritionView.capacity(player);
     }
 
-    // This nutrition() is used only by AppleSkin's S + foodS cap expression. C + 0 gives
-    // the independent R196 capacity without relying on a compiler's local-variable slot.
+    // The forecast already applies the post-meal satiation cap. C + 0 leaves that gain intact.
     @Redirect(method = RENDER, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodProperties;nutrition()I", remap = false), require = 1, allow = 1, remap = false)
-    private int mite$noSatiationInNutritionCap(FoodProperties food) { return 0; }
+    private int mite$noSatiationInPreviewCap(FoodProperties food) { return 0; }
 
-    @Redirect(method = RENDER, at = @At(value = "FIELD", target = "Lsqueek/appleskin/helpers/FoodHelper$QueriedFoodResult;modifiedFoodProperties:Lnet/minecraft/world/food/FoodProperties;", remap = false), require = 1, allow = 1, remap = false)
-    private FoodProperties mite$qualifiedNutritionPreview(@Coerce Object queried, Minecraft minecraft, Player player, GuiGraphics graphics, int left, int right, int top, int tick) {
-        return AppleSkinNutritionView.previewProperties(player, (AppleSkinNutritionView.QueriedFood) queried);
+    @Pseudo
+    @Mixin(targets = {"squeek.appleskin.client.HUDOverlayHandler$SaturationOverlay",
+            "squeek.appleskin.client.HUDOverlayHandler$HungerOverlay"}, remap = false)
+    public abstract static class Preview {
+        @Redirect(method = RENDER, at = @At(value = "FIELD", target = "Lsqueek/appleskin/helpers/FoodHelper$QueriedFoodResult;modifiedFoodProperties:Lnet/minecraft/world/food/FoodProperties;", remap = false), require = 1, allow = 1, remap = false)
+        private FoodProperties mite$qualifiedFoodPreview(@Coerce Object queried, Minecraft minecraft, Player player, GuiGraphics graphics, int left, int right, int top, int tick) {
+            return AppleSkinNutritionView.previewProperties(player, (AppleSkinNutritionView.QueriedFood) queried);
+        }
     }
 
     /** The public float overload is shared by current and forecast drawing. */

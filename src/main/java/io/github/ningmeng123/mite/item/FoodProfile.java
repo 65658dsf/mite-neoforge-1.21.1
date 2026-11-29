@@ -2,9 +2,9 @@ package io.github.ningmeng123.mite.item;
 
 import io.github.ningmeng123.mite.rules.NutritionRules;
 
-/** R196's two food resources and independent micronutrient flags. @author NingMeng123 */
+/** Food resource gains and independent micronutrient flags. @author NingMeng123 */
 public record FoodProfile(int satiation, int nutrition, boolean protein, boolean fat, boolean plants,
-                          int sugar, boolean drink, boolean alwaysEdible, float saturationGain, int plantNutrientGain) {
+                          int sugar, boolean drink, boolean alwaysEdible, float saturationOverride, int plantNutrientGain) {
     public FoodProfile(int satiation, int nutrition, boolean protein, boolean fat, boolean plants,
                        int sugar, boolean drink, boolean alwaysEdible) {
         this(satiation, nutrition, protein, fat, plants, sugar, drink, alwaysEdible,
@@ -13,7 +13,15 @@ public record FoodProfile(int satiation, int nutrition, boolean protein, boolean
 
     public FoodProfile {
         if (satiation < 0 || nutrition < 0 || sugar < 0 || plantNutrientGain < 0
-                || !Float.isFinite(saturationGain) || saturationGain < 0F)
+                || !Float.isFinite(saturationOverride) || saturationOverride < 0F)
             throw new IllegalArgumentException("Food resources, saturation and sugar must be finite and nonnegative");
+    }
+
+    public float saturationGain() {
+        return saturationGain(satiation);
+    }
+
+    public float saturationGain(int adjustedSatiation) {
+        return saturationOverride > 0F ? saturationOverride : Math.max(0, adjustedSatiation);
     }
 }

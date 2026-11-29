@@ -397,7 +397,7 @@
   "tooltip.mite.food_plant_nutrient_gain": "Plant nutrients +%s",
   "tooltip.mite.food_sugar": "Sugar resistance buildup +%s",
   "tooltip.mite.egg_throw": "Use to eat; Ctrl + use to throw",
-  "tooltip.mite.food_native_saturation": "Vanilla saturation +%s",
+  "tooltip.mite.food_native_saturation": "Saturation +%s",
   "screen.mite.nutrition.title": "Nutrition Status",
   "screen.mite.nutrition.open": "View Nutrition Status",
   "screen.mite.nutrition.waiting": "Waiting for server synchronization…",

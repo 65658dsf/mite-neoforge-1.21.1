@@ -21,6 +21,7 @@ import org.objectweb.asm.tree.MethodNode;
 @EventBusSubscriber(modid = Mite.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class AppleSkinCompatibilityAudit {
     private static final String SATURATION = "squeek.appleskin.client.HUDOverlayHandler$SaturationOverlay";
+    private static final String HUNGER = "squeek.appleskin.client.HUDOverlayHandler$HungerOverlay";
     private static final String DRAW = "squeek.appleskin.client.HUDOverlayHandler";
     private static final String HEALTH = "squeek.appleskin.client.HUDOverlayHandler$HealthOverlay";
     private static final String QUERY = "squeek.appleskin.helpers.FoodHelper$QueriedFoodResult";
@@ -60,16 +61,18 @@ public final class AppleSkinCompatibilityAudit {
                 // false is essential: loading forces Mixin transformation, but must not run
                 // AppleSkin/Minecraft static initialization in this headless data generator.
                 Class.forName(SATURATION, false, loader);
+                Class.forName(HUNGER, false, loader);
                 Class.forName(DRAW, false, loader);
                 Class.forName(HEALTH, false, loader);
                 var queried = Class.forName(QUERY, false, loader);
                 queried.getDeclaredMethod("mite$queriedStack");
                 queried.getDeclaredMethod("mite$queriedProperties");
                 var render = method(readExport(SATURATION), "render", RENDER);
-                calls(render, "mite$nutritionCurrent", 3);
+                calls(render, "mite$currentSaturation", 3);
                 calls(render, "mite$independentCapacity", 1);
-                calls(render, "mite$noSatiationInNutritionCap", 1);
-                calls(render, "mite$qualifiedNutritionPreview", 1);
+                calls(render, "mite$noSatiationInPreviewCap", 1);
+                calls(render, "mite$qualifiedFoodPreview", 1);
+                calls(method(readExport(HUNGER), "render", RENDER), "mite$qualifiedFoodPreview", 1);
                 absent(render, "net/minecraft/world/food/FoodData", "getSaturationLevel");
                 absent(render, "net/minecraft/world/food/FoodData", "getFoodLevel");
                 absent(render, "net/minecraft/world/food/FoodProperties", "nutrition");
@@ -90,10 +93,10 @@ public final class AppleSkinCompatibilityAudit {
                         "(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/gui/GuiGraphics;I)Z");
                 calls(health, "mite$disableModernHealingPreview", 1);
                 result.addProperty("status", "passed: transformed bytecode, no target initialization");
-                result.addProperty("nutrition_current_reads_replaced", 3);
+                result.addProperty("saturation_current_reads_replaced", 3);
                 result.addProperty("independent_capacity_reads_replaced", 1);
                 result.addProperty("satiation_cap_addends_replaced", 1);
-                result.addProperty("qualified_forecast_reads_replaced", 1);
+                result.addProperty("qualified_forecast_reads_replaced", 2);
                 result.addProperty("drawing_capacity_limits_replaced", 1);
                 result.addProperty("food_preview_capacity_limits_replaced", 1);
                 result.addProperty("nutrition_and_food_previews_share_multirow_offsets", true);

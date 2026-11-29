@@ -37,7 +37,7 @@ public final class MiteFoodCatalog {
         private static final Map<Item, FoodProfile> SOURCE_PROFILES = profiles(false);
         private static final Map<Item, FoodProfile> MODERN_PROFILES = profiles(true);
     }
-    private record Entry(FoodProfile profile, int stackLimit, int useTicks, float compatibilitySaturation, JsonArray effects,
+    private record Entry(FoodProfile profile, int stackLimit, int useTicks, float nativeSaturation, JsonArray effects,
                          @Nullable Item remainder, boolean modern) {}
 
     private MiteFoodCatalog() {}
@@ -90,9 +90,7 @@ public final class MiteFoodCatalog {
             builder.effect(() -> new MobEffectInstance(type, duration, amplifier), effect.get("probability").getAsFloat());
         }
         FoodProperties properties = builder.build();
-        // AppleSkin reads absolute FOOD.saturation. Foods without an explicit gain expose R196 N
-        // for display, while consuming a food still applies its actual profile values once.
-        return new FoodProperties(properties.nutrition(), entry.compatibilitySaturation(), properties.canAlwaysEat(),
+        return new FoodProperties(properties.nutrition(), entry.nativeSaturation(), properties.canAlwaysEat(),
                 entry.useTicks() / 20F, properties.usingConvertsTo(), properties.effects());
     }
 
@@ -125,21 +123,21 @@ public final class MiteFoodCatalog {
                 Item item = item(food.get("id").getAsString());
                 int nutrition = food.get("nutrition").getAsInt();
                 boolean plants = food.get("plants").getAsBoolean();
-                float saturationGain = food.has("saturation_gain") ? food.get("saturation_gain").getAsFloat() : 0F;
+                float saturationOverride = food.has("saturation_gain") ? food.get("saturation_gain").getAsFloat() : 0F;
                 int plantNutrientGain = food.has("plant_nutrient_gain") ? food.get("plant_nutrient_gain").getAsInt()
                         : NutritionRules.addMicronutrient(0, nutrition, plants);
                 FoodProfile profile = new FoodProfile(food.get("satiation").getAsInt(), nutrition,
                         food.get("protein").getAsBoolean(), food.get("fat").getAsBoolean(), plants,
                         food.get("sugar").getAsInt(), food.get("drink").getAsBoolean(), food.get("always_edible").getAsBoolean(),
-                        saturationGain, plantNutrientGain);
+                        saturationOverride, plantNutrientGain);
                 Item remainder = food.has("remainder") ? item(food.get("remainder").getAsString()) : null;
-                float compatibilitySaturation = saturationGain > 0F ? saturationGain : nutrition;
-                if (food.has("native_saturation")) compatibilitySaturation = food.get("native_saturation").getAsFloat();
+                float nativeSaturation = food.has("native_saturation") ? food.get("native_saturation").getAsFloat()
+                        : profile.saturationGain();
                 String sourceKind = food.get("source_kind").getAsString();
                 if (!("r196".equals(sourceKind) || "modern_adaptation".equals(sourceKind) || "user_adaptation".equals(sourceKind)))
                     throw new IllegalArgumentException("Unknown food source kind: " + sourceKind);
                 Entry entry = new Entry(profile, food.get("stack_limit").getAsInt(), food.get("use_ticks").getAsInt(),
-                        compatibilitySaturation, food.getAsJsonArray("effects"), remainder, !"r196".equals(sourceKind));
+                        nativeSaturation, food.getAsJsonArray("effects"), remainder, !"r196".equals(sourceKind));
                 if (entries.put(item, entry) != null) throw new IllegalArgumentException("Duplicate food: " + food.get("id"));
             }
             return Collections.unmodifiableMap(entries);

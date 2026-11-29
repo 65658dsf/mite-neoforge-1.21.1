@@ -134,8 +134,8 @@ public final class R196FoodRegistrationGameTests {
             helper.assertFalse(MiteFoodCatalog.modernProfiles().containsKey(stack.getItem()), "Source food cannot be relabelled as a guessed modern adaptation: " + expected.id());
             FoodProperties properties = stack.get(DataComponents.FOOD);
             helper.assertValueEqual(properties.nutrition(), expected.profile().satiation(), "Native hunger metadata uses S: " + expected.id());
-            helper.assertValueEqual(properties.saturation(), (float) expected.profile().nutrition(),
-                    "AppleSkin saturation metadata displays the source N absolute value: " + expected.id());
+            helper.assertValueEqual(properties.saturation(), expected.profile().saturationGain(),
+                    "AppleSkin metadata displays actual native saturation gain: " + expected.id());
             helper.assertTrue(properties.canAlwaysEat(), "Native start delegates actual fullness qualification to the shared server rules: " + expected.id());
             helper.assertValueEqual(properties.eatDurationTicks(), 32, "FOOD use duration is32 ticks: " + expected.id());
             helper.assertValueEqual(stack.getUseDuration(player), 32, "Actual item-stack use duration is32 ticks: " + expected.id());
@@ -203,8 +203,8 @@ public final class R196FoodRegistrationGameTests {
             ItemStack result = source.finishUsingItem(helper.getLevel(), player);
             helper.assertValueEqual(player.getFoodData().getFoodLevel(), expected.profile().satiation(), "Actual completion supplies exact source S: " + expected.id());
             helper.assertValueEqual(((DualFoodData) player.getFoodData()).mite$getNutrition(), expected.profile().nutrition(), "Actual completion supplies exact source N once: " + expected.id());
-            helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 0F,
-                    "Display compatibility metadata must not add to the seed-only native buffer during source S/N ingestion: " + expected.id());
+            helper.assertValueEqual(player.getFoodData().getSaturationLevel(), (float) expected.profile().satiation(),
+                    "An ordinary source food restores saturation equal to its satiation gain: " + expected.id());
             NutritionState state = NutritionState.get(player);
             helper.assertValueEqual(state.protein(), expected.profile().protein() ? expected.profile().nutrition() * 8000 : 0, "Actual source protein intake: " + expected.id());
             helper.assertValueEqual(state.fat(), expected.profile().fat() ? expected.profile().nutrition() * 8000 : 0, "Actual source essential-fat intake: " + expected.id());

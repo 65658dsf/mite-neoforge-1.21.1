@@ -455,6 +455,7 @@
     "client.LocalPlayerFoodMixin",
     "client.ClientIngestionUseMixin",
     "client.AppleSkinSaturationMixin",
+    "client.AppleSkinSaturationMixin$Preview",
     "client.AppleSkinSaturationMixin$Draw",
     "client.AppleSkinSaturationMixin$QueriedFoodResult",
     "client.AppleSkinHealthMixin",

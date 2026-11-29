@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.gametest;
 
+import io.github.ningmeng123.mite.client.AppleSkinNutritionView;
 import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.FoodConsumption;
 import io.github.ningmeng123.mite.survival.NutritionState;
@@ -58,12 +59,13 @@ public final class NutritionGameTests {
         ItemStack bread = new ItemStack(Items.BREAD, 2);
         ItemStack remaining = bread.finishUsingItem(helper.getLevel(), player);
         helper.assertValueEqual(remaining.getCount(), 1, "Completing bread consumes exactly one item");
-        assertEnergy(helper, player, 2, 8, "Bread contributes two hunger points and eight saturation-layer points");
-        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 0F, "Native saturation is not used as R196 nutrition");
+        assertEnergy(helper, player, 2, 8, "Bread contributes two satiation and eight nutrition");
+        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 2F, "Bread contributes two saturation");
         ItemStack beef = new ItemStack(Items.COOKED_BEEF, 2);
         remaining = beef.finishUsingItem(helper.getLevel(), player);
         helper.assertValueEqual(remaining.getCount(), 1, "Completing beef consumes exactly one item");
         assertEnergy(helper, player, 12, 18, "Beef contributes ten to each independent resource");
+        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 12F, "Beef adds ten points to the existing saturation");
         helper.succeed();
     }
 
@@ -84,8 +86,8 @@ public final class NutritionGameTests {
         helper.assertValueEqual(state.plants(), 0, "Seeds supply no plant nutrients");
         new ItemStack(Items.COOKED_BEEF).finishUsingItem(helper.getLevel(), player);
         assertEnergy(helper, player, 14, 13, "Cooked beef still supplies its source ten satiation and ten nutrition");
-        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 1F,
-                "Eating another food preserves the existing native saturation buffer");
+        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 11F,
+                "Cooked beef adds ten to the saturation already supplied by the seed");
         state = NutritionState.get(player);
         helper.assertValueEqual(state.protein(), 80_000, "Ten meat nutrition supplies eighty-thousand protein");
         helper.assertValueEqual(state.fat(), 0, "Cooked beef supplies no essential fats");
@@ -201,8 +203,13 @@ public final class NutritionGameTests {
         Player player = player(helper);
         setEnergy(player, 0, 0);
         NutritionState.set(player, new NutritionState(1, 160_000, 160_000, 160_000, 96_000, 1));
-        new ItemStack(Items.COOKIE).finishUsingItem(helper.getLevel(), player);
+        ItemStack cookie = new ItemStack(Items.COOKIE);
+        helper.assertValueEqual(AppleSkinNutritionView.previewGain(player, cookie), 2F,
+                "The cookie's saturation forecast uses the same resistance adjustment");
+        cookie.finishUsingItem(helper.getLevel(), player);
         assertEnergy(helper, player, 2, 1, "Cookie's three satiation loses one for its two-hundred fifty sugar");
+        helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 2F,
+                "The adjusted satiation also determines the saturation gained");
         helper.assertValueEqual(NutritionState.get(player).resistance(), 97_200, "Cookie adds one-thousand two-hundred resistance");
         helper.assertValueEqual(player.getEffect(MobEffects.CONFUSION).getAmplifier(), 1, "Moderate resistance uses nausea amplifier one");
         helper.succeed();

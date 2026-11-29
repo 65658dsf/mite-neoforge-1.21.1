@@ -13,7 +13,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -23,7 +22,7 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
-/** Source nutrients and food values; AppleSkin's compatible saturation preview represents N. @author NingMeng123 */
+/** Source nutrients, food values and tooltips. @author NingMeng123 */
 @EventBusSubscriber(modid = Mite.MOD_ID, value = Dist.CLIENT)
 public final class NutritionOverlay {
     private static final int WIDTH = 81;
@@ -119,12 +118,13 @@ public final class NutritionOverlay {
         List<Component> tooltip = event.getToolTip();
         tooltip.add(Component.translatable("tooltip.mite.food_values", satiation, profile.nutrition())
                 .withStyle(ChatFormatting.GREEN));
-        var nativeFood = event.getItemStack().get(DataComponents.FOOD);
-        float saturationGain = event.getItemStack().is(Items.WHEAT_SEEDS) && nativeFood != null
-                ? nativeFood.saturation() : profile.saturationGain();
-        if (saturationGain > 0F)
-            tooltip.add(Component.translatable("tooltip.mite.food_native_saturation", saturationGain)
-                    .withStyle(ChatFormatting.YELLOW));
+        float saturationGain = profile.saturationGain(satiation);
+        if (event.getItemStack().is(Items.WHEAT_SEEDS)) {
+            var seedFood = event.getItemStack().getFoodProperties(player);
+            if (seedFood != null) saturationGain += seedFood.saturation();
+        }
+        tooltip.add(Component.translatable("tooltip.mite.food_native_saturation", saturationGain)
+                .withStyle(ChatFormatting.YELLOW));
         addGain(tooltip, "tooltip.mite.food_protein_gain",
                 NutritionRules.addMicronutrient(0, profile.nutrition(), profile.protein()), PROTEIN_COLOR);
         addGain(tooltip, "tooltip.mite.food_fat_gain",

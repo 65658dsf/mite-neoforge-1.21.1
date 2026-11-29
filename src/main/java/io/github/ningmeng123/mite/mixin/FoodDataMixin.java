@@ -70,7 +70,7 @@ public abstract class FoodDataMixin implements DualFoodData {
         int satiation = NutritionRules.adjustedSatiation(profile.satiation(),profile.sugar(),before.resistanceLevel());
         foodLevel = Math.clamp((long)foodLevel+satiation,0,mite$limit());
         mite$nutrition = Math.clamp((long)mite$nutrition+profile.nutrition(),0,mite$limit());
-        saturationLevel = Mth.clamp(saturationLevel + profile.saturationGain(), 0F, (float) foodLevel);
+        saturationLevel = Mth.clamp(saturationLevel + profile.saturationGain(satiation), 0F, (float) foodLevel);
         NutritionState after = before.ingest(profile);
         NutritionState.set(mite$player,after);
         int response = NutritionRules.addedResistance(profile.sugar());

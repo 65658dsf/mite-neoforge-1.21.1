@@ -10,16 +10,16 @@
     "Modern ominous bottle FOOD is unused by OminousBottleItem.finishUsingItem and is removed.",
     "Unknown FOOD items use modern nutrition for both S/N with no micronutrient or sugar claim; custom drinks are included.",
     "User override: wheat seeds retain original source1/0 as explicit_original_source_values, but effective S/N is0/0, micronutrient flags arefalse, original2000 extra fat is not applied, and explicit native_saturation is1.",
-    "FOOD.nutrition exposes source S. FOOD.saturation uses an explicit value for wheat seeds and dried kelp, and otherwise exposes absolute source N for AppleSkin display compatibility.",
+    "FOOD.nutrition and FOOD.saturation expose base S by default. Ingestion uses adjusted S for both gains. Explicit saturation overrides retain their listed gain. Item tooltips and the nutrition panel show N.",
     "019 expansion adds31 R196 ingestion profiles and14 nonfood materials/vessels, for45 new registered IDs; includes water_bowl S/N0/0. Existing wheat-seed user override and all modern adaptations stay unchanged.",
     "024 expansion adds six source nonfood metal lava vessel peers, IDs1154..1159, to the existing019 registry; ingestion profiles remain unchanged, nonfood metadata entries now20, source newly registered food/material/vessel identities51."
   ],
   "saturation_policy": {
-    "default": "profile_nutrition_absolute",
+    "default": "saturation_gain_equals_satiation_gain",
     "purpose": "appleskin_display_compatibility",
     "food_nutrition_metadata": "profile_satiation",
-    "food_saturation_metadata": "profile_nutrition_unless_explicit",
-    "actual_ingestion": "source_satiation_and_nutrition_once_plus_explicit_saturation_gains",
+    "food_saturation_metadata": "native_saturation_gain",
+    "actual_ingestion": "adjusted_satiation_and_saturation_once_plus_independent_nutrition",
     "explicit_buffer_exception": "minecraft:wheat_seeds_native_saturation_1_and_minecraft:dried_kelp_saturation_gain_0.5"
   },
   "foods": [
@@ -150,7 +150,7 @@
         "satiation": 8,
         "nutrition": 2
       },
-      "adaptation_note": "User-requested: restores 2 hunger points and 8 saturation points in the AppleSkin nutrition layer."
+      "adaptation_note": "User-requested: restores 2 satiation and 8 nutrition points."
     },
     {
       "id": "minecraft:porkchop",
@@ -558,7 +558,7 @@
         "satiation": 6,
         "nutrition": 2
       },
-      "adaptation_note": "User-requested: restores 2 hunger points and 6 saturation points in the AppleSkin nutrition layer."
+      "adaptation_note": "User-requested: restores 2 satiation and 6 nutrition points."
     },
     {
       "id": "minecraft:poisonous_potato",

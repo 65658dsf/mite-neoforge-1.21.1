@@ -191,6 +191,7 @@ public final class FoodContainerGameTests {
                 helper.assertTrue(result.consumesAction(), "Actual CakeBlock use consumes the interaction immediately");
                 helper.assertFalse(player.isUsingItem(), "Eating a placed slice does not start32-tick handheld use");
                 assertEnergy(helper, player, 2, 2, "Each placed slice supplies source S2/N2 immediately");
+                helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 2F, "Each slice also supplies two saturation");
                 helper.assertValueEqual(NutritionState.get(player).protein(), slice * 16_000, "Each slice supplies N2 times8000 protein");
                 helper.assertValueEqual(NutritionState.get(player).fat(), 0, "Cake does not contain the old discarded fat flag");
                 helper.assertValueEqual(NutritionState.get(player).plants(), 0, "Cake supplies no plant micronutrients");
