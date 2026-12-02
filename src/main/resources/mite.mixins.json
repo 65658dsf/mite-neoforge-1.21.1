@@ -150,6 +150,7 @@
     "BulkMaterialSwapMixin",
     "WorkbenchTierMixin",
     "FletchingTableMixin",
+    "CraftingGridInvoker",
     "RemovedCrafterMixin",
     "DurabilityItemStackMixin",
     "DurabilityItemBarMixin",

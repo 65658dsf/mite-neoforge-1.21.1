@@ -141,9 +141,9 @@ public final class CraftingQuality {
         }
         TimedCraftingRecipes.Rule known = TimedCraftingRecipes.get(recipe.id());
         if (known != null) return known;
-        if (WorkbenchRules.requiresFletchingTable(output)) {
+        if (output.getItem() instanceof net.minecraft.world.item.ArrowItem) {
             var material = io.github.ningmeng123.mite.registry.MiteRangedItems.arrowMaterial(output);
-            return new TimedCraftingRecipes.Rule(75F, material == null ? "flint" : material.id, -1);
+            return new TimedCraftingRecipes.Rule(75F, material == null ? null : material.id, -1);
         }
         // R196's dynamic recipes have no fixed output identity: use their operation, not the result item.
         var serializer = recipe.value().getSerializer();

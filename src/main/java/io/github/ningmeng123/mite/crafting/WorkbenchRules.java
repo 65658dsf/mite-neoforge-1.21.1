@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.crafting;
 import io.github.ningmeng123.mite.block.MaterialFletchingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialSmithingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialWorkbenchBlock;
+import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
@@ -14,7 +15,6 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -43,7 +43,7 @@ public final class WorkbenchRules {
         };
     }
     public static float capacity(BlockState state) {
-        return state.getBlock() instanceof MaterialWorkbenchBlock bench ? materialCapacity(bench.material()) : fletchingCapacity(state);
+        return state.getBlock() instanceof MaterialWorkbenchBlock bench ? materialCapacity(bench.material()) : 0F;
     }
 
     public static float fletchingCapacity(BlockState state) {
@@ -52,7 +52,7 @@ public final class WorkbenchRules {
     }
 
     public static boolean requiresFletchingTable(ItemStack result) {
-        return result.getItem() instanceof ArrowItem;
+        return MiteRangedItems.arrowMaterial(result) != null;
     }
     @Nullable
     public static Block requiredWorkbench(ItemStack result) {
@@ -63,10 +63,8 @@ public final class WorkbenchRules {
     }
     public static float required(ItemStack result) {
         if (result.isEmpty()) return 0;
-        if (requiresFletchingTable(result)) {
-            var material = io.github.ningmeng123.mite.registry.MiteRangedItems.arrowMaterial(result);
-            return materialCapacity(material == null ? "flint" : material.id);
-        }
+        var arrow = MiteRangedItems.arrowMaterial(result);
+        if (arrow != null) return materialCapacity(arrow.id);
         if (result.is(Items.NETHERITE_INGOT)) return materialCapacity("mithril");
         if (result.getItem() instanceof io.github.ningmeng123.mite.phantom.PhantomBladeItem blade)
             return materialCapacity(blade.material());
@@ -113,7 +111,7 @@ public final class WorkbenchRules {
         if (bench != null) return menu instanceof CraftingMenu && menu instanceof WorkbenchAccess access
                 && access.mite$isWorkbench(bench);
         float required = required(result);
-        return required <= 0 || menu instanceof CraftingMenu && menu instanceof WorkbenchAccess access
+        return required <= 0 || menu instanceof WorkbenchAccess access
                 && access.mite$workbenchCapacity() >= required;
     }
     public static boolean allows(AbstractContainerMenu menu, ItemStack result, Level level) {
@@ -127,8 +125,7 @@ public final class WorkbenchRules {
                 && ItemStack.matches(result, recipe.get().value().assemble(grid.asCraftInput(), level.registryAccess()));
     }
     private static boolean correctStation(AbstractContainerMenu menu, ItemStack result) {
-        boolean fletching = menu instanceof WorkbenchAccess access && access.mite$isFletchingTable();
-        return requiresFletchingTable(result) == fletching;
+        return requiresFletchingTable(result) == (menu instanceof FletchingMenu);
     }
 
     private static float workshopConstructionCapacity(String material) {

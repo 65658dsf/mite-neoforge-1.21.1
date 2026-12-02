@@ -179,10 +179,11 @@ public final class WorkbenchJeiRecipes {
             String requiredId = requiredWorkbench == null ? null : BuiltInRegistries.BLOCK.getKey(requiredWorkbench).toString();
             boolean covered = false;
             for (Profile profile : profiles.values()) {
+                int inputWidth = profile.fletching() ? 1 : profile.gridSize();
                 if (profile.fletching() != fletching || (requiredId != null && !profile.id().equals(requiredId)) || profile.capacity() < required
-                        || !recipe.canCraftInDimensions(profile.gridSize(), profile.gridSize())
+                        || !recipe.canCraftInDimensions(inputWidth, profile.gridSize())
                         || profile.gridSize() == 2 && output.is(ItemTags.PLANKS)) continue;
-                int displayWidth = shapeless ? Math.min(profile.gridSize(), count) : width;
+                int displayWidth = shapeless ? Math.min(inputWidth, count) : width;
                 int displayHeight = shapeless ? (count + displayWidth - 1) / displayWidth : height;
                 List<List<ItemStack>> displaySlots = new ArrayList<>(slots.subList(0, count));
                 while (displaySlots.size() < displayWidth * displayHeight) displaySlots.add(List.of());

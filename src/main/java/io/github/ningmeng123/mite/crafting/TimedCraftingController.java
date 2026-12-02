@@ -55,7 +55,7 @@ public final class TimedCraftingController {
     private TimedCraftingController() {}
 
     private static Prepared prepare(Player player, AbstractContainerMenu menu) {
-        if (!(menu instanceof CraftingMenu || menu instanceof InventoryMenu)
+        if (!(menu instanceof CraftingMenu || menu instanceof InventoryMenu || menu instanceof FletchingMenu)
                 || !(menu.getSlot(1).container instanceof CraftingContainer grid)) return null;
         if (grid.isEmpty()) return null;
         var recipe = player.level().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), player.level());

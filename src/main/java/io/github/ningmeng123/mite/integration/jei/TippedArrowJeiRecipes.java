@@ -19,7 +19,7 @@ import net.minecraft.world.item.crafting.TippedArrowRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 
-/** Potion-specific fletching pages for the native dynamic tipped-arrow recipe. @author NingMeng123 */
+/** Potion-specific workbench pages for the native dynamic tipped-arrow recipe. @author NingMeng123 */
 final class TippedArrowJeiRecipes {
     private static final String DISPLAY_PREFIX = "jei_tipped_arrow/";
 
