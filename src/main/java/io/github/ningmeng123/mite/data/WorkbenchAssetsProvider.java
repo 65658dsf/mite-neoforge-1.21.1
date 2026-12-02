@@ -37,14 +37,14 @@ public final class WorkbenchAssetsProvider implements DataProvider {
         }
         MiteFletchingTables.TABLES.forEach((material, table) -> {
             String name = table.getId().getPath();
-            String side = switch (material) {
+            String trim = switch (material) {
                 case "obsidian" -> "minecraft:block/obsidian";
                 case "copper", "gold", "iron" -> "minecraft:block/" + material + "_block";
                 default -> "mite:block/" + material + "_block";
             };
             save(work, cache, "assets/mite/blockstates/" + name + ".json", "{\"variants\":{\"\":{\"model\":\"mite:block/" + name + "\"}}}");
-            save(work, cache, "assets/mite/models/block/" + name + ".json", "{\"parent\":\"minecraft:block/fletching_table\","
-                    + "\"textures\":{\"east\":\"" + side + "\",\"west\":\"" + side + "\"}}");
+            save(work, cache, "assets/mite/models/block/" + name + ".json", "{\"parent\":\"mite:block/template_material_fletching_table\","
+                    + "\"textures\":{\"trim\":\"" + trim + "\"}}");
             save(work, cache, "assets/mite/models/item/" + name + ".json", "{\"parent\":\"mite:block/" + name + "\"}");
             save(work, cache, "data/mite/loot_table/blocks/" + name + ".json", loot(table.getId().toString()));
         });

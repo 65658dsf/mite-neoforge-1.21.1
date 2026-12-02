@@ -1,7 +1,6 @@
 {
-  "parent": "minecraft:block/fletching_table",
+  "parent": "mite:block/template_material_fletching_table",
   "textures": {
-    "east": "minecraft:block/gold_block",
-    "west": "minecraft:block/gold_block"
+    "trim": "minecraft:block/gold_block"
   }
 }
