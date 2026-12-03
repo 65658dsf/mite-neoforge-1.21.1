@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -84,9 +85,11 @@ public final class MiteExtensions {
         default float enchantmentPowerMultiplier(float roll, float original) { return original; }
         default float craftingDifficulty(ItemStack stack, float original) { return original; }
         default int materialUpgradeIngots(ItemStack stack, int original) { return original; }
-        default double mobHealthLimit(Mob mob, double original) { return original; }
+        /** @deprecated Monster health now follows the configured growth formula. */
+        @Deprecated default double mobHealthLimit(Mob mob, double original) { return original; }
         default boolean scalesMonsterDamage(Mob mob) { return true; }
-        default double maximumHealthAttributeRange(double original) { return original; }
+        /** @deprecated The attribute supports the full native health data type. */
+        @Deprecated default double maximumHealthAttributeRange(double original) { return original; }
         default io.github.ningmeng123.mite.rules.R196FurnaceRules.Profile furnaceProfile(net.minecraft.world.level.block.state.BlockState state, io.github.ningmeng123.mite.rules.R196FurnaceRules.Profile original) { return original; }
         default io.github.ningmeng123.mite.rules.R196FurnaceRules.Fuel fuel(ItemStack stack, io.github.ningmeng123.mite.rules.R196FurnaceRules.Fuel original) { return original; }
         default int requiredHeat(ItemStack stack, int original) { return original; }
@@ -150,10 +153,9 @@ public final class MiteExtensions {
     }
     public static MiteTools.Definition externalTool(String id) { return TOOLS.get(id); }
     public static MiteArmorContent.Definition externalArmor(Item item) { return ARMOR.get(BuiltInRegistries.ITEM.getKey(item).toString()); }
-    /** Call once after policy registration; native attribute synchronization remains authoritative. */
+    /** Use the same native range on the server and client, preserving larger ranges from other mods. */
     public static void applyAttributeRanges() {
-        double maximum=policy.maximumHealthAttributeRange(1024D);
-        if (!Double.isFinite(maximum)||maximum<1024D) throw new IllegalArgumentException("Invalid health attribute range");
-        ((RangedAttributeAccess)(Object)Attributes.MAX_HEALTH.value()).mite$setMaxValue(maximum);
+        var health = (RangedAttribute) Attributes.MAX_HEALTH.value();
+        if (health.getMaxValue() < Float.MAX_VALUE) ((RangedAttributeAccess) health).mite$setMaxValue(Float.MAX_VALUE);
     }
 }

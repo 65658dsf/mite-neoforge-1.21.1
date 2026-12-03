@@ -392,7 +392,7 @@ public final class MiteConfigGameTests {
             MiteConfig.MONSTER_GROWTH.set(2D);
             MiteConfig.refreshEnchantmentRules();
             MonsterDayScaling.refresh(monster);
-            close(helper, monster.getMaxHealth(), Math.min(1024D, 20D * MonsterDayScalingRules.healthMultiplier(day, 6D)),
+            close(helper, monster.getMaxHealth(), 20D * MonsterDayScalingRules.healthMultiplier(day, 6D),
                     "Overall and health growth multiply in the runtime attribute update");
             close(helper, MonsterDayScaling.attackMultiplier(monster), MonsterDayScalingRules.damageMultiplier(day, 8D),
                     "Overall and damage growth multiply in the runtime attributed attack");

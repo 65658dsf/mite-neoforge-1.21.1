@@ -1515,7 +1515,7 @@
   "mite.config.growth_functions": "运算：+ - * / % ^ 和括号（^ 为乘方）。函数：abs、sqrt、log、exp、floor、ceil、min、max、pow、clamp。例如 base * pow(1 + rate, days)。",
   "mite.config.growth_preview_heading": "运行试算（输入任意原始属性，不写入配置）",
   "mite.config.health_native": "试算：实体原始生命",
-  "mite.config.health_native.tooltip": "用于试算实体出生血量，普通骷髅填写 6。范围大于 0 到 1024。",
+  "mite.config.health_native.tooltip": "填写实体的出生血量以试算成长，例如普通骷髅填 6，监守者填 500。",
   "mite.config.damage_native": "试算：实体原始本体攻击",
   "mite.config.damage_native.tooltip": "用于试算原始本体攻击，范围 0–2048；不包括手持武器。不会修改游戏中的任何实体。",
   "mite.config.preview_day": "试算：历史最高日期（从第 1 天开始）",

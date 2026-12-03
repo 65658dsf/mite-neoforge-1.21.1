@@ -70,7 +70,7 @@ public final class MonsterBirthScalingGameTests {
             capped.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000D);
             capped.setHealth(capped.getMaxHealth() * .5F);
             MonsterDayScaling.refresh(capped);
-            health(helper, capped, 1024F, 512F);
+            health(helper, capped, 1500F, 750F);
             Mob passive = fixture.spawn(EntityType.COW, fixture.nether);
             Mob normalPassive = fixture.spawn(EntityType.COW, fixture.overworld);
             health(helper, passive, normalPassive.getMaxHealth(), normalPassive.getHealth());
@@ -78,6 +78,28 @@ public final class MonsterBirthScalingGameTests {
             Mob normalBoss = fixture.spawn(EntityType.WITHER, fixture.overworld);
             close(helper, boss.getMaxHealth(), normalBoss.getMaxHealth(), "Wither retains native boss health");
             close(helper, MonsterDayScaling.attackMultiplier(boss), 1D, "Wither damage remains exempt");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void day300WardenRetainsItsFullGrowthThroughDamageAndReload(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            fixture.day(300);
+            var surface = fixture.spawn(EntityType.WARDEN, fixture.overworld);
+            var warden = fixture.spawn(EntityType.WARDEN, fixture.underworld);
+            health(helper, surface, 1674.8384F, 1674.8384F);
+            float maximum = 2512.2576F;
+            health(helper, warden, maximum, maximum);
+            helper.assertTrue(warden.hurt(warden.damageSources().genericKill(), 64F), "The Warden takes native damage");
+            health(helper, warden, maximum, maximum - 64F);
+            var saved = warden.saveWithoutId(new CompoundTag());
+            warden.discard();
+            var loaded = fixture.create(EntityType.WARDEN, fixture.underworld);
+            loaded.load(saved);
+            fixture.loadedJoin(loaded);
+            MonsterDayScaling.refresh(loaded);
+            health(helper, loaded, maximum, maximum - 64F);
         }
         helper.succeed();
     }

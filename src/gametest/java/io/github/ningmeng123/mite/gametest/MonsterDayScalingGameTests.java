@@ -153,10 +153,13 @@ public final class MonsterDayScalingGameTests {
             helper.assertTrue(monster.getAttribute(Attributes.MAX_HEALTH).hasModifier(LEADER), "The independently installed leader modifier remains intact");
             helper.assertValueEqual(monster.getAttribute(Attributes.MAX_HEALTH).getModifiers().size(), 2,
                     "Leader and calendar growth remain distinct modifiers");
-            set(helper, 100_001L);
-            MonsterDayScaling.refresh(monster); health(helper, monster, 1024F, 512F);
+            set(helper, 3_000L);
+            MonsterDayScaling.refresh(monster);
+            float lateMaximum = monster.getMaxHealth();
+            helper.assertTrue(lateMaximum > 1_000_000F, "Ordinary mobs grow beyond one million health");
+            health(helper, monster, lateMaximum, lateMaximum / 2F);
             set(helper, Long.MAX_VALUE);
-            MonsterDayScaling.refresh(monster); health(helper, monster, 1024F, 512F);
+            MonsterDayScaling.refresh(monster); health(helper, monster, Float.MAX_VALUE, Float.MAX_VALUE / 2F);
             helper.assertTrue(Double.isFinite(monster.getAttributeValue(Attributes.MAX_HEALTH)), "Far-future dates respect the native maximum-health cap");
         }
         helper.succeed();
@@ -432,19 +435,20 @@ public final class MonsterDayScalingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void bossesKeepNativeHealthAndDamageAtFarFutureDays(GameTestHelper helper) {
+    public static void bossHealthGrowsPastOneMillionWhileDamageStaysNative(GameTestHelper helper) {
         try (Progress ignored = new Progress(helper)) {
-            set(helper, 100_001L);
+            set(helper, 3_000L);
             for (EntityType<?> type : List.of(EntityType.ENDER_DRAGON, EntityType.WITHER)) {
                 Mob boss = mob(helper, type);
                 float maximum = boss.getMaxHealth(); boss.setHealth(maximum / 2F);
-                helper.assertTrue(!MonsterDayScaling.handles(boss), "Native bosses are excluded from calendar growth: " + type);
                 for (int refresh = 0; refresh < 3; refresh++) MonsterDayScaling.refresh(boss);
-                health(helper, boss, maximum, maximum / 2F);
-                helper.assertTrue(!boss.getAttribute(Attributes.MAX_HEALTH).hasModifier(HEALTH),
-                        "A far-future date installs no boss health multiplier: " + type);
-                helper.assertTrue(!boss.getPersistentData().contains(MonsterDayScaling.DATA_KEY),
-                        "Excluded bosses receive no date snapshot: " + type);
+                float grown = boss.getMaxHealth();
+                helper.assertTrue(grown > 1_000_000F, "Boss health grows beyond the previous ITE limit: " + type);
+                health(helper, boss, grown, grown / 2F);
+                set(helper, 3_001L);
+                MonsterDayScaling.refresh(boss);
+                helper.assertTrue(boss.getMaxHealth() > grown, "Boss health still grows the next day: " + type);
+                set(helper, 3_000L);
                 close(helper, MonsterDayScaling.attackBase(boss, 7.5D), 7.5D, "Boss innate melee damage retains its native base");
                 close(helper, MonsterDayScaling.attackMultiplier(boss), 1D, "Boss attributed damage retains a neutral multiplier");
                 try (MonsterMeleeScaling.Scope scope = MonsterMeleeScaling.enter(boss)) {
@@ -485,16 +489,17 @@ public final class MonsterDayScalingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void legacyBossHealthModifiersAreRemovedOnJoinAndTickWhilePreservingWoundsAndOtherData(GameTestHelper helper) {
+    public static void legacyCappedMonstersRecalculateOnJoinAndTickWhilePreservingWoundsAndOtherData(GameTestHelper helper) {
         try (Progress ignored = new Progress(helper)) {
-            set(helper, 100_001L);
-            for (EntityType<?> type : List.of(EntityType.ENDER_DRAGON, EntityType.WITHER)) {
+            set(helper, 3_000L);
+            for (EntityType<?> type : List.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.WARDEN)) {
                 for (boolean join : new boolean[]{true, false}) {
                     Mob original = mob(helper, type);
                     float nativeMaximum = original.getMaxHealth();
                     var attribute = original.getAttribute(Attributes.MAX_HEALTH);
                     attribute.addPermanentModifier(new AttributeModifier(LEADER, .5D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                    attribute.addPermanentModifier(new AttributeModifier(HEALTH, 1D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                    attribute.addPermanentModifier(new AttributeModifier(HEALTH, 1024D / (nativeMaximum * 1.5D) - 1D,
+                            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                     original.setHealth(original.getMaxHealth() / 4F);
                     CompoundTag progress = new CompoundTag(); progress.putInt("version", 1); progress.putLong("day", 65L);
                     original.getPersistentData().put(MonsterDayScaling.DATA_KEY, progress);
@@ -505,33 +510,31 @@ public final class MonsterDayScalingGameTests {
                     helper.assertTrue(restored != null, "The legacy boss reconstructs through native entity loading");
                     helper.assertTrue(restored.getAttribute(Attributes.MAX_HEALTH).hasModifier(HEALTH),
                             "The fixture really loads an old permanent calendar modifier");
-                    health(helper, restored, nativeMaximum * 3F, nativeMaximum * .75F);
+                    health(helper, restored, 1024F, 256F);
                     if (join) MonsterDayScaling.join(new EntityJoinLevelEvent(restored, helper.getLevel(), true));
                     else for (int tick = 1; tick <= 20; tick++) {
                         restored.tickCount = tick;
                         MonsterDayScaling.tick(new EntityTickEvent.Post(restored));
                     }
-                    health(helper, restored, nativeMaximum * 1.5F, nativeMaximum * .375F);
-                    helper.assertTrue(!restored.getAttribute(Attributes.MAX_HEALTH).hasModifier(HEALTH),
-                            "Boss migration removes only the calendar health modifier");
+                    float expected = (float) MonsterGrowthRules.health(3_000L, nativeMaximum * 1.5D, false,
+                            MonsterGrowthRules.DEFAULTS, 1D);
+                    health(helper, restored, expected, expected / 4F);
                     helper.assertTrue(restored.getAttribute(Attributes.MAX_HEALTH).hasModifier(LEADER),
                             "An independent permanent boss health modifier survives migration");
-                    helper.assertValueEqual(restored.getAttribute(Attributes.MAX_HEALTH).getModifiers().size(), 1,
-                            "Only the independent health modifier remains");
-                    helper.assertTrue(!restored.getPersistentData().contains(MonsterDayScaling.DATA_KEY),
-                            "Legacy boss date metadata is removed");
+                    helper.assertValueEqual(restored.getAttribute(Attributes.MAX_HEALTH).getModifiers().size(), 2,
+                            "The legacy date modifier is replaced once");
+                    helper.assertValueEqual(restored.getPersistentData().getCompound(MonsterDayScaling.DATA_KEY).getLong("day"),
+                            3_000L, "The saved growth date catches up");
                     helper.assertValueEqual(restored.getPersistentData().getInt("mite_test:boss_marker"), 42,
                             "Unrelated persistent boss data survives migration");
                     MonsterDayScaling.refresh(restored);
-                    health(helper, restored, nativeMaximum * 1.5F, nativeMaximum * .375F);
+                    health(helper, restored, expected, expected / 4F);
                     CompoundTag cleaned = new CompoundTag(); restored.saveWithoutId(cleaned);
                     cleaned.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
                     Mob reloaded = (Mob)EntityType.loadEntityRecursive(cleaned, helper.getLevel(), Function.identity());
                     helper.assertTrue(reloaded != null, "The cleaned boss saves and loads natively");
                     MonsterDayScaling.join(new EntityJoinLevelEvent(reloaded, helper.getLevel(), true));
-                    health(helper, reloaded, nativeMaximum * 1.5F, nativeMaximum * .375F);
-                    helper.assertTrue(!reloaded.getAttribute(Attributes.MAX_HEALTH).hasModifier(HEALTH),
-                            "A subsequent save and reload cannot restore boss calendar growth");
+                    health(helper, reloaded, expected, expected / 4F);
                 }
             }
         }

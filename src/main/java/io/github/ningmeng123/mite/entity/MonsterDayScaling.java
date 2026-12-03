@@ -16,6 +16,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,9 +35,12 @@ public final class MonsterDayScaling {
 
     public static boolean handles(Mob mob) {
         var type = mob.getType();
-        return type != EntityType.ENDER_DRAGON && type != EntityType.WITHER
-                && (type.getCategory() == MobCategory.MONSTER
-                || mob instanceof R196Mob source && source.miteKind() != null && source.miteKind().family() == MobKind.Family.BAT);
+        return type != EntityType.ENDER_DRAGON && type != EntityType.WITHER && isMonster(mob);
+    }
+
+    private static boolean isMonster(Mob mob) {
+        return mob.getType().getCategory() == MobCategory.MONSTER
+                || mob instanceof R196Mob source && source.miteKind() != null && source.miteKind().family() == MobKind.Family.BAT;
     }
 
     /** The live lunar calendar uses the overworld clock in every dimension. */
@@ -89,7 +93,7 @@ public final class MonsterDayScaling {
     /** A unique multiplier composes with equipment/leader attributes without compounding on refresh or load. */
     public static void refresh(Mob mob) {
         if (!mob.isAlive() || !(mob.level() instanceof ServerLevel level)) return;
-        if (!handles(mob)) {
+        if (!isMonster(mob) && !(mob instanceof Enemy)) {
             // Remove stale calendar health from entities that no longer participate in growth.
             var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
             if (attribute != null && attribute.hasModifier(HEALTH_MODIFIER)) {
@@ -104,7 +108,6 @@ public final class MonsterDayScaling {
         long day = currentDay(level);
         var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
         if (attribute == null) return;
-        // Explicitly retain the ordinary1024 ceiling even when an extension raises the attribute range.
         var unscaled = new AttributeInstance(attribute.getAttribute(), ignored -> {});
         unscaled.replaceFrom(attribute);
         unscaled.removeModifier(HEALTH_MODIFIER);
@@ -115,9 +118,9 @@ public final class MonsterDayScaling {
         var growthResult = MonsterGrowthRules.healthPreview(day, baseHealth / multiplier, mob instanceof AbstractSkeleton,
                 MiteConfig.monsterGrowthSettings(), growth);
         reportFallback(growthResult);
-        double limit=MiteExtensions.policy().mobHealthLimit(mob,1024D);
-        if (!Double.isFinite(limit)||limit<1D) throw new IllegalStateException("Invalid monster health limit");
-        double amount=Math.min(limit,growthResult.value() * multiplier * MonsterBirthScaling.multiplier(mob))/baseHealth-1D;
+        // Current health, its saved value and its network field are floats. Keep overflow finite.
+        double scaledHealth = growthResult.value() * multiplier * MonsterBirthScaling.multiplier(mob);
+        double amount = Math.min(Float.MAX_VALUE, scaledHealth) / baseHealth - 1D;
         var previous = attribute.getModifier(HEALTH_MODIFIER);
         if (amount == 0D ? previous != null : previous == null || previous.amount() != amount
                 || previous.operation() != AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {

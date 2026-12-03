@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite;
 
 import com.mojang.logging.LogUtils;
+import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.item.WoodenClubBehavior;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.crafting.DisabledVanillaWorkbench;
@@ -19,6 +20,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.slf4j.Logger;
 
 /**
@@ -32,6 +34,7 @@ public final class Mite {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Mite(IEventBus modBus, ModContainer container) {
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(MiteExtensions::applyAttributeRanges));
         container.registerConfig(ModConfig.Type.COMMON, io.github.ningmeng123.mite.config.MiteConfig.SPEC);
         if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT)
             io.github.ningmeng123.mite.client.config.MiteConfigClient.register(container);

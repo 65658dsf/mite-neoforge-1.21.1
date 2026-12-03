@@ -1515,7 +1515,7 @@
   "mite.config.growth_functions": "Operators: + - * / % ^ and parentheses (^ is power). Functions: abs, sqrt, log, exp, floor, ceil, min, max, pow, clamp. Example: base * pow(1 + rate, days).",
   "mite.config.growth_preview_heading": "Execution preview (sample entity values, not saved)",
   "mite.config.health_native": "Preview: entity's original health",
-  "mite.config.health_native.tooltip": "Tests native spawn health. Enter 6 for an ordinary skeleton. Greater than 0 through 1024.",
+  "mite.config.health_native.tooltip": "Enter the mob's starting health to preview its growth, such as 6 for an ordinary skeleton or 500 for a Warden.",
   "mite.config.damage_native": "Preview: entity's original innate attack",
   "mite.config.damage_native.tooltip": "Original innate attack for preview, range 0–2048, excluding weapons. Does not modify any entity.",
   "mite.config.preview_day": "Preview: highest historical day (starts at 1)",

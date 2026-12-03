@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /** Editable arithmetic with the same validation and blood-moon simulation used by the server. @author NingMeng123 */
 public final class MonsterGrowthSettingsScreen extends Screen {
@@ -205,7 +206,8 @@ public final class MonsterGrowthSettingsScreen extends Screen {
                 markInvalid("damage_formula");
                 markInvalid("damage_blood_moon_formula");
             } else {
-                double nativeValue = health ? numeric("health_native", .000001D, 1024D) : numeric("damage_native", 0D, 2048D);
+                double nativeValue = health ? numeric("health_native", .000001D, Attributes.MAX_HEALTH.value().sanitizeValue(Double.MAX_VALUE))
+                        : numeric("damage_native", 0D, 2048D);
                 try {
                     previewDay = Long.parseLong(drafts.get("preview_day"));
                     if (previewDay < 1L) throw new NumberFormatException();
