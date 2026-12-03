@@ -908,7 +908,7 @@
   "command.mite.achievement_first": "%s: first completed by %s on day %s",
   "death.attack.mite.hand_damage": "%s hurt their hands",
   "death.attack.mite.hand_damage.player": "%s fatally hurt their hands attacking %s",
-  "advancement.mite.open_inventory.title": "MITE",
+  "advancement.mite.open_inventory.title": "Thanks for playing MITE: Modern!",
   "advancement.mite.open_inventory.description": "打开物品栏",
   "advancement.mite.stick_picker.title": "Stick Picker",
   "advancement.mite.stick_picker.description": "Collect sticks to make tools with",

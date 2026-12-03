@@ -908,7 +908,7 @@
   "command.mite.achievement_first": "%s：%s 于第 %s 天首次达成",
   "death.attack.mite.hand_damage": "%s 的手受伤了",
   "death.attack.mite.hand_damage.player": "%s 攻击 %s 时手部受伤致死",
-  "advancement.mite.open_inventory.title": "MITE",
+  "advancement.mite.open_inventory.title": "感谢游玩MITE:Modern！",
   "advancement.mite.open_inventory.description": "打开自己的物品栏。",
   "advancement.mite.stick_picker.title": "拾枝者",
   "advancement.mite.stick_picker.description": "拾取一根木棍。",
