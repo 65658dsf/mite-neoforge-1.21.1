@@ -6,6 +6,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerClockStatusMixin",
+    "UnderworldAncientCityMixin",
+    "UnderworldAncientCityMixin$StructureSets",
     "TimedCropChunkMixin",
     "TimedCropLevelTickMixin",
     "MonsterPreyTargetMixin",

@@ -3,10 +3,13 @@ package io.github.ningmeng123.mite.gametest;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.github.ningmeng123.mite.registry.MiteWorldBlocks;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules.Metric;
 import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import io.github.ningmeng123.mite.worldgen.ModernUnderworldTerrain;
 import io.github.ningmeng123.mite.worldgen.NaturalTrialBlocks;
 import io.github.ningmeng123.mite.worldgen.R196UnderworldTerrain;
+import io.github.ningmeng123.mite.worldgen.StructureProgressData;
+import io.github.ningmeng123.mite.worldgen.UnderworldBiomeSource;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +21,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -34,6 +39,8 @@ import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
@@ -51,6 +58,8 @@ import net.minecraft.world.level.levelgen.placement.BiomeFilter;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
@@ -69,11 +78,12 @@ public final class UnderworldDungeonGenerationGameTests {
     private UnderworldDungeonGenerationGameTests() {}
 
     @GameTest(template = "empty")
-    public static void underworldStructureLifecycleIncludesOnlyItsDedicatedTrialSet(GameTestHelper helper) {
+    public static void underworldStructureLifecycleIncludesTrialsAndAncientCities(GameTestHelper helper) {
         ServerLevel level = underworld(helper);
         var sets = level.getChunkSource().getGeneratorState().possibleStructureSets();
-        helper.assertValueEqual(sets.size(), 1, "Only the dedicated trial set is biome-compatible in the underworld");
-        helper.assertTrue(sets.getFirst().is(ResourceKey.create(Registries.STRUCTURE_SET, TRIAL)),
+        helper.assertValueEqual(sets.size(), 2, "The Deep Dark does not import unrelated overworld structure sets");
+        helper.assertTrue(sets.stream().anyMatch(holder -> holder.is(BuiltinStructureSets.ANCIENT_CITIES)), "Vanilla ancient city placement is available");
+        helper.assertTrue(sets.stream().anyMatch(holder -> holder.is(ResourceKey.create(Registries.STRUCTURE_SET, TRIAL))),
                 "The real generator state must retain the dedicated underworld trial structure set");
         Registry<Structure> structures = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         Structure adapted = structures.get(TRIAL);
@@ -95,6 +105,83 @@ public final class UnderworldDungeonGenerationGameTests {
         helper.assertValueEqual(actual.getAsJsonObject("dimension_padding").get("top").getAsInt(), 12,
                 "Jigsaw children stay below absolute Y308");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 2400)
+    public static void deepDarkPocketsGrowSculkOutsideAncientCities(GameTestHelper helper) {
+        ServerLevel level = underworld(helper);
+        var generator = level.getChunkSource().getGenerator();
+        var source = generator.getBiomeSource();
+        var sampler = level.getChunkSource().randomState().sampler();
+        try (var locked = new StructureUnlockTestState(level)) {
+            int generated = 0;
+            for (int i = 0; i < 256 && generated < 24; i++) {
+                var pos = new ChunkPos(13800 + (i % 16) * 7, -9000 + (i / 16) * 7);
+                var anchor = pos.getMiddleBlockPosition(UnderworldBiomeSource.CITY_ANCHOR_Y);
+                if (!source.getNoiseBiome(QuartPos.fromBlock(anchor.getX()), QuartPos.fromBlock(anchor.getY()),
+                        QuartPos.fromBlock(anchor.getZ()), sampler).is(Biomes.DEEP_DARK)) continue;
+                generated++;
+                boolean[] found = {false};
+                level.getChunk(pos.x, pos.z).findBlocks(state -> state.is(Blocks.SCULK) || state.is(Blocks.SCULK_VEIN),
+                        (block, state) -> found[0] = true);
+                if (found[0]) {
+                    helper.succeed();
+                    return;
+                }
+            }
+            helper.fail("No naturally placed sculk in " + generated + " Deep Dark chunks with cities locked");
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 2400)
+    public static void deepDarkCavernsGenerateTheUnlockedVanillaCity(GameTestHelper helper) throws ReflectiveOperationException {
+        ServerLevel level = underworld(helper);
+        var generator = level.getChunkSource().getGenerator();
+        var sampler = level.getChunkSource().randomState().sampler();
+        var source = generator.getBiomeSource();
+        var city = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(BuiltinStructures.ANCIENT_CITY);
+        var spread = (RandomSpreadStructurePlacement) level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
+                .getOrThrow(BuiltinStructureSets.ANCIENT_CITIES).placement();
+        try (var structures = new StructureGeneration(level); var progress = new StructureUnlockTestState(level)) {
+            progress.at(StructureUnlockTestState.DAY_32, StructureProgressData.MITHRIL_EQUIPMENT_CRAFTED);
+            progress.values(Map.of());
+            helper.assertTrue(generator.findNearestMapStructure(level, HolderSet.direct(city), BlockPos.ZERO, 1, false) == null,
+                    "The underworld city respects the existing exploration gate");
+            progress.values(Map.of(Metric.DEEP_SNEAK_CM, 30_001L));
+            for (int i = 0; i < 196; i++) {
+                var pos = spread.getPotentialStructureChunk(level.getSeed(), (750 + i % 14) * spread.spacing(), (790 + i / 14) * spread.spacing());
+                var anchor = pos.getMiddleBlockPosition(UnderworldBiomeSource.CITY_ANCHOR_Y);
+                var biome = source.getNoiseBiome(QuartPos.fromBlock(anchor.getX()), QuartPos.fromBlock(anchor.getY()),
+                        QuartPos.fromBlock(anchor.getZ()), sampler);
+                if (!biome.is(Biomes.DEEP_DARK)) continue;
+                var chunk = level.getChunk(pos.x, pos.z, ChunkStatus.STRUCTURE_STARTS, true);
+                var start = chunk.getStartForStructure(city.value());
+                if (start == null || !start.isValid()) continue;
+                helper.assertTrue(start.getPieces().size() > 1, "The vanilla jigsaw pools assembled a natural ancient city");
+                helper.assertTrue(start.getPieces().getFirst().getBoundingBox().minY() >= ModernUnderworldTerrain.CAVERN_OFFSET
+                                && start.getBoundingBox().maxY() < ModernUnderworldTerrain.CAVERN_TOP_EXCLUSIVE,
+                        "The city occupies the underworld cavern");
+                var located = generator.findNearestMapStructure(level, HolderSet.direct(city), anchor, 1, false);
+                helper.assertTrue(located != null && new ChunkPos(located.getFirst()).equals(pos), "Native locate finds the generated city");
+                helper.assertTrue(level.getBiome(anchor).is(Biomes.DEEP_DARK) && !level.getBiome(anchor.atY(64)).is(Biomes.DEEP_DARK),
+                        "Generated chunk biomes actually contain the cave pocket and regular strata below it");
+                var features = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+                helper.assertTrue(generator.getBiomeGenerationSettings(biome).hasFeature(features.getOrThrow(CavePlacements.SCULK_PATCH_DEEP_DARK))
+                                && generator.getBiomeGenerationSettings(biome).hasFeature(features.getOrThrow(CavePlacements.SCULK_VEIN)),
+                        "The underworld Deep Dark uses both vanilla sculk features");
+                var center = start.getPieces().getFirst().getBoundingBox().getCenter();
+                var centerChunk = level.getChunkAt(center);
+                boolean[] cityBlocks = {false};
+                centerChunk.findBlocks(state -> state.is(Blocks.REINFORCED_DEEPSLATE) || state.is(Blocks.DEEPSLATE_BRICKS)
+                                || state.is(Blocks.DEEPSLATE_TILES), (block, state) -> {
+                            if (start.getBoundingBox().isInside(block)) cityBlocks[0] = true;
+                        });
+                helper.assertTrue(cityBlocks[0], "FULL generation placed blocks from the city templates");
+                helper.succeed();
+                return;
+            }
+            helper.fail("No natural ancient city generated in the sampled Deep Dark regions");
+        }
     }
 
     @GameTest(template = "empty", timeoutTicks = 1200)

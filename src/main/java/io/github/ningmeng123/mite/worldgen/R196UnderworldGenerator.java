@@ -5,6 +5,9 @@ import io.github.ningmeng123.mite.registry.MiteAttachments;
 import io.github.ningmeng123.mite.registry.MiteWorldBlocks;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -14,8 +17,11 @@ import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.FixedBiomeSource;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.data.worldgen.placement.CavePlacements;
+import net.neoforged.neoforge.common.world.BiomeGenerationSettingsBuilder;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -29,14 +35,34 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** Modern chunk lifecycle around the explicit height adaptation, with biome feature slots for ores. @author NingMeng123 */
 public final class R196UnderworldGenerator extends ChunkGenerator {
-    public static final MapCodec<R196UnderworldGenerator> CODEC = Biome.CODEC.fieldOf("biome")
-            .xmap(R196UnderworldGenerator::new, generator -> generator.biome).stable();
-    private final Holder<Biome> biome;
+    public static final MapCodec<R196UnderworldGenerator> CODEC = UnderworldBiomeSource.CODEC
+            .xmap(R196UnderworldGenerator::new, generator -> generator.source).stable();
+    private final UnderworldBiomeSource source;
     private volatile ModernUnderworldTerrain terrain;
 
-    public R196UnderworldGenerator(Holder<Biome> biome) {
-        super(new FixedBiomeSource(biome));
-        this.biome = biome;
+    private R196UnderworldGenerator(UnderworldBiomeSource source) {
+        super(source, generationSettings(source));
+        this.source = source;
+    }
+
+    private static Function<Holder<Biome>, BiomeGenerationSettings> generationSettings(UnderworldBiomeSource source) {
+        // Biome modifiers can replace the settings after decoding. Cache by the resolved settings
+        // so ores and other underworld features remain available inside the Deep Dark.
+        BiFunction<BiomeGenerationSettings, BiomeGenerationSettings, BiomeGenerationSettings> withSculk =
+                Util.memoize((base, deepDark) -> {
+                    var result = new BiomeGenerationSettingsBuilder(base);
+                    for (int step = 0; step < deepDark.features().size(); step++) {
+                        for (var feature : deepDark.features().get(step)) {
+                            if (feature.is(CavePlacements.SCULK_PATCH_DEEP_DARK) || feature.is(CavePlacements.SCULK_VEIN)) {
+                                result.addFeature(step, feature);
+                            }
+                        }
+                    }
+                    return result.build();
+                });
+        return biome -> biome.is(Biomes.DEEP_DARK)
+                ? withSculk.apply(source.baseBiome().value().getGenerationSettings(), biome.value().getGenerationSettings())
+                : biome.value().getGenerationSettings();
     }
 
     @Override
@@ -45,8 +71,7 @@ public final class R196UnderworldGenerator extends ChunkGenerator {
     @Override
     public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState state, long seed) {
         terrain = new ModernUnderworldTerrain(seed);
-        // The normal lifecycle filters registered structure sets by this fixed biome. The dedicated
-        // underworld trial chamber set is eligible; vanilla overworld structures remain excluded.
+        source.initialize(seed);
         return ChunkGeneratorStructureState.createForNormal(state, seed, biomeSource, structures);
     }
 
