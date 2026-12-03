@@ -11,6 +11,8 @@
   "message.mite.welcome.github": "Author's GitHub profile: %s",
   "message.mite.welcome.bilibili": "Bilibili profile: %s",
   "message.mite.welcome.curseforge": "CurseForge profile: %s",
+  "message.mite.update.available": "%s has an update! Installed: %s. Latest on CurseForge: %s. %s",
+  "message.mite.update.view": "View update",
   "message.mite.better_combat.on": "Better Combat enabled",
   "message.mite.better_combat.off": "Vanilla combat enabled",
   "message.mite.better_combat.server_disabled": "The server has disabled Better Combat for you",
