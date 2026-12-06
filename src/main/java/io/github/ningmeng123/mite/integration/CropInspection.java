@@ -135,7 +135,7 @@ public final class CropInspection {
                     ||s.light() < -1||s.light()>15||s.irrigation() < -1||s.irrigation()>1||s.height() < -1||s.height()>1024||s.heightLimit() < -1||s.heightLimit()>3
                     ||s.growthTicks() < -1||s.growthTicks()>=0&&(!timed(s)||s.health()==Health.BLIGHTED
                             ||s.condition()!=Condition.GROWING&&s.condition()!=Condition.LIGHT)
-                    ||s.timedGrowth()&&s.kind()!=Kind.FOOD&&s.kind()!=Kind.STEM)return null;
+                    ||s.timedGrowth()&&s.kind()!=Kind.FOOD&&s.kind()!=Kind.STEM&&s.kind()!=Kind.WART)return null;
             return s;
         } catch(IllegalArgumentException e) {return null;}
     }

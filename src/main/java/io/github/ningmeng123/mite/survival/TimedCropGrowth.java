@@ -6,6 +6,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.rules.CropGrowthRules;
+import io.github.ningmeng123.mite.rules.NetherWartGrowthRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.NetherWartBlock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -42,13 +45,17 @@ public final class TimedCropGrowth {
     // Empty chunks need no persistent attachment. A reloaded chunk receives a fresh migration scan.
     private static final Map<LevelChunk, Boolean> SCANNED = Collections.synchronizedMap(new WeakHashMap<>());
 
-    public record Entry(long position, String block, long work) {
+    public record Entry(long position, String block, long work, int maturityTicks) {
+        public Entry(long position, String block, long work) {
+            this(position, block, work, CropGrowthRules.TARGET_MATURITY_TICKS);
+        }
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.LONG.fieldOf("position").forGetter(Entry::position),
                 Codec.STRING.fieldOf("block").forGetter(Entry::block),
                 Codec.LONG.validate(work -> work >= 0L && work <= CropGrowthRules.TIMED_MATURITY_WORK
                         ? DataResult.success(work) : DataResult.error(() -> "Invalid crop growth work"))
-                        .fieldOf("work").forGetter(Entry::work)
+                        .fieldOf("work").forGetter(Entry::work),
+                Codec.INT.optionalFieldOf("maturity_ticks", CropGrowthRules.TARGET_MATURITY_TICKS).forGetter(Entry::maturityTicks)
         ).apply(instance, Entry::new));
     }
 
@@ -73,7 +80,7 @@ public final class TimedCropGrowth {
         public Data(List<Entry> entries) {
             for (int index = 0; index < UPDATE_INTERVAL; index++) wheel.add(new HashSet<>());
             for (Entry entry : entries) crops.put(entry.position(), new Entry(entry.position(), entry.block(),
-                    Math.clamp(entry.work(), 0L, CropGrowthRules.TIMED_MATURITY_WORK)));
+                    Math.clamp(entry.work(), 0L, CropGrowthRules.TIMED_MATURITY_WORK), entry.maturityTicks()));
         }
         public synchronized List<Entry> entries() {
             return crops.values().stream().sorted(Comparator.comparingLong(Entry::position)).toList();
@@ -151,8 +158,10 @@ public final class TimedCropGrowth {
         }
         private synchronized Entry advance(Entry previous, long ticks, float rate) {
             if (crops.get(previous.position()) != previous) return null;
-            long work = CropGrowthRules.advanceTimedWork(previous.work(), ticks, rate);
-            Entry updated = work == previous.work() ? previous : new Entry(previous.position(), previous.block(), work);
+            long work = previous.block().equals("minecraft:nether_wart")
+                    ? NetherWartGrowthRules.advance(previous.work(), rate > 0F ? ticks : 0L, previous.maturityTicks())
+                    : CropGrowthRules.advanceTimedWork(previous.work(), ticks, rate);
+            Entry updated = work == previous.work() ? previous : new Entry(previous.position(), previous.block(), work, previous.maturityTicks());
             crops.put(updated.position(), updated);
             return updated;
         }
@@ -165,18 +174,19 @@ public final class TimedCropGrowth {
     public static void register(IEventBus bus) { TYPES.register(bus); }
     private static int slot(long time) { return Math.floorMod(time, UPDATE_INTERVAL); }
 
-    /** Food crops and unconnected melon/pumpkin stems, with no changes to other special plants. */
+    /** Food crops, unconnected stems and Nether wart share persistent loaded-chunk clocks. */
     public static boolean managed(BlockState state) {
-        return CropLifecycle.managed(state) || state.is(Blocks.MELON_STEM) || state.is(Blocks.PUMPKIN_STEM);
+        return CropLifecycle.managed(state) || state.is(Blocks.MELON_STEM) || state.is(Blocks.PUMPKIN_STEM) || state.is(Blocks.NETHER_WART);
     }
     private static int age(BlockState state) {
-        return state.getBlock() instanceof CropBlock crop ? crop.getAge(state) : state.getValue(StemBlock.AGE);
+        return state.is(Blocks.NETHER_WART) ? state.getValue(NetherWartBlock.AGE)
+                : state.getBlock() instanceof CropBlock crop ? crop.getAge(state) : state.getValue(StemBlock.AGE);
     }
     private static int maxAge(BlockState state) {
-        return state.getBlock() instanceof CropBlock crop ? crop.getMaxAge() : 7;
+        return state.is(Blocks.NETHER_WART) ? 3 : state.getBlock() instanceof CropBlock crop ? crop.getMaxAge() : 7;
     }
     private static boolean dead(BlockState state) {
-        return CropLifecycle.managed(state) ? CubeCropBlight.dead(state) : SpecialPlantGrowth.dead(state);
+        return !state.is(Blocks.NETHER_WART) && (CropLifecycle.managed(state) ? CubeCropBlight.dead(state) : SpecialPlantGrowth.dead(state));
     }
     private static boolean tracked(BlockState state) {
         return managed(state) && !dead(state) && age(state) < maxAge(state);
@@ -189,9 +199,12 @@ public final class TimedCropGrowth {
         return !chunk.isOutsideBuildHeight(pos) && pos.getX() >> 4 == chunk.getPos().x && pos.getZ() >> 4 == chunk.getPos().z;
     }
     private static float rate(ServerLevel level, BlockPos pos, BlockState state) {
-        return CropLifecycle.managed(state) ? CropLifecycle.growthRate(state, level, pos) : SpecialPlantGrowth.stemGrowth(level, pos, state);
+        return state.is(Blocks.NETHER_WART) ? 1F
+                : CropLifecycle.managed(state) ? CropLifecycle.growthRate(state, level, pos) : SpecialPlantGrowth.stemGrowth(level, pos, state);
     }
     private static boolean eligible(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.is(Blocks.NETHER_WART)) return level.dimension().equals(Level.NETHER)
+                && level.isAreaLoaded(pos, 2) && state.canSurvive(level, pos);
         return !dead(state) && !CubeCropBlight.blighted(state) && level.isAreaLoaded(pos, 2)
                 && state.canSurvive(level, pos) && level.getMaxLocalRawBrightness(pos.above()) == 15;
     }
@@ -200,7 +213,9 @@ public final class TimedCropGrowth {
     private static void enroll(LevelChunk chunk, BlockPos pos, BlockState state, long now) {
         Data data = chunk.getData(CLOCKS.get());
         long work = stageWork(state);
-        data.enroll(new Entry(pos.asLong(), blockId(state), work), now);
+        int duration = state.is(Blocks.NETHER_WART)
+                ? NetherWartGrowthRules.duration(chunk.getLevel().random::nextInt) : CropGrowthRules.TARGET_MATURITY_TICKS;
+        data.enroll(new Entry(pos.asLong(), blockId(state), work, duration), now);
         chunk.setUnsaved(true);
     }
 
@@ -284,10 +299,11 @@ public final class TimedCropGrowth {
             if (growth > 0F && targetAge > age(state) && CommonHooks.canCropGrow(level, pos, state, true)) {
                 // Preserve other mods' synchronous changes made during the cancellable growth callback.
                 if (chunk.getBlockState(pos) == state) {
-                    BlockState grown = state.getBlock() instanceof CropBlock crop ? crop.getStateForAge(targetAge)
+                    BlockState grown = state.is(Blocks.NETHER_WART) ? state.setValue(NetherWartBlock.AGE, targetAge)
+                            : state.getBlock() instanceof CropBlock crop ? crop.getStateForAge(targetAge)
                             : state.setValue(StemBlock.AGE, targetAge);
                     if (level.setBlock(pos, grown, 2)) {
-                        FoodAgriculture.onCropGrowth(level, pos.below(), level.random);
+                        if (!state.is(Blocks.NETHER_WART)) FoodAgriculture.onCropGrowth(level, pos.below(), level.random);
                         CommonHooks.fireCropGrowPost(level, pos, state);
                     }
                 }
@@ -316,6 +332,8 @@ public final class TimedCropGrowth {
         Data data = chunk.getExistingDataOrNull(CLOCKS.get());
         Entry entry = data == null ? null : data.get(pos.asLong());
         long work = entry == null || !entry.block().equals(blockId(state)) ? stageWork(state) : entry.work();
+        if (state.is(Blocks.NETHER_WART)) return NetherWartGrowthRules.remaining(work,
+                entry == null ? NetherWartGrowthRules.MAX_TICKS : entry.maturityTicks());
         return CropGrowthRules.timedRemainingTicks(work, rate(level, pos, state));
     }
 }

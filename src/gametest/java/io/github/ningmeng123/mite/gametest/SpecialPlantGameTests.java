@@ -351,14 +351,13 @@ public final class SpecialPlantGameTests {
         h.succeed();
     }
     @GameTest(template="empty")
-    public static void netherWartUsesFortyRollsAndDiesOutsideItsHomeDimension(GameTestHelper h) {
+    public static void netherWartDefersRandomGrowthToItsClockAndDiesOutsideItsHomeDimension(GameTestHelper h) {
         ServerLevel nether=h.getLevel().getServer().getLevel(Level.NETHER);
         try(Fixture f=new Fixture(nether,h)) {
             f.set(f.pos.below(),Blocks.SOUL_SAND.defaultBlockState()); f.set(f.pos,Blocks.NETHER_WART.defaultBlockState());
             Draws random=new Draws(new int[]{0},new float[0]);
             f.level.getBlockState(f.pos).randomTick(nether,f.pos,random);
-            h.assertValueEqual(random.lastBound,40,"The actual mixed-in randomTick uses the source 1/40 denominator");
-            h.assertValueEqual(nether.getBlockState(f.pos).getValue(NetherWartBlock.AGE),1,"A winning source draw advances exactly one stage");
+            h.assertValueEqual(nether.getBlockState(f.pos).getValue(NetherWartBlock.AGE),0,"Even a winning random draw cannot bypass the persistent maturation clock");
         }
         try(Fixture f=new Fixture(h.getLevel(),h)) {
             f.set(f.pos.below(),Blocks.SOUL_SAND.defaultBlockState()); f.set(f.pos,Blocks.NETHER_WART.defaultBlockState().setValue(NetherWartBlock.AGE,3));
