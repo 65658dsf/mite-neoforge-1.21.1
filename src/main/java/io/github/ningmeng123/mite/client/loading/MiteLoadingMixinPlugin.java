@@ -29,7 +29,13 @@ public final class MiteLoadingMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("io.github.ningmeng123.mite.mixin.BetterCombatVanillaPlayerMixin")) {
             return FMLLoader.getLoadingModList().getModFileById("bettercombat") != null;
         }
-        if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.PunchyBetterCombatCompatMixin")) {
+        if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.BetterCombatFirstPersonModelMixin")) {
+            var loadingMods = FMLLoader.getLoadingModList();
+            return loadingMods.getModFileById("bettercombat") != null
+                    && loadingMods.getModFileById("playeranimator") != null;
+        }
+        if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.PunchyBetterCombatCompatMixin")
+                || mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.PunchyBetterCombatHandsMixin")) {
             var loadingMods = FMLLoader.getLoadingModList();
             return loadingMods.getModFileById("punchy") != null
                     && loadingMods.getModFileById("bettercombat") != null;

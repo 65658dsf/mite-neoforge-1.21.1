@@ -121,10 +121,16 @@ public final class BetterCombatPlayerReachClientAudit {
                 return;
             }
             if (Boolean.getBoolean("mite.punchyClubAudit")) {
+                boolean needsPunchyInput = Boolean.getBoolean("mite.punchyClubInputAudit") || Boolean.getBoolean("mite.punchyPreview");
                 if (!punchyClassificationDone) {
                     PunchyClubAnimationClientAudit.audit(mc, report);
                     punchyClassificationDone = true;
+                    if (needsPunchyInput && BetterCombatBridge.enabled() && !BetterCombatPlayerMode.isVanilla(mc.player)) {
+                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new io.github.ningmeng123.mite.network.BetterCombatModePayload());
+                    }
                 }
+                // The standalone Punchy pack and its preview exercise the player's vanilla combat mode.
+                if (needsPunchyInput && BetterCombatBridge.enabled() && !BetterCombatPlayerMode.isVanilla(mc.player)) return;
                 if (Boolean.getBoolean("mite.punchyClubInputAudit")) {
                     if (report.get("standalone_pack_enabled").getAsBoolean()) {
                         if (!PunchyClubAttackInputAudit.tick(mc, report)) return;
@@ -158,16 +164,8 @@ public final class BetterCombatPlayerReachClientAudit {
         if (modePhase == 0) {
             check(!BetterCombatPlayerMode.attacksDisabled(mc.player), "Better Combat starts enabled");
             check(toggle.getDefaultKey().getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_V, "The default toggle is V");
-            auditAttackInterval(mc.player, .8F);
-            if (ModList.get().isLoaded("punchy")) {
-                Object enabled = Class.forName("punchy.config.PunchyConfig")
-                        .getMethod("isBetterCombatCompatEnabled").invoke(null);
-                check(Boolean.TRUE.equals(enabled), "Punchy compatibility starts enabled with both mods installed");
-                check(net.bettercombat.client.compat.FirstPersonAnimationCompatibility.firstPersonMode()
-                                == dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode.NONE,
-                        "Punchy takes over Better Combat's first-person renderer");
-                report.addProperty("punchy_owns_first_person_combat_rendering", true);
-            }
+            if (ModList.get().isLoaded("punchy") && !PunchyCombatSwingAudit.swing(mc, report, PunchyCombatSwingAudit.Swing.BETTER_COMBAT)) return false;
+            auditAttackInterval(mc.player, (float) MiteConfig.betterCombatAttackSpeedMultiplier());
             KeyMapping.click(toggle.getKey());
             modePhase++;
             return false;
@@ -175,6 +173,7 @@ public final class BetterCombatPlayerReachClientAudit {
         if (modePhase == 1) {
             if (!BetterCombatPlayerMode.isVanilla(mc.player)) return false;
             check(BetterCombatPlayerMode.attacksDisabled(mc.player), "Better Combat sees the synchronized vanilla mode");
+            if (ModList.get().isLoaded("punchy") && !PunchyCombatSwingAudit.swing(mc, report, PunchyCombatSwingAudit.Swing.VANILLA)) return false;
             auditAttackInterval(mc.player, 1F);
             KeyMapping.click(toggle.getKey());
             modePhase++;
@@ -182,7 +181,8 @@ public final class BetterCombatPlayerReachClientAudit {
         }
         if (BetterCombatPlayerMode.isVanilla(mc.player)) return false;
         check(!BetterCombatPlayerMode.attacksDisabled(mc.player), "The second key press restores Better Combat");
-        auditAttackInterval(mc.player, .8F);
+        if (ModList.get().isLoaded("punchy") && !PunchyCombatSwingAudit.swing(mc, report, PunchyCombatSwingAudit.Swing.RESTORED)) return false;
+        auditAttackInterval(mc.player, (float) MiteConfig.betterCombatAttackSpeedMultiplier());
         var gson = new GsonBuilder().create();
         var changed = gson.toJsonTree(MiteConfig.effectiveSnapshot()).getAsJsonObject();
         changed.addProperty("betterCombatAttackSpeedMultiplier", .6D);
