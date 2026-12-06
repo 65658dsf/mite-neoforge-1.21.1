@@ -65,18 +65,15 @@ public final class R196OreFeature extends Feature<OreFeatureConfiguration> {
                         if (!OreGenerationRates.passesChance(MiteConfig.orePassChance(kind, dimension), dimension, random)) continue;
                     } else if (random.nextInt(R196OreRules.candidateRarity(dimension)) != 0) continue;
                     int x = originX + random.nextInt(16);
-                    int legacyY = R196OreRules.randomHeight(kind, dimension, random);
+                    int y = OreGenerationRates.defaultOriginY(kind, dimension, random);
                     int z = originZ + random.nextInt(16);
-                    int y = R196OreRules.modernY(dimension, legacyY);
                     OreHeightRange height = batch.stone() ? stoneHeight : deepHeight;
                     if (height != null) {
                         Integer sampled = height.sample(random, level.getMinBuildHeight(), level.getMaxBuildHeight());
                         if (sampled == null) continue;
                         y = sampled;
-                        legacyY = dimension == Dimension.UNDERWORLD ? Math.floorDiv((y + 64) * 256, 384)
-                                : y <= 64 ? Math.floorDiv(y + 64, 2) : y;
-                        legacyY = Math.clamp(legacyY, R196OreRules.minHeight(kind, dimension), R196OreRules.maxHeight(kind, dimension));
                     }
+                    int legacyY = OreGenerationRates.legacyVeinHeight(kind, dimension, y);
                     placed += R196OreRules.generateVein(kind, dimension, access, x, y, z, legacyY,
                             R196OreRules.depthScaled(kind, dimension), random);
                 }
@@ -134,7 +131,7 @@ public final class R196OreFeature extends Feature<OreFeatureConfiguration> {
             for (int attempt = 0; attempt < count; attempt++) {
                 if (!OreGenerationRates.passesChance(MiteConfig.orePassChance(kind, dimension), dimension, random)) continue;
                 int x = originX + random.nextInt(16);
-                int y = R196OreRules.modernY(dimension, R196OreRules.randomHeight(kind, dimension, random));
+                int y = OreGenerationRates.defaultOriginY(kind, dimension, random);
                 int z = originZ + random.nextInt(16);
                 OreHeightRange height = batch.stone() ? stoneHeight : deepHeight;
                 if (height != null) {

@@ -9,6 +9,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OreGenerationDisplayTest {
+    @Test void fullHeightUnderworldOresReachCavernLayersWithoutACutoffNearY130() {
+        for (var kind : new Kind[]{Kind.COPPER, Kind.SILVER, Kind.GOLD, Kind.IRON, Kind.MITHRIL,
+                Kind.REDSTONE, Kind.DIAMOND, Kind.LAPIS, Kind.COAL, Kind.EMERALD}) {
+            var range = OreHeightRange.defaults(kind, Dimension.UNDERWORLD);
+            var origins = OreGenerationDisplay.sampleOrigins(kind, Dimension.UNDERWORLD, range);
+            assertTrue(IntStream.rangeClosed(-64, 319).allMatch(y -> origins.applyAsDouble(y) > 0), kind.name());
+            // Equal-height bands straddling the old cutoff should receive equal shares of attempts.
+            for (int bottom : new int[]{67, 131, 195}) {
+                double share = IntStream.range(bottom, bottom + 64).mapToDouble(origins).sum();
+                assertEquals(64D / 384D, share, .01D, kind + " at Y=" + bottom);
+            }
+        }
+    }
+
     @Test void sourceProfilesPreserveProbabilityIncludingUnsampledModernLayers() {
         for (var dimension : new Dimension[]{Dimension.OVERWORLD, Dimension.UNDERWORLD}) {
             for (var kind : R196OreRules.generationKinds(dimension)) {

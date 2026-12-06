@@ -163,7 +163,7 @@ public final class OreGenerationDisplay {
         var counts = new int[range.maximum() - range.minimum() + 1];
         var random = new Random(196L);
         for (int i = 0; i < samples; i++) {
-            int y = R196OreRules.modernY(dimension, R196OreRules.randomHeight(kind, dimension, random));
+            int y = OreGenerationRates.defaultOriginY(kind, dimension, random);
             counts[y - range.minimum()]++;
         }
         return y -> (double)counts[y - range.minimum()] / samples;

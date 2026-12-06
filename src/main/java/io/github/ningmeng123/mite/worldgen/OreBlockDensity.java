@@ -39,13 +39,7 @@ final class OreBlockDensity {
                     blocks[y - shape.minY] += mass * hostFraction(shape, y);
                     continue;
                 }
-                int legacyY = switch (shape.dimension) {
-                    case NETHER -> y;
-                    case UNDERWORLD -> ModernUnderworldTerrain.toLegacyY(y);
-                    case OVERWORLD -> y <= 64 ? Math.floorDiv(y + 64, 2) : y;
-                };
-                legacyY = Math.clamp(legacyY, R196OreRules.minHeight(shape.kind, shape.dimension),
-                        R196OreRules.maxHeight(shape.kind, shape.dimension));
+                int legacyY = OreGenerationRates.legacyVeinHeight(shape.kind, shape.dimension, y);
                 for (int i = 0; i < samples; i++) {
                     boolean bothHosts = i < shared;
                     double weight = bothHosts ? mass * shape.sharedFraction / shared :
