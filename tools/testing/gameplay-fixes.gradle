@@ -1,0 +1,10 @@
+// Focused existing and new regressions for the gameplay fixes. Author: NingMeng123.
+gradle.projectsEvaluated {
+    def tests = [
+        'GameplayFixesGameTests', 'SourceVillagerTradesGameTests', 'SpecialPlantGameTests',
+        'AnvilEnchantmentExperienceGameTests', 'AnvilEnchantmentWearGameTests',
+        'DeathExperienceOrbGameTests', 'GearEnchantmentSourceGameTests', 'GearProgressionGameTests',
+        'LeatherAnvilEnchantmentGameTests', 'R196EnchantmentTableGameTests'
+    ]
+    gradle.rootProject.sourceSets.gametest.java.setIncludes(tests.collect { "**/${it}.java" })
+}
