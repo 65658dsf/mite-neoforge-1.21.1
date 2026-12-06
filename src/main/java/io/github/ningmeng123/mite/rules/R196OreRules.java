@@ -129,7 +129,7 @@ public final class R196OreRules {
             case COAL -> 16;
             case COPPER, SILVER, IRON -> 6;
             case GOLD -> 4;
-            case REDSTONE -> 5;
+            case REDSTONE, RED_DIAMOND -> 5;
             case QUARTZ -> 13;
             case NETHER_GOLD, NETHER_INFESTED -> 8;
             case EMERALD -> 1;

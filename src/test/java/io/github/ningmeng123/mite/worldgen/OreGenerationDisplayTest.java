@@ -59,7 +59,7 @@ class OreGenerationDisplayTest {
             assertEquals(.5D / 256, OreBlockDensity.perAttempt(emerald, y -> 1).applyAsDouble(4));
         }
         var red = new OreBlockDensity.Shape(Dimension.UNDERWORLD, Kind.RED_DIAMOND, false, -64, 320,
-                new OreHeightRange(150, 150), false, 3, 1);
+                new OreHeightRange(150, 150), false, R196OreRules.baseSize(Kind.RED_DIAMOND), 1);
         var density = OreBlockDensity.perAttempt(red, y -> 1);
         assertTrue(density.applyAsDouble(149) > 0, "Native ore ellipsoids also place blocks below the seed layer");
     }
