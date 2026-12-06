@@ -21,7 +21,8 @@ public final class R196BookAnvil {
     public static boolean hasSource(ItemStack stack) {
         return EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet().stream().anyMatch(entry -> definition(entry.getKey()) != null);
     }
-    private static boolean supportsBook(Holder<Enchantment> enchantment, ItemStack stack) {
+    public static boolean supportsBook(Holder<Enchantment> enchantment, ItemStack stack) {
+        if (!ConfiguredEnchantments.enabled(enchantment)) return false;
         // Books store any enabled, compatible enchantment without equipment target restrictions.
         if (stack.is(Items.ENCHANTED_BOOK)) return true;
         var definition = definition(enchantment);

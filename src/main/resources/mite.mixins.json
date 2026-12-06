@@ -422,6 +422,7 @@
     "client.BetterCombatCollisionMixin",
     "client.BetterCombatMobHeldItemMixin",
     "client.JeiAnvilSidebarMixin",
+    "client.JeiBookAnvilMixin",
     "client.AnvilExperienceScreenMixin",
     "client.AutoHarvestMinecraftMixin",
     "client.AutoModeHotbarMixin",

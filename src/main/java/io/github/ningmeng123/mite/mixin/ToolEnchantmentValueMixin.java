@@ -9,6 +9,16 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(ItemStack.class)
 public abstract class ToolEnchantmentValueMixin implements IItemStackExtension {
     @Override
+    public boolean supportsEnchantment(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        ItemStack stack = (ItemStack)(Object)this;
+        if (!io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments.enabled(enchantment)) return false;
+        var definition = enchantment.unwrapKey().map(key ->
+                io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog.definition(key.location().toString())).orElse(null);
+        return definition == null ? stack.getItem().supportsEnchantment(stack, enchantment)
+                : io.github.ningmeng123.mite.enchantment.R196BookAnvil.supportsBook(enchantment, stack);
+    }
+
+    @Override
     public int getEnchantmentValue() {
         ItemStack stack = (ItemStack)(Object)this;
         var definition = MiteTools.definition(stack);
