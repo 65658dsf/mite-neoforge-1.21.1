@@ -195,27 +195,27 @@ public final class LeatherAnvilEnchantmentGameTests {
     public static void sourceBooksPreserveModernEnchantmentsAndModernBooksUseTheSamePointPayment(GameTestHelper helper) {
         try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
             ItemStack input = leather(Items.LEATHER_CHESTPLATE);
-            input.enchant(enchantment(helper, Enchantments.MENDING), 1);
+            input.enchant(enchantment(helper, Enchantments.VANISHING_CURSE), 1);
             ItemStack expected = input.copy();
             expected.enchant(enchantment(helper, Enchantments.UNBREAKING), 4);
             expected.set(DataComponents.REPAIR_COST, 1);
             f.input(input);
             f.menu.getSlot(1).set(book(helper, Enchantments.UNBREAKING, 4));
             helper.assertTrue(ItemStack.matches(f.menu.getSlot(2).getItem(), expected),
-                    "Adding a source book preserves an existing modern Mending enchantment");
+                    "Adding a source book preserves an existing modern Vanishing Curse enchantment");
             f.menu.clicked(2, 0, ClickType.PICKUP, f.owner);
-            helper.assertTrue(ItemStack.matches(f.menu.getCarried(), expected), "The actual source transfer retains Mending");
+            helper.assertTrue(ItemStack.matches(f.menu.getCarried(), expected), "The actual source transfer retains Vanishing Curse");
             f.menu.setCarried(ItemStack.EMPTY);
 
             input = leather(Items.LEATHER_CHESTPLATE);
             input.enchant(enchantment(helper, Enchantments.UNBREAKING), 4);
             PlayerExperience.setTotal(f.owner, 0);
             f.input(input);
-            f.menu.getSlot(1).set(book(helper, Enchantments.MENDING, 1));
+            f.menu.getSlot(1).set(book(helper, Enchantments.VANISHING_CURSE, 1));
             ItemStack preview = f.menu.getSlot(2).getItem().copy();
-            helper.assertFalse(preview.isEmpty(), "A modern Mending book can still enchant equipment with existing source Unbreaking");
-            helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, Enchantments.MENDING), preview), 1,
-                    "The modern path adds Mending I");
+            helper.assertFalse(preview.isEmpty(), "A modern Vanishing Curse book can still enchant equipment with existing source Unbreaking");
+            helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, Enchantments.VANISHING_CURSE), preview), 1,
+                    "The modern path adds Vanishing Curse I");
             helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, Enchantments.UNBREAKING), preview), 4,
                     "The modern path preserves source Unbreaking IV");
             helper.assertValueEqual(f.menu.getCost(), 8000, "Modern-only books use the fixed 8000 XP equipment fee even when the target has source enchantments");

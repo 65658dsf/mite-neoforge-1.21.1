@@ -41,7 +41,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class AnvilEnchantmentWearGameTests {
     private static final List<Case> CASES = List.of(
             new Case(Items.LEATHER_CHESTPLATE, Enchantments.UNBREAKING, 4, 400, true),
-            new Case(Items.LEATHER_CHESTPLATE, Enchantments.MENDING, 1, 100, false),
+            new Case(Items.LEATHER_CHESTPLATE, Enchantments.VANISHING_CURSE, 1, 100, false),
             new Case(Items.CROSSBOW, Enchantments.QUICK_CHARGE, 3, 300, false));
 
     private AnvilEnchantmentWearGameTests() {}
@@ -85,7 +85,7 @@ public final class AnvilEnchantmentWearGameTests {
             enchant(helper, input, upgraded, currentLevel);
             if (!nativeEquipment) enchant(helper, input, Enchantments.PROTECTION, 3);
             List<Entry> entries = new ArrayList<>(List.of(new Entry(upgraded, currentLevel),
-                    new Entry(Enchantments.MENDING, 1), new Entry(Enchantments.EFFICIENCY, 4)));
+                    new Entry(Enchantments.VANISHING_CURSE, 1), new Entry(Enchantments.EFFICIENCY, 4)));
             if (!nativeEquipment) entries.add(new Entry(Enchantments.PROTECTION, 2));
             f.prepare(input, book(helper, entries.toArray(Entry[]::new)));
             helper.assertFalse(f.menu.getSlot(2).getItem().isEmpty(), "A mixed book retains its applicable enchantments");
@@ -93,13 +93,13 @@ public final class AnvilEnchantmentWearGameTests {
             f.menu.clicked(2, 0, click, f.owner);
             ItemStack result = f.result(click, item);
             helper.assertValueEqual(level(helper, result, upgraded), currentLevel + 1, "Matching levels upgrade once to the resulting level");
-            helper.assertValueEqual(level(helper, result, Enchantments.MENDING), 1, "A compatible new modern enchantment is added");
+            helper.assertValueEqual(level(helper, result, Enchantments.VANISHING_CURSE), 1, "A compatible new modern enchantment is added");
             helper.assertValueEqual(level(helper, result, Enchantments.EFFICIENCY), 0, "An unsupported book entry is not applied or charged");
             if (!nativeEquipment) helper.assertValueEqual(level(helper, result, Enchantments.PROTECTION), 3,
                     "A weaker incoming Protection entry leaves the existing level unchanged");
             helper.assertValueEqual(f.entity().damage(), nativeEquipment ? 440 : 1080,
-                    nativeEquipment ? "Final Quick Charge III plus Mending I has four levels and two types, costing 440 durability"
-                            : "Final Unbreaking V, Protection III and Mending I has nine levels and three types, costing 1080 durability");
+                    nativeEquipment ? "Final Quick Charge III plus Vanishing Curse I has four levels and two types, costing 440 durability"
+                            : "Final Unbreaking V, Protection III and Vanishing Curse I has nine levels and three types, costing 1080 durability");
         }
         helper.succeed();
     }
@@ -111,7 +111,7 @@ public final class AnvilEnchantmentWearGameTests {
             ItemStack input = new ItemStack(Items.LEATHER_CHESTPLATE);
             enchant(helper, input, Enchantments.PROTECTION, 3);
             enchant(helper, input, Enchantments.THORNS, 3);
-            enchant(helper, input, Enchantments.MENDING, 1);
+            enchant(helper, input, Enchantments.VANISHING_CURSE, 1);
             enchant(helper, input, Enchantments.UNBREAKING, 4);
             f.prepare(input, book(helper, new Entry(Enchantments.UNBREAKING, 4)));
             helper.assertFalse(f.menu.getSlot(2).getItem().isEmpty(), "An existing compatible four-type item can upgrade Unbreaking IV to V");
@@ -121,7 +121,7 @@ public final class AnvilEnchantmentWearGameTests {
             helper.assertValueEqual(level(helper, result, Enchantments.UNBREAKING), 5, "Only Unbreaking is upgraded to V");
             helper.assertValueEqual(level(helper, result, Enchantments.PROTECTION), 3, "Existing Protection III contributes to the final level sum");
             helper.assertValueEqual(level(helper, result, Enchantments.THORNS), 3, "Existing Thorns III contributes to the final level sum");
-            helper.assertValueEqual(level(helper, result, Enchantments.MENDING), 1, "Existing Mending I contributes to the final level sum");
+            helper.assertValueEqual(level(helper, result, Enchantments.VANISHING_CURSE), 1, "Existing Vanishing Curse I contributes to the final level sum");
             helper.assertValueEqual(result.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).size(), 4,
                     "Upgrading an existing enchantment does not add a duplicate enchantment type");
             helper.assertValueEqual(f.entity().damage(), 1560,
@@ -148,7 +148,7 @@ public final class AnvilEnchantmentWearGameTests {
     public static void previewsUnaffordableRejectedAndUnchangedBooksDoNotWearTheAnvil(GameTestHelper helper) {
         try (Fixture f = new Fixture(helper, Blocks.ANVIL, GameType.SURVIVAL)) {
             PlayerExperience.setTotal(f.owner, 0);
-            f.prepare(new ItemStack(Items.LEATHER_CHESTPLATE), book(helper, new Entry(Enchantments.MENDING, 1)));
+            f.prepare(new ItemStack(Items.LEATHER_CHESTPLATE), book(helper, new Entry(Enchantments.VANISHING_CURSE, 1)));
             helper.assertFalse(f.menu.getSlot(2).getItem().isEmpty(), "The unaffordable native Mending preview exists");
             f.menu.clicked(2, 0, ClickType.QUICK_MOVE, f.owner);
             helper.assertValueEqual(f.entity().damage(), 0, "A failed native shift-click at zero XP consumes no durability");
@@ -169,8 +169,8 @@ public final class AnvilEnchantmentWearGameTests {
 
             PlayerExperience.setTotal(f.owner, 10000);
             ItemStack nativeCapped = new ItemStack(Items.CROSSBOW);
-            enchant(helper, nativeCapped, Enchantments.MENDING, 1);
-            f.prepare(nativeCapped, book(helper, new Entry(Enchantments.MENDING, 1)));
+            enchant(helper, nativeCapped, Enchantments.VANISHING_CURSE, 1);
+            f.prepare(nativeCapped, book(helper, new Entry(Enchantments.VANISHING_CURSE, 1)));
             f.menu.clicked(2, 0, ClickType.QUICK_MOVE, f.owner);
             helper.assertValueEqual(f.entity().damage(), 0, "An unchanged native enchantment has zero wear even when vanilla permits taking it");
         }

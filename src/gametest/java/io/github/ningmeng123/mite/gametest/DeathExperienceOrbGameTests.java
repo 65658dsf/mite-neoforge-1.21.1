@@ -122,16 +122,16 @@ public final class DeathExperienceOrbGameTests {
 
             owner.takeXpDelay = 0;
             orb.playerTouch(owner);
-            helper.assertValueEqual(ownerTool.getDamageValue(), 0, "Owner pickup preserves modern mending");
-            helper.assertValueEqual(owner.totalExperience, 3, "Five XP repairs four durability and awards the remaining three XP");
+            helper.assertValueEqual(ownerTool.getDamageValue(), 4, "Disabled saved Mending does not repair the owner tool");
+            helper.assertValueEqual(owner.totalExperience, 5, "All XP is awarded while Mending is disabled");
             helper.assertValueEqual(owner.takeXpDelay, 2, "Successful owner pickup uses the normal cooldown");
             helper.assertTrue(orb.isRemoved(), "Owner pickup consumes the single orb");
 
             ExperienceOrb ordinary = orb(helper, 5);
             stranger.takeXpDelay = 0;
             ordinary.playerTouch(stranger);
-            helper.assertValueEqual(strangerTool.getDamageValue(), 0, "Ordinary orbs remain available for mending");
-            helper.assertValueEqual(stranger.totalExperience, 3, "Ordinary orbs preserve their XP remainder");
+            helper.assertValueEqual(strangerTool.getDamageValue(), 4, "Ordinary orbs cannot activate disabled saved Mending");
+            helper.assertValueEqual(stranger.totalExperience, 5, "Ordinary orbs award their full XP");
             helper.assertTrue(ordinary.isRemoved(), "Ordinary pickup remains functional");
         } finally {
             orb.discard();
@@ -368,8 +368,12 @@ public final class DeathExperienceOrbGameTests {
 
     private static ItemStack mendingTool(GameTestHelper helper) {
         ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
-        tool.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.MENDING), 1);
+        // Simulate a pre-upgrade saved component, bypassing new-acquisition filtering.
+        tool.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.CODEC.parse(
+                        helper.getLevel().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),
+                        com.google.gson.JsonParser.parseString("{\"levels\":{\"minecraft:mending\":1}}"))
+                        .getOrThrow());
         tool.setDamageValue(4);
         return tool;
     }

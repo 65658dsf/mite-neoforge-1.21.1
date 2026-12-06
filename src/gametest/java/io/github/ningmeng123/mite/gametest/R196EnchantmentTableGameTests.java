@@ -317,10 +317,10 @@ public final class R196EnchantmentTableGameTests {
         helper.assertValueEqual(menu.getCost(), 8000, "Upgrading equipment with another book retains the fixed 8000 point price");
         helper.assertValueEqual(((io.github.ningmeng123.mite.crafting.AnvilExperienceAccess) menu).mite$experienceCost(),
                 8000, "Prior-work penalty does not inflate the displayed equipment point fee");
-        menu.getSlot(1).set(book(helper, "minecraft:mending", 1));
+        menu.getSlot(1).set(book(helper, "minecraft:vanishing_curse", 1));
         helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, "minecraft:efficiency"), menu.getSlot(2).getItem()),
                 4, "A native modern book retains the existing source enchantment");
-        helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, "minecraft:mending"), menu.getSlot(2).getItem()),
+        helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(enchantment(helper, "minecraft:vanishing_curse"), menu.getSlot(2).getItem()),
                 1, "A compatible modern book can be added to source-enchanted equipment");
         helper.assertTrue(menu.getCost() > 0, "A modern-only book still uses native anvil costs");
         helper.succeed();
@@ -341,8 +341,8 @@ public final class R196EnchantmentTableGameTests {
         menu.getSlot(0).set(new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(menu.getSlot(2).getItem().isEmpty(), "Mining-only source book cannot enchant a sword");
         menu.getSlot(0).set(new ItemStack(Items.IRON_PICKAXE));
-        menu.getSlot(1).set(book(helper, "minecraft:mending", 1));
-        helper.assertFalse(menu.getSlot(2).getItem().isEmpty(), "Modern-only mending retains native integration");
+        menu.getSlot(1).set(book(helper, "minecraft:vanishing_curse", 1));
+        helper.assertFalse(menu.getSlot(2).getItem().isEmpty(), "Modern-only vanishing curse retains native integration");
         helper.assertTrue(menu.getCost() > 0, "Modern-only book retains modern payment");
         helper.assertFalse(R196EnchantmentTable.sourceRoute(new ItemStack(Items.CROSSBOW)), "Modern crossbow keeps native table pool");
         helper.assertFalse(R196EnchantmentTable.sourceRoute(new ItemStack(Items.TRIDENT)), "Modern trident keeps native table pool");

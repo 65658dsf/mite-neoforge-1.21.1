@@ -262,8 +262,8 @@ public final class GearProgressionGameTests {
         h.assertTrue(pool.stream().noneMatch(holder -> holder.is(Enchantments.MENDING)), "Mending is excluded from growth affixes");
         ItemStack mending = new ItemStack(Items.IRON_PICKAXE);
         mending.enchant(registry.getHolderOrThrow(Enchantments.MENDING), 1);
-        h.assertTrue(mending.get(DataComponents.ENCHANTMENTS).getLevel(registry.getHolderOrThrow(Enchantments.MENDING)) == 1,
-                "Ordinary Mending remains available");
+        h.assertTrue(mending.get(DataComponents.ENCHANTMENTS).getLevel(registry.getHolderOrThrow(Enchantments.MENDING)) == 0,
+                "Ordinary Mending is disabled alongside growth Mending");
         h.assertTrue(pool.stream().anyMatch(holder -> holder.is(Enchantments.FORTUNE)), "Normal silk touch does not forbid fortune affixes");
         h.assertTrue(GearProgression.legacyCandidates(new ItemStack(Items.LEATHER_CHESTPLATE), h.getLevel()).stream()
                 .anyMatch(holder -> holder.is(Enchantments.UNBREAKING)), "Existing leather Unbreaking support is included");

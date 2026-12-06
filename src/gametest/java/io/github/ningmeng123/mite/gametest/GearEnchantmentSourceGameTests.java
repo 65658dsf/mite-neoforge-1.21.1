@@ -97,10 +97,10 @@ public final class GearEnchantmentSourceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void multiplicativeRepairAddsImprovementsWithoutMultiplyingThem(GameTestHelper h) {
+    public static void disabledMendingHasNoOrdinaryOrGrowthRepairBonus(GameTestHelper h) {
         ItemStack tool = stack(h, Items.IRON_PICKAXE, Enchantments.MENDING, 1, 1);
-        h.assertTrue(EnchantmentHelper.modifyDurabilityToRepairFromXp(h.getLevel(), tool, 3) == 9,
-                "Three base plus two independent three-point mending improvements equals nine");
+        h.assertTrue(EnchantmentHelper.modifyDurabilityToRepairFromXp(h.getLevel(), tool, 3) == 3,
+                "Disabled Mending contributes no ordinary or growth repair multiplier");
         h.succeed();
     }
 

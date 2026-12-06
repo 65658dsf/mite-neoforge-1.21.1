@@ -552,7 +552,7 @@ public final class MiteConfig {
         return effectiveSnapshot().caps().getOrDefault(resourceId, fallback);
     }
     public static boolean enchantmentEnabled(String resourceId) {
-        return !effectiveSnapshot().disabled().contains(resourceId);
+        return !resourceId.equals("minecraft:mending") && !effectiveSnapshot().disabled().contains(resourceId);
     }
     /** Candidate admission percentage; vanilla weighting and compatibility still select the result. */
     public static double enchantmentChancePercent(String resourceId) {
@@ -573,7 +573,8 @@ public final class MiteConfig {
         public Snapshot {
             ores = Map.copyOf(ores);
             caps = Map.copyOf(caps);
-            disabled = Set.copyOf(disabled);
+            disabled = java.util.stream.Stream.concat(disabled.stream(), java.util.stream.Stream.of("minecraft:mending"))
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
             monsterSettings = monsterSettings == null ? MonsterGrowthRules.DEFAULTS : monsterSettings;
             oreCandidates = oreCandidates == null ? Map.of() : Map.copyOf(oreCandidates);
             oreChances = oreChances == null ? Map.of() : Map.copyOf(oreChances);

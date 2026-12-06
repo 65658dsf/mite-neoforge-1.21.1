@@ -100,8 +100,8 @@ public final class AnvilEnchantmentExperienceGameTests {
         for (Take take : Take.values()) for (int points : new int[] {7999, 8000, 20000})
                 try (Fixture f = new Fixture(helper, points, GameType.SURVIVAL)) {
             ItemStack input = new ItemStack(Items.LEATHER_CHESTPLATE);
-            f.prepare(input, book(helper, Enchantments.MENDING, 1));
-            helper.assertValueEqual(f.menu.getCost(), 8000, "Modern-only Mending I uses the same fixed equipment quote");
+            f.prepare(input, book(helper, Enchantments.VANISHING_CURSE, 1));
+            helper.assertValueEqual(f.menu.getCost(), 8000, "Modern-only Vanishing Curse I uses the same fixed equipment quote");
             helper.assertTrue(experience(f.menu).mite$usesExperiencePoints(), "The native book route also advertises point payment");
             helper.assertValueEqual(experience(f.menu).mite$experienceCost(), 8000, "The native screen quotes 8000 XP");
             helper.assertFalse(f.menu.getSlot(2).getItem().isEmpty(), "A native point-priced operation keeps its preview despite costing more than forty");
@@ -114,10 +114,10 @@ public final class AnvilEnchantmentExperienceGameTests {
                 helper.assertValueEqual(f.entity().damage(), 0, "An unfunded native transaction causes no wear");
             } else {
                 helper.assertValueEqual(EnchantmentHelper.getItemEnchantmentLevel(helper.getLevel().registryAccess()
-                        .registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.MENDING), f.transferred()), 1,
-                        "The funded native transaction obtains Mending I through " + take);
+                        .registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.VANISHING_CURSE), f.transferred()), 1,
+                        "The funded native transaction obtains Vanishing Curse I through " + take);
                 helper.assertValueEqual(f.owner.totalExperience, points - 8000, "The native transaction charges 8000 XP exactly once");
-                helper.assertValueEqual(f.entity().damage(), 100, "Mending I independently wears the anvil by 100");
+                helper.assertValueEqual(f.entity().damage(), 100, "Vanishing Curse I independently wears the anvil by 100");
                 take.run(f);
                 helper.assertValueEqual(f.owner.totalExperience, points - 8000, "A second native result click cannot charge twice");
             }

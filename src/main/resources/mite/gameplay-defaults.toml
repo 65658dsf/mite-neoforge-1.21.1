@@ -218,7 +218,7 @@
 	overworld_trials = true
 
 [enchantments]
-	disabled = ["minecraft:binding_curse", "minecraft:loyalty"]
+	disabled = ["minecraft:binding_curse", "minecraft:loyalty", "minecraft:mending"]
 	max_levels = []
 	chance_percent = ["minecraft:loyalty=0.0"]
 
