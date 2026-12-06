@@ -54,7 +54,7 @@ public final class SourceVillagerTrades {
         // One source q(1) attempt per modern rank; existing villagers receive their attained ranks once.
         for (int rank=state.getInt("level")+1; rank<=level; rank++) {
             List<Listing> candidates = new ArrayList<>();
-            for (Listing listing : pool) if (villager.getRandom().nextFloat()
+            for (Listing listing : pool) if ((listing.kind() != SourceVillagerTradeRules.Kind.BOOK || rank >= VillagerBookTrades.MINIMUM_LEVEL) && villager.getRandom().nextFloat()
                     < SourceVillagerTradeRules.probability(listing.probability(), known.size())) candidates.add(listing);
             if (candidates.isEmpty()) {
                 Listing fallback = new Listing("fallback_gold",3,professionId.getPath(),SourceVillagerTradeRules.Kind.BUY,
@@ -88,6 +88,7 @@ public final class SourceVillagerTrades {
             case GRAVEL -> offer(new ItemCost(Items.GRAVEL,4),Optional.of(new ItemCost(Items.EMERALD)),
                     new ItemStack(Items.FLINT,SourceVillagerTradeRules.count(4,6,random::nextInt)));
             case BOOK -> {
+                if (villager.getVillagerData().getLevel() < VillagerBookTrades.MINIMUM_LEVEL) yield null;
                 var definitions = R196EnchantmentCatalog.definitions().stream()
                         .filter(definition -> io.github.ningmeng123.mite.config.MiteConfig.enchantmentEnabled(definition.resourceId())).toList();
                 if (definitions.isEmpty()) yield null;

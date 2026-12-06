@@ -14,6 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class SourceVillagerTradesMixin {
     @Inject(method = "getOffers", at = @At("RETURN"))
     private void mite$sourceStockAlongsideModernProfessions(CallbackInfoReturnable<MerchantOffers> cir) {
-        if ((Object)this instanceof Villager villager) SourceVillagerTrades.ensure(villager,cir.getReturnValue());
+        if ((Object)this instanceof Villager villager) {
+            SourceVillagerTrades.ensure(villager,cir.getReturnValue());
+            io.github.ningmeng123.mite.crafting.VillagerBookTrades.restrict(villager,cir.getReturnValue());
+        }
     }
 }

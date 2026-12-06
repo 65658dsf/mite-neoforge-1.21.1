@@ -43,6 +43,7 @@ public final class SourceVillagerTradesGameTests {
     @GameTest(template="ranged_027")
     public static void everyReachableSourceListingBuildsALegalQuoteWithTheActualRegisteredItems(GameTestHelper helper) {
         Villager villager=new Villager(EntityType.VILLAGER,helper.getLevel());
+        villager.setVillagerData(villager.getVillagerData().setLevel(2));
         helper.assertValueEqual(SourceVillagerTradeRules.listings().size(),75,"All source q candidates, including eight priest services, are enumerated");
         for(Listing listing:SourceVillagerTradeRules.listings()) for(int seed=0;seed<16;seed++) {
             MerchantOffer quote=SourceVillagerTrades.create(villager,listing,RandomSource.create(seed));
@@ -129,6 +130,7 @@ public final class SourceVillagerTradesGameTests {
     @GameTest(template="ranged_027")
     public static void librarianBookPricesKeepTheAuthoredAmountUpToTwoLegalEmeraldStacks(GameTestHelper helper) {
         Villager villager=new Villager(EntityType.VILLAGER,helper.getLevel());
+        villager.setVillagerData(villager.getVillagerData().setLevel(2));
         Listing listing=SourceVillagerTradeRules.listings().stream().filter(l->l.kind()==Kind.BOOK).findFirst().orElseThrow();
         Set<Integer> boundaries=new HashSet<>(Set.of(32,33,64,65,71));
         for(int seed=0;seed<100000&&!boundaries.isEmpty();seed++) {
@@ -190,7 +192,7 @@ public final class SourceVillagerTradesGameTests {
             player.server.getPlayerList().placeNewPlayer(connection,player,cookie);player.setGameMode(GameType.SURVIVAL);
             player.moveTo(helper.absolutePos(new BlockPos(2,4,2)).getCenter());player.setNoGravity(true);player.getInventory().clearContent();
             villager=new Villager(EntityType.VILLAGER,helper.getLevel());villager.setNoAi(true);
-            villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.NONE));
+            villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.NONE).setLevel(2));
             villager.moveTo(player.position().add(1,0,0));helper.getLevel().addFreshEntity(villager);
             MerchantOffers offers=new MerchantOffers();offers.add(quote);villager.setOffers(offers);villager.setTradingPlayer(player);
             menu=new MerchantMenu(91,player.getInventory(),villager);player.containerMenu=menu;
