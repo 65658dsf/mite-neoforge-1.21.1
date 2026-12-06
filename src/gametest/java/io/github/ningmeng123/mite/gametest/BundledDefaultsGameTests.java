@@ -20,6 +20,21 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class BundledDefaultsGameTests {
     private BundledDefaultsGameTests() {}
     @GameTest(template="empty")
+    public static void newWorldDifficultyNoticeUsesActualGameplayDefaults(GameTestHelper helper) {
+        helper.assertTrue(MiteConfig.usesDefaultGameplaySettings(), "Factory settings, including automatic migrations, qualify");
+        var option = MiteConfig.UNDERWORLD_TRIALS;
+        boolean original = option.get();
+        try {
+            option.set(!original);
+            helper.assertFalse(MiteConfig.usesDefaultGameplaySettings(), "An edited gameplay setting disables the notice");
+        } finally {
+            option.set(original);
+        }
+        helper.assertTrue(MiteConfig.usesDefaultGameplaySettings(), "Restoring factory values qualifies again");
+        helper.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void everyExportedSettingIsTheActualFactoryDefault(GameTestHelper helper) throws Exception {
         try (var stream = BundledDefaultsGameTests.class.getResourceAsStream("/mite/gameplay-defaults.toml");
                 var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {

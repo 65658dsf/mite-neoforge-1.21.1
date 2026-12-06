@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.config;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.rules.R196OreRules;
 import io.github.ningmeng123.mite.rules.OreHeightRange;
@@ -14,11 +15,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Editable gameplay defaults; remote clients receive an authoritative snapshot. @author NingMeng123 */
@@ -51,7 +55,7 @@ public final class MiteConfig {
     public static final ModConfigSpec.ConfigValue<String> MONSTER_HEALTH_BLOOD_MOON_FORMULA, MONSTER_DAMAGE_BLOOD_MOON_FORMULA;
     public static final ModConfigSpec.DoubleValue WEAPON_REACH_MULTIPLIER, WEAPON_REACH_REDUCTION;
     public static final ModConfigSpec.DoubleValue BETTER_COMBAT_DAMAGE_MULTIPLIER, BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER;
-    private static final ModConfigSpec.BooleanValue BETTER_COMBAT_DAMAGE_MIGRATED;
+    private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
     public static final ModConfigSpec.BooleanValue HEIGHT_REACH_PENALTY, UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
     public static final ModConfigSpec.BooleanValue BETTER_COMBAT_MOBS;
     public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION;
@@ -200,14 +204,14 @@ public final class MiteConfig {
         WEAPON_REACH_REDUCTION = number(builder, "weapon_reach_reduction", 0D, 16D, "Subtract this many blocks after multiplying survival melee reach. Minimum resulting reach is 0.");
         HEIGHT_REACH_PENALTY = builder.translation("mite.config.height_reach_penalty").comment("Apply MITE target-height reach adjustments.").define("height_reach_penalty", true);
         BETTER_COMBAT_DAMAGE_MULTIPLIER = number(builder, "better_combat_damage_multiplier",
-                BundledGameplayDefaults.number("combat.better_combat_damage_multiplier", .75D), 10D,
+                BundledGameplayDefaults.number("combat.better_combat_damage_multiplier", .8D), 10D,
                 "Damage multiplier for player melee attacks performed through Better Combat.");
         BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER = builder.translation("mite.config.better_combat_attack_speed_multiplier")
                 .comment("Attack speed multiplier for player melee attacks performed through Better Combat.")
                 .defineInRange("better_combat_attack_speed_multiplier",
-                        BundledGameplayDefaults.number("combat.better_combat_attack_speed_multiplier", .8D), .05D, 10D);
-        BETTER_COMBAT_DAMAGE_MIGRATED = builder.comment("Set automatically after upgrading the old Better Combat damage default.")
-                .define("better_combat_damage_migrated", false);
+                        BundledGameplayDefaults.number("combat.better_combat_attack_speed_multiplier", 1D), .05D, 10D);
+        BETTER_COMBAT_BALANCE_MIGRATED = builder.comment("Set automatically after upgrading the old Better Combat damage and attack speed defaults.")
+                .define("better_combat_balance_migrated", false);
         BETTER_COMBAT_MOBS = builder.translation("mite.config.better_combat_mobs")
                 .comment("Enable Better Combat weapon attacks and animations for hostile mobs when Better Combat is installed. False preserves their original attacks. Does not affect player compatibility.")
                 .define("better_combat_mobs", false);
@@ -986,6 +990,26 @@ public final class MiteConfig {
         return true;
     }
 
+    public static boolean usesDefaultGameplaySettings() {
+        if (!SPEC.isLoaded() || !matchesDefaults(SPEC.getValues())) return false;
+        for (var config : ModConfigs.getModConfigs("modern_ite")) {
+            if (config.getType() == ModConfig.Type.COMMON && (!(config.getSpec() instanceof ModConfigSpec spec)
+                    || !spec.isLoaded() || !matchesDefaults(spec.getValues()))) return false;
+        }
+        return true;
+    }
+
+    private static boolean matchesDefaults(UnmodifiableConfig group) {
+        for (Object entry : group.valueMap().values()) {
+            if (entry instanceof UnmodifiableConfig child) {
+                if (!matchesDefaults(child)) return false;
+            } else if (entry instanceof ModConfigSpec.ConfigValue<?> value
+                    && value != DAMAGE_RATE_MIGRATED && value != BETTER_COMBAT_BALANCE_MIGRATED
+                    && !Objects.equals(value.get(), value.getDefault())) return false;
+        }
+        return true;
+    }
+
     private static void migrateAttackGrowth() {
         String formula = MONSTER_DAMAGE_FORMULA.get();
         String settlement = MONSTER_DAMAGE_BLOOD_MOON_FORMULA.get();
@@ -1016,14 +1040,16 @@ public final class MiteConfig {
     @SubscribeEvent public static void changed(ModConfigEvent event) {
         if (event.getConfig().getSpec() != SPEC || event instanceof ModConfigEvent.Unloading) return;
         boolean upgradeAttackGrowth = !DAMAGE_RATE_MIGRATED.get();
-        boolean upgradeBetterCombatDamage = !BETTER_COMBAT_DAMAGE_MIGRATED.get();
+        boolean upgradeBetterCombatBalance = !BETTER_COMBAT_BALANCE_MIGRATED.get();
         if (upgradeAttackGrowth) migrateAttackGrowth();
-        if (upgradeBetterCombatDamage) {
-            if (BETTER_COMBAT_DAMAGE_MULTIPLIER.get() == .8D)
+        if (upgradeBetterCombatBalance) {
+            if (BETTER_COMBAT_DAMAGE_MULTIPLIER.get() == .75D)
                 BETTER_COMBAT_DAMAGE_MULTIPLIER.set(BETTER_COMBAT_DAMAGE_MULTIPLIER.getDefault());
-            BETTER_COMBAT_DAMAGE_MIGRATED.set(true);
+            if (BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.get() == .8D)
+                BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault());
+            BETTER_COMBAT_BALANCE_MIGRATED.set(true);
         }
-        if (upgradeAttackGrowth || upgradeBetterCombatDamage) SPEC.save();
+        if (upgradeAttackGrowth || upgradeBetterCombatBalance) SPEC.save();
         EnchantmentCatalog.entries();
         refreshEnchantmentRules();
         GravelDropSettings.reload();

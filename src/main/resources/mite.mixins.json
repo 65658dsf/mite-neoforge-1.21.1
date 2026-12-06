@@ -5,6 +5,7 @@
   "plugin": "io.github.ningmeng123.mite.client.loading.MiteLoadingMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "EndCrystalMixin",
     "ServerClockStatusMixin",
     "UnderworldAncientCityMixin",
     "UnderworldAncientCityMixin$StructureSets",

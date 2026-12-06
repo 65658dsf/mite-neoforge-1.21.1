@@ -37,10 +37,20 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_fletching")
 @PrefixGameTestTemplate(false)
 public final class FletchingGameTests {
+    private static final List<List<Material>> TIERS = List.of(
+            List.of(Material.FLINT),
+            List.of(Material.OBSIDIAN),
+            List.of(Material.COPPER, Material.SILVER, Material.GOLD),
+            List.of(Material.IRON),
+            List.of(Material.ANCIENT_METAL),
+            List.of(Material.MITHRIL),
+            List.of(Material.ADAMANTIUM),
+            List.of(Material.VIBRANIUM));
+
     private FletchingGameTests() {}
 
     @GameTest(template = "empty")
-    public static void realFletchingMenusRequireTheMatchingTierAndConsumeOneBatch(GameTestHelper helper) {
+    public static void realFletchingMenusAcceptTheirTierAndEveryLowerTier(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
         player.getFoodData().setFoodLevel(6);
@@ -73,23 +83,26 @@ public final class FletchingGameTests {
             helper.assertTrue(lowest.getSlot(0).getItem().isEmpty(), "The entry table cannot work obsidian");
             helper.assertFalse(WorkbenchRules.allows(lowest, tipped), "Tipped arrows are excluded from the fletching menu");
 
-            for (Material material : Material.values()) {
-                if (!material.hasCraftableArrow() || material == Material.FLINT) continue;
-                var matching = (FletchingMenu) open(helper, player, MiteFletchingTables.TABLES.get(material.id).get());
-                loadArrow(matching, material);
-                helper.assertTrue(matching.getSlot(0).getItem().is(MiteRangedItems.arrow(material)),
-                        "A matching fletching table previews the correct arrow: " + material.id);
+            for (int tableTier = 0; tableTier < TIERS.size(); tableTier++) {
+                for (Material tableMaterial : TIERS.get(tableTier)) {
+                    var menu = (FletchingMenu) open(helper, player, fletchingTable(tableMaterial));
+                    for (int arrowTier = 0; arrowTier < TIERS.size(); arrowTier++) {
+                        for (Material arrowMaterial : TIERS.get(arrowTier)) {
+                            loadArrow(menu, arrowMaterial);
+                            ItemStack expected = arrowTier <= tableTier
+                                    ? new ItemStack(MiteRangedItems.arrow(arrowMaterial)) : ItemStack.EMPTY;
+                            helper.assertTrue(ItemStack.matches(menu.getSlot(FletchingMenu.RESULT_SLOT).getItem(), expected),
+                                    tableMaterial.id + " table, " + arrowMaterial.id + " arrow");
+                        }
+                    }
+                }
             }
 
-            var adamantium = (FletchingMenu) open(helper, player, MiteFletchingTables.TABLES.get("adamantium").get());
-            loadArrow(adamantium, Material.VIBRANIUM);
-            helper.assertTrue(adamantium.getSlot(0).getItem().isEmpty(), "Adamantium cannot fletch vibranium");
-            var vibranium = (FletchingMenu) open(helper, player, MiteFletchingTables.TABLES.get("vibranium").get());
-            loadArrow(vibranium, Material.FLINT);
-            helper.assertTrue(vibranium.getSlot(0).getItem().is(Items.ARROW), "Higher tiers accept lower-tier ammunition");
-            for (int input = FletchingMenu.HEAD_SLOT; input <= FletchingMenu.FEATHER_SLOT; input++) {
-                vibranium.getSlot(input).set(ItemStack.EMPTY);
-            }
+            craftLowerTierArrow(helper, player, Material.IRON, Material.COPPER, ClickType.PICKUP);
+            craftLowerTierArrow(helper, player, Material.MITHRIL, Material.ANCIENT_METAL, ClickType.QUICK_MOVE);
+            craftLowerTierArrow(helper, player, Material.VIBRANIUM, Material.ADAMANTIUM, ClickType.PICKUP);
+
+            var vibranium = (FletchingMenu) open(helper, player, fletchingTable(Material.VIBRANIUM));
             shiftToIngredient(helper, player, vibranium, Items.FEATHER, FletchingMenu.FEATHER_SLOT);
             shiftToIngredient(helper, player, vibranium, Items.STICK, FletchingMenu.SHAFT_SLOT);
             shiftToIngredient(helper, player, vibranium, MiteRangedItems.arrowhead(Material.VIBRANIUM), FletchingMenu.HEAD_SLOT);
@@ -150,7 +163,33 @@ public final class FletchingGameTests {
         helper.assertTrue(arrows.stream().anyMatch(page -> page.output().is(MiteRangedItems.arrow(Material.VIBRANIUM))
                         && page.compatibleWorkstations().equals(List.of("mite:vibranium_fletching_table"))),
                 "Vibranium has exactly one compatible table");
+        for (int tier = 0; tier < TIERS.size(); tier++) {
+            List<String> expectedTables = TIERS.subList(tier, TIERS.size()).stream().flatMap(List::stream)
+                    .map(material -> material == Material.FLINT ? "minecraft:fletching_table"
+                            : MiteFletchingTables.TABLES.get(material.id).getId().toString())
+                    .toList();
+            for (Material material : TIERS.get(tier)) {
+                var page = arrows.stream().filter(arrow -> arrow.output().is(MiteRangedItems.arrow(material))).findFirst();
+                helper.assertTrue(page.isPresent(), "JEI lists the " + material.id + " arrow");
+                helper.assertValueEqual(page.orElseThrow().compatibleWorkstations(), expectedTables,
+                        "JEI lists the same-tier and higher tables for the " + material.id + " arrow");
+            }
+        }
         helper.succeed();
+    }
+
+    private static Block fletchingTable(Material material) {
+        return material == Material.FLINT ? Blocks.FLETCHING_TABLE : MiteFletchingTables.TABLES.get(material.id).get();
+    }
+
+    private static void craftLowerTierArrow(GameTestHelper helper, ServerPlayer player, Material table, Material arrow, ClickType click) {
+        var menu = (FletchingMenu) open(helper, player, fletchingTable(table));
+        loadArrow(menu, arrow);
+        var item = MiteRangedItems.arrow(arrow);
+        int before = player.getInventory().countItem(item);
+        TimedCraftingTestSupport.craftOne(helper, player, menu, click);
+        helper.assertValueEqual(player.getInventory().countItem(item), before + 1,
+                table.id + " table delivers one " + arrow.id + " arrow");
     }
 
     private static AbstractContainerMenu open(GameTestHelper helper, ServerPlayer player, Block table) {

@@ -228,10 +228,10 @@ public final class GameplayConfigEditGameTests {
         try (var settings = new Settings(); var operator = new Operator(helper)) {
             operator.permission(2);
             var oldSpawning = MiteConfig.localSnapshot().spawningSettings();
-            helper.assertValueEqual(MiteConfig.factorySnapshot().betterCombatDamageMultiplier(), .75D,
-                    "The bundled Better Combat damage multiplier defaults to 75 percent");
-            helper.assertValueEqual(MiteConfig.factorySnapshot().betterCombatAttackSpeedMultiplier(), .8D,
-                    "The bundled Better Combat attack speed multiplier defaults to 80 percent");
+            helper.assertValueEqual(MiteConfig.factorySnapshot().betterCombatDamageMultiplier(), .8D,
+                    "The bundled Better Combat damage multiplier defaults to 80 percent");
+            helper.assertValueEqual(MiteConfig.factorySnapshot().betterCombatAttackSpeedMultiplier(), 1D,
+                    "The bundled Better Combat attack speed multiplier defaults to 100 percent");
             helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(
                     "combat.weapon_reach_multiplier", 2.25D, "combat.height_reach_penalty", false,
                     "combat.better_combat_damage_multiplier", .65D,
@@ -270,13 +270,13 @@ public final class GameplayConfigEditGameTests {
                 legacy.remove("betterCombatAttackSpeedMultiplier");
                 bytes.writeUtf(legacy.toString(), 262144);
                 var legacyAttackSpeed = GameplayConfigPayload.CODEC.decode(bytes).snapshot();
-                helper.assertValueEqual(legacyAttackSpeed.betterCombatAttackSpeedMultiplier(), .8D,
+                helper.assertValueEqual(legacyAttackSpeed.betterCombatAttackSpeedMultiplier(), 1D,
                         "Older snapshots without the attack speed multiplier use the factory value");
                 helper.assertValueEqual(legacyAttackSpeed.betterCombatDamageMultiplier(), .65D,
                         "The older snapshot preserves the configured damage multiplier");
                 legacy.remove("betterCombatDamageMultiplier");
                 bytes.writeUtf(legacy.toString(), 262144);
-                helper.assertValueEqual(GameplayConfigPayload.CODEC.decode(bytes).snapshot().betterCombatDamageMultiplier(), .75D,
+                helper.assertValueEqual(GameplayConfigPayload.CODEC.decode(bytes).snapshot().betterCombatDamageMultiplier(), .8D,
                         "Older snapshots without the multiplier use the factory value");
             } finally { bytes.release(); }
         }
@@ -284,33 +284,39 @@ public final class GameplayConfigEditGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void oldDefaultBetterCombatDamageUpgradesOnceAndCustomValuesSurvive(GameTestHelper helper) throws Exception {
+    public static void oldBetterCombatDefaultsUpgradeOnceAndCustomValuesSurvive(GameTestHelper helper) throws Exception {
         try (var ignored = new Settings()) {
-            ModConfigSpec.BooleanValue migrated = MiteConfig.SPEC.getValues().get("combat.better_combat_damage_migrated");
+            ModConfigSpec.BooleanValue migrated = MiteConfig.SPEC.getValues().get("combat.better_combat_balance_migrated");
             migrated.set(false);
-            MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(.8D);
+            MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(.75D);
+            MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(.8D);
             MiteConfig.SPEC.save();
-            assertSavedBetterCombatDamage(helper, .75D);
+            assertSavedBetterCombatBalance(helper, .8D, 1D);
 
-            MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(.8D);
+            MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(.75D);
+            MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(.8D);
             MiteConfig.SPEC.save();
-            assertSavedBetterCombatDamage(helper, .8D);
+            assertSavedBetterCombatBalance(helper, .75D, .8D);
 
             migrated.set(false);
             MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(.65D);
+            MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(1.2D);
             MiteConfig.SPEC.save();
-            assertSavedBetterCombatDamage(helper, .65D);
+            assertSavedBetterCombatBalance(helper, .65D, 1.2D);
         }
         helper.succeed();
     }
 
-    private static void assertSavedBetterCombatDamage(GameTestHelper helper, double expected) throws Exception {
+    private static void assertSavedBetterCombatBalance(GameTestHelper helper, double damage, double speed) throws Exception {
         var saved = new TomlParser().parse(Files.readString(configPath()));
-        helper.assertValueEqual(saved.get("combat.better_combat_damage_migrated"), true,
-                "The server records the completed Better Combat damage upgrade");
-        helper.assertValueEqual(((Number)saved.get("combat.better_combat_damage_multiplier")).doubleValue(), expected,
+        helper.assertValueEqual(saved.get("combat.better_combat_balance_migrated"), true,
+                "The server records the completed Better Combat balance upgrade");
+        helper.assertValueEqual(((Number)saved.get("combat.better_combat_damage_multiplier")).doubleValue(), damage,
                 "Stored Better Combat damage multiplier");
-        helper.assertValueEqual(MiteConfig.betterCombatDamageMultiplier(), expected, "Published Better Combat damage multiplier");
+        helper.assertValueEqual(((Number)saved.get("combat.better_combat_attack_speed_multiplier")).doubleValue(), speed,
+                "Stored Better Combat attack speed multiplier");
+        helper.assertValueEqual(MiteConfig.betterCombatDamageMultiplier(), damage, "Published Better Combat damage multiplier");
+        helper.assertValueEqual(MiteConfig.betterCombatAttackSpeedMultiplier(), speed, "Published Better Combat attack speed multiplier");
     }
 
     @GameTest(template = "empty")

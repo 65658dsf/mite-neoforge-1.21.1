@@ -1114,8 +1114,8 @@ public final class BetterCombatPlayerReachGameTests {
                 MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.set(MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER.getDefault());
                 MiteConfig.refreshEnchantmentRules();
                 float scaled = hitDamage(h, player, true);
-                h.assertTrue(Math.abs(scaled - full * .75F) < .001F,
-                        "The default Better Combat multiplier deals 75 percent of the same attack: " + scaled + " / " + full);
+                h.assertTrue(Math.abs(scaled - full * .8F) < .001F,
+                        "The default Better Combat multiplier deals 80 percent of the same attack: " + scaled + " / " + full);
 
                 BetterCombatPlayerMode.setVanilla(player, true);
                 float vanilla = hitDamage(h, player, false);
