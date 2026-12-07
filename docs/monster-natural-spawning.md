@@ -111,8 +111,8 @@ ITE 项位于 `config/modern_ite-common.toml`：
 
 ```toml
 [GameMechanics.MobSpawning]
-# 开局刷怪安全期，按主世界日历刻计算。默认保护到第 2 天入夜，24000 为一个完整游戏日，0 关闭保护。
-hostile_spawn_grace_ticks = 37000
+# 开局刷怪安全期，按主世界日历刻计算。默认保护到第 1 天入夜，24000 为一个完整游戏日，0 关闭保护。
+hostile_spawn_grace_ticks = 13000
 natural_spawn_weights = ["modern_ite:zombie_chaos=2.5"]
 ```
 
