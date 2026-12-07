@@ -41,6 +41,11 @@ public final class R196MobRenderers {
         return (EntityType<T>)(EntityType<?>)MiteMobs.type(kind);
     }
     @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) { MobModelLayers.register(event); }
+    @SubscribeEvent public static void illagerArmor(EntityRenderersEvent.AddLayers event) {
+        for (var type : event.getEntityTypes()) {
+            if (event.getRenderer(type) instanceof IllagerRenderer<?> renderer) IllagerArmorLayer.attach(renderer, event.getContext());
+        }
+    }
     @SubscribeEvent public static void dimming(RegisterGuiLayersEvent event) {
         event.registerBelowAll(ResourceLocation.fromNamespaceAndPath("mite", "vision_dimming"), VisionDimmingOverlay::render);
     }

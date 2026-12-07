@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
@@ -48,7 +49,7 @@ public final class BloodMoonEquipment {
 
     public static boolean handles(Mob mob) {
         if (mob instanceof R196Mob source) return source instanceof R196Undead;
-        return mob instanceof Zombie || mob instanceof AbstractSkeleton || PiglinArmor.handles(mob);
+        return mob instanceof Zombie || mob instanceof AbstractSkeleton || mob instanceof AbstractIllager || PiglinArmor.handles(mob);
     }
 
     public static boolean bloodDate(Mob mob) {

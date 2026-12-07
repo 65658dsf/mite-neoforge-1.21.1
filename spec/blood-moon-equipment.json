@@ -950,7 +950,7 @@
       "blood_all_four_armor_fraction": "5764801/6250000"
     }
   ],
-  "equipment_policy": "New eligible humanoid monsters independently roll acceptance and material for each empty slot in a configured date window. Persist each spawn decision including empty results. Dates outside the windows use source materials and partial stopping. Preserve fixed equipment floors, explicit stacks, source quality/wear, existing decisions and loaded entities. Calendar enchantment growth and enchanted natural-gear drop penalties are separate shared generation/drop rules.",
+  "equipment_policy": "New eligible humanoid monsters, including illagers, independently roll acceptance and material for each empty slot in a configured date window. Persist each spawn decision including empty results. Dates outside the windows use source materials and partial stopping. Preserve fixed equipment floors, explicit stacks, source quality/wear, existing decisions and loaded entities. Calendar enchantment growth and enchanted natural-gear drop penalties are separate shared generation/drop rules.",
   "ordinary_held_probability": "Empty-main-hand supplementation only: blood_held_probability / 2 at the same highest-date stage",
   "blood_held_probability": "(70 + 3 * stage) / 100",
   "held_equipment_policy": "Applicable melee humanoids with an empty main hand only; preserve existing weapons and ranged mobs. Draw held-equipment acceptance separately from armor. Prefer the first armor piece newly filled in head/chest/legs/feet order, otherwise recognize existing armor, otherwise draw an independent material. Sword, pickaxe, shovel and axe have equal type weights; leather/chain tiers fall back to rusted iron tools.",

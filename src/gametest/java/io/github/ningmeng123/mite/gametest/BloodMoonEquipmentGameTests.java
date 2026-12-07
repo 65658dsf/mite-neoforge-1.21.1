@@ -25,6 +25,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -226,6 +227,39 @@ public final class BloodMoonEquipmentGameTests {
                     } finally { mob.discard(); }
                 }
                 h.assertTrue(found, "Independent blood-date armor is reachable through native spawn and join: " + type);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void illagerCaptainsRollHighTierArmorAndKeepTheirBannerAndWeapon(GameTestHelper h) {
+        try (Progress saved = new Progress(h)) {
+            set(h, 224, 223L * 24000L + 6000L);
+            for (var type : List.of(EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.EVOKER, EntityType.ILLUSIONER)) {
+                var mob = (AbstractIllager)create(h, type);
+                try {
+                    mob.setPatrolLeader(true);
+                    EventHooks.finalizeMobSpawn(mob, h.getLevel(), h.getLevel().getCurrentDifficultyAt(mob.blockPosition()),
+                            MobSpawnType.PATROL, null);
+                    var banner = mob.getItemBySlot(EquipmentSlot.HEAD).copy();
+                    var weapon = mob.getMainHandItem().getItem();
+                    h.assertTrue(banner.is(Items.WHITE_BANNER), "Native patrol captain wears the ominous banner");
+                    mob.getRandom().setSeed(fractionalSeed(0D, .98D, .75D, .95D));
+                    h.assertTrue(h.getLevel().addFreshEntity(mob), "The new illager joins the server level");
+                    h.assertTrue(mob.getItemBySlot(EquipmentSlot.CHEST).is(R196MobEquipment.item("mite:vibranium_chestplate")),
+                            "The first empty armor slot receives an actual Vibranium chestplate on " + type);
+                    h.assertTrue(ItemStack.matches(banner, mob.getItemBySlot(EquipmentSlot.HEAD))
+                                    && mob.getMainHandItem().getItem() == weapon,
+                            "The captain keeps the native banner and weapon selection");
+                    var before = equipment(mob);
+                    var tag = new CompoundTag();
+                    mob.saveWithoutId(tag);
+                    var restored = create(h, type);
+                    restored.load(tag);
+                    BloodMoonEquipment.join(new EntityJoinLevelEvent(restored, h.getLevel(), true));
+                    unchanged(h, restored, before);
+                } finally { mob.discard(); }
             }
         }
         h.succeed();
