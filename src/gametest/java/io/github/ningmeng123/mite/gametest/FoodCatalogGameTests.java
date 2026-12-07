@@ -7,6 +7,8 @@ import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.NutritionState;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -15,11 +17,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -86,20 +93,36 @@ public final class FoodCatalogGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void plantableSeedsCanBeEatenInHand(GameTestHelper helper) {
+    public static void plantableSeedsCanBeEatenInHandAndSownOnFarmland(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.experienceLevel = 35;
+        var foodData = player.getFoodData();
+        var dual = (DualFoodData) foodData;
+        BlockPos soil = helper.absolutePos(new BlockPos(2, 9, 2));
+        helper.getLevel().setBlockAndUpdate(soil, Blocks.FARMLAND.defaultBlockState());
+        var hit = new BlockHitResult(Vec3.atCenterOf(soil).add(0, 0.5, 0), Direction.UP, soil, false);
         for (Item item : new Item[]{MiteFoodPlants.LEMON_SEEDS.get(), Items.BEETROOT_SEEDS, Items.TORCHFLOWER_SEEDS, Items.PITCHER_POD}) {
+            boolean melonProfile = item != Items.PITCHER_POD;
+            if (melonProfile) helper.assertValueEqual(profile(item), profile(Items.MELON_SEEDS), "Melon seed food profile for " + item);
             var seeds = new ItemStack(item, 2);
             player.setItemInHand(InteractionHand.MAIN_HAND, seeds);
-            player.getFoodData().setFoodLevel(4);
-            player.getFoodData().setSaturation(0);
+            foodData.setFoodLevel(4);
+            foodData.setSaturation(0);
+            dual.mite$setNutrition(0);
+            NutritionState.set(player, new NutritionState(1, 0, 0, 0, 0, -1));
             seeds.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
             helper.assertTrue(player.isUsingItem() && seeds.getUseAnimation() == UseAnim.EAT, "Using the seed starts eating " + item);
             seeds.finishUsingItem(helper.getLevel(), player);
             player.stopUsingItem();
             helper.assertValueEqual(seeds.getCount(), 1, "Eating consumes one seed " + item);
-            helper.assertValueEqual(player.getFoodData().getFoodLevel(), 4, "Seeds preserve the hunger level");
-            helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 1F, "Seeds add one saturation point");
+            helper.assertValueEqual(foodData.getFoodLevel(), melonProfile ? 5 : 4, "Satiation after eating " + item);
+            helper.assertValueEqual(dual.mite$getNutrition(), melonProfile ? 1 : 0, "Nutrition after eating " + item);
+            helper.assertValueEqual(NutritionState.get(player).fat(), melonProfile ? 8000 : 0, "Essential fats after eating " + item);
+            helper.assertValueEqual(foodData.getSaturationLevel(), 1F, "Seeds add one saturation point");
+            helper.getLevel().setBlockAndUpdate(soil.above(), Blocks.AIR.defaultBlockState());
+            seeds.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(seeds.isEmpty() && helper.getLevel().getBlockState(soil.above()).is(((BlockItem)item).getBlock()),
+                    "The remaining seed plants its crop on farmland: " + item);
         }
         helper.succeed();
     }

@@ -59,9 +59,10 @@ public final class LemonCropGameTests {
     @GameTest(template = "empty")
     public static void lemonSeedsPlantAndGrowOnFarmland(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 10, 2));
         BlockPos soil = pos.below();
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getFoodData().setFoodLevel(2);
         ItemStack seeds = new ItemStack(MiteFoodPlants.LEMON_SEEDS.get(), 2);
         player.setItemInHand(InteractionHand.MAIN_HAND, seeds);
         var use = new UseOnContext(player, InteractionHand.MAIN_HAND,
@@ -74,6 +75,8 @@ public final class LemonCropGameTests {
         helper.assertValueEqual(seeds.getCount(), 2, "Interrupting eating keeps both seeds");
 
         level.setBlockAndUpdate(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        helper.assertTrue(level.isEmptyBlock(pos) && MiteFoodPlants.LEMON_CROP.get().defaultBlockState().canSurvive(level, pos),
+                "The planting site is clear and lit farmland");
         helper.assertTrue(seeds.useOn(use).consumesAction(), "Lemon seeds plant on ordinary farmland");
         helper.assertValueEqual(seeds.getCount(), 1, "Planting consumes exactly one seed");
         var crop = MiteFoodPlants.LEMON_CROP.get();
