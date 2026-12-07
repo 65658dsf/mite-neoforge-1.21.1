@@ -230,10 +230,10 @@ public final class ZombieRouteGameTests {
                 h.assertTrue(endpoint.distanceToSqr(f.mob.position())>.25D&&SourceMeleeGoal.canStrikeFrom(f.mob,f.player,endpoint),
                         "Accuracy-one cannot reuse the current unreachable node; its replacement endpoint passes the actual attack predicate");
                 f.mob.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_SWORD));
-                h.assertTrue(SourceMeleeGoal.canStrike(f.mob,f.player),"Source sword reach legitimately covers the same fractional target");
+                h.assertFalse(SourceMeleeGoal.canStrike(f.mob,f.player),"Equipping a sword still requires approaching the same fractional target");
                 var sword=f.digger.pursuitPlan();
-                h.assertTrue(sword.completeWalkingRoute()&&sword.walkingTicks()<plan.walkingTicks(),
-                        "The planner uses the same weapon reach and can stop earlier when the real sword can hit");
+                h.assertTrue(sword.completeWalkingRoute()&&sword.walkingTicks()==plan.walkingTicks(),
+                        "The sword user must walk the same route to attack");
                 f.player.setPos(f.mob.position().add(1.8D, 0D, 0D));
                 h.assertFalse(SourceMeleeGoal.canStrike(f.mob, f.player), "A target 1.8 blocks away requires the sword user to approach");
                 var retreat = f.digger.pursuitPlan();

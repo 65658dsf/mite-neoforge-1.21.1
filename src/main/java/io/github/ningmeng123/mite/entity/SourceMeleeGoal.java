@@ -72,7 +72,7 @@ public final class SourceMeleeGoal extends Goal {
         if (!MobWeaponReach.canReachFrom(mob, target, feet)) return false;
         if (io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat.supported(mob))
             return io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat.canStrikeFrom(mob, target, feet);
-        double reach = MobWeaponReach.sourceMeleeRange(mob);
+        double reach = MobWeaponReach.BASE_MELEE_REACH;
         if (feet.distanceToSqr(new Vec3(target.getX(),target.getBoundingBox().minY,target.getZ())) > reach * reach) return false;
         Vec3 origin = feet.add(0, mob.getBbHeight() * .75D, 0);
         for (double fraction : new double[]{.5D, .9D, .1D}) {

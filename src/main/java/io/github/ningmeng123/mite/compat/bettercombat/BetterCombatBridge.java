@@ -68,10 +68,10 @@ public final class BetterCombatBridge {
             double sourceReach = SourcePlayerCombatRules.meleeReach(false,
                     SourcePlayerReach.baseMeleeReach(mob.getMainHandItem(), itemRange), false,
                     MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction());
-            double previousLimit = Math.max(0D, Math.min(range, sourceReach));
+            double limit = Math.clamp(Math.min(range, sourceReach), 0D, MobWeaponReach.BASE_MELEE_REACH);
             return MobWeaponReach.applies(mob)
-                    ? Math.min(MobWeaponReach.sourceMeleeRange(mob), Math.min(previousLimit, MobWeaponReach.sourceLimit(mob, target)))
-                    : previousLimit;
+                    ? Math.min(limit, MobWeaponReach.sourceLimit(mob, target))
+                    : limit;
         }
 
         public int windupTicks() { return Math.max(1, (int)Math.round(cooldownTicks * upswing)); }

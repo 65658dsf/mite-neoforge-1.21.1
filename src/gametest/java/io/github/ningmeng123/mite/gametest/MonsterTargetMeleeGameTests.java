@@ -740,7 +740,7 @@ public final class MonsterTargetMeleeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void sourceMeleeUsesOnePointFiveAndOneThirdOfTheWeaponBonus(GameTestHelper h) {
+    public static void sourceMeleeUsesOnePointFiveWithOrWithoutASword(GameTestHelper h) {
         try (var compatibility = new BetterCombatMobSettings(false)) {
             var zombie = mob(h, EntityType.ZOMBIE, 0, 0, 0);
             var target = mob(h, EntityType.VILLAGER, 1.5, 0, 0);
@@ -749,10 +749,10 @@ public final class MonsterTargetMeleeGameTests {
                 target.setPos(zombie.getX() + 1.51, target.getY(), target.getZ());
                 h.assertFalse(SourceMeleeGoal.canStrike(zombie, target), "Unarmed source reach rejects 1.51 blocks");
                 zombie.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
-                target.setPos(zombie.getX() + 1.75, target.getY(), target.getZ());
-                h.assertTrue(SourceMeleeGoal.canStrike(zombie, target), "The sword adds .25 blocks to source reach");
-                target.setPos(zombie.getX() + 1.76, target.getY(), target.getZ());
-                h.assertFalse(SourceMeleeGoal.canStrike(zombie, target), "Source sword reach rejects 1.76 blocks");
+                target.setPos(zombie.getX() + 1.5, target.getY(), target.getZ());
+                h.assertTrue(SourceMeleeGoal.canStrike(zombie, target), "The sword uses the same inclusive 1.5-block boundary");
+                target.setPos(zombie.getX() + 1.51, target.getY(), target.getZ());
+                h.assertFalse(SourceMeleeGoal.canStrike(zombie, target), "Source sword reach rejects 1.51 blocks");
             } finally {
                 zombie.discard();
                 target.discard();

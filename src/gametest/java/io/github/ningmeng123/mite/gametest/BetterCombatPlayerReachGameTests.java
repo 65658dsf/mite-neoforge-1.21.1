@@ -588,8 +588,6 @@ public final class BetterCombatPlayerReachGameTests {
                 h.assertTrue(Math.abs(MobWeaponReach.sourceLimit(target.entity(),
                         session.player()) - 4.05D) < .00001D,
                         "An armed monster uses the same weapon length before its existing .2-block margin");
-                h.assertTrue(Math.abs(MobWeaponReach.weaponBonus(target.entity()) - .5D) < .00001D,
-                        "Standalone spear metadata gives the mob one third of the unconfigured 1.5-block weapon bonus");
             }
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(10D);
             MiteConfig.refreshEnchantmentRules();

@@ -741,16 +741,16 @@ public final class BetterCombatMobGameTests {
                 MiteConfig.WEAPON_REACH_MULTIPLIER.set(1D);
                 MiteConfig.WEAPON_REACH_REDUCTION.set(0D);
                 MiteConfig.refreshEnchantmentRules();
-                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.64D, 1.64D, true);
-                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.76D, 1.76D, false);
-                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.64D, 1.76D, false);
-                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 2.1D, 2.1D, true);
-                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 2.22D, 2.22D, false);
-                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 2.1D, 2.22D, false);
-                simplySwordsDistanceCase(h, "greathammer", 4D, 3.25D, 2.02D, 2.02D, true);
-                simplySwordsDistanceCase(h, "greathammer", 4D, 3.25D, 2.14D, 2.14D, false);
-                simplySwordsDistanceCase(h, "spear", 4D, 3.75D, 2.19D, 2.19D, true);
-                simplySwordsDistanceCase(h, "spear", 4D, 3.75D, 2.31D, 2.31D, false);
+                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.49D, 1.49D, true);
+                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.51D, 1.51D, false);
+                simplySwordsDistanceCase(h, "cutlass", 2.75D, 2.1D, 1.49D, 1.51D, false);
+                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 1.49D, 1.49D, true);
+                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 1.51D, 1.51D, false);
+                simplySwordsDistanceCase(h, "glaive", 3.5D, 3.5D, 1.49D, 1.51D, false);
+                simplySwordsDistanceCase(h, "greathammer", 4D, 3.25D, 1.49D, 1.49D, true);
+                simplySwordsDistanceCase(h, "greathammer", 4D, 3.25D, 1.51D, 1.51D, false);
+                simplySwordsDistanceCase(h, "spear", 4D, 3.75D, 1.49D, 1.49D, true);
+                simplySwordsDistanceCase(h, "spear", 4D, 3.75D, 1.51D, 1.51D, false);
             } finally {
                 MiteConfig.WEAPON_REACH_MULTIPLIER.set(multiplier);
                 MiteConfig.WEAPON_REACH_REDUCTION.set(reduction);
@@ -771,14 +771,11 @@ public final class BetterCombatMobGameTests {
             var profile = profile(h, attacker);
             h.assertTrue(Math.abs(profile.range() - expectedRange) < .000001D,
                     "The actual Better Combat weapon registry retains its distinct native range: " + id);
-            double expectedBonus = (expectedPlayerReach - 1.5D) / 3D;
-            double expectedMobReach = 1.5D + expectedBonus;
-            h.assertTrue(Math.abs(MobWeaponReach.weaponBonus(attacker) - expectedBonus) < .000001D,
-                    "The mob receives one third of the weapon's reach bonus: " + id);
+            double expectedMobReach = 1.5D;
             h.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target) - (expectedPlayerReach - .2D)) < .000001D,
                     "The separate player-equivalent cap still includes the fixed margin: " + id);
             h.assertTrue(Math.abs(profile.reach(attacker, target) - expectedMobReach) < .000001D,
-                    "The weapon profile allows the one-third bonus above the melee base: " + id);
+                    "The weapon profile uses the base monster melee distance: " + id);
             placeAtEyeDistance(attacker, target, startDistance);
             float health = target.getHealth();
             if (startDistance > expectedMobReach) {
@@ -820,14 +817,12 @@ public final class BetterCombatMobGameTests {
                 Mob target = target(helper, attacker);
                 try {
                     var profile = profile(helper, attacker);
-                    helper.assertTrue(Math.abs(MobWeaponReach.weaponBonus(attacker) - .25D) < .000001D,
-                            "The iron sword's .75-block bonus contributes .25 blocks to the mob");
-                    helper.assertTrue(Math.abs(profile.reach(attacker, target) - 1.75D) < .000001D,
-                            "The iron sword profile allows a 1.75-block eye-to-hitbox distance");
-                    placeAtEyeDistance(attacker, target, 1.8D);
+                    helper.assertTrue(Math.abs(profile.reach(attacker, target) - 1.5D) < .000001D,
+                            "The iron sword profile allows a 1.5-block eye-to-hitbox distance");
+                    placeAtEyeDistance(attacker, target, 1.6D);
                     helper.assertTrue(MobWeaponReach.canReachFrom(attacker, target, attacker.position()),
                             "The target inside the older player-equivalent cap isolates the new mob range");
-                    helper.assertFalse(attacker.isWithinMeleeAttackRange(target), "Native AI rejects the target beyond 1.75 blocks");
+                    helper.assertFalse(attacker.isWithinMeleeAttackRange(target), "Native AI rejects the target beyond 1.5 blocks");
                     helper.assertFalse(SourceMeleeGoal.canStrike((PathfinderMob)attacker, target),
                             "The source goal applies the same reduced range");
                     Vec3 planned = attacker.position().add(0D, 0D, .15D);
@@ -932,8 +927,8 @@ public final class BetterCombatMobGameTests {
                         "The half-block configured reduction follows the actual move multiplier before the monster margin");
                 helper.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target) - 1.55D) < .000001D,
                         "The source 2.25-block sword minus .5 reduction and .2 monster margin is 1.55, still wider than this short move");
-                helper.assertTrue(Math.abs(profile.reach(attacker, target) - 1.55D) < .000001D,
-                        "The configured source cap remains smaller than the 1.75-block mob allowance");
+                helper.assertTrue(Math.abs(profile.reach(attacker, target) - 1.5D) < .000001D,
+                        "The monster base caps the move at 1.5 blocks");
                 placeAtShoulderDistance(attacker, target, start);
                 float health = target.getHealth();
                 if (start > 1.1D) {
@@ -1008,10 +1003,8 @@ public final class BetterCombatMobGameTests {
                     helper.assertTrue(Math.abs(profile.itemRange() - 4.25D) < .000001D
                                     && Math.abs(BetterCombatBridge.playerEquivalentRange(attacker, weapon, 1D) - 4.25D) < .000001D,
                             "Explicit real item range overrides metadata without restoring the obsolete modifier");
-                    double sourceWeaponReach = simply ? 4.25D : 3.5D;
-                    double expectedBonus = (sourceWeaponReach - 1.5D) / 3D;
-                    helper.assertTrue(Math.abs(MobWeaponReach.weaponBonus(attacker) - expectedBonus) < .000001D,
-                            "Only one third of the held weapon bonus contributes after filtering legacy range");
+                    helper.assertTrue(profile.reach(attacker, target) <= 1.5D,
+                            "A held range modifier cannot extend a monster swing beyond its base");
                     helper.assertTrue(profile.reach(attacker, target) <= Math.max(0D, SourcePlayerReach.sourceMeleeReach(player, target) - .2D) + .000001D,
                             "The same legacy-bearing item cannot give the monster a longer source cap than the real equipped player");
                 } finally { BetterMobCombat.cancel(attacker); attacker.discard(); target.discard(); player.discard(); }
