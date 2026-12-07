@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.item.FoodProfile;
 import io.github.ningmeng123.mite.registry.MiteFoodCatalog;
+import io.github.ningmeng123.mite.registry.MiteFoodPlants;
 import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.NutritionState;
@@ -10,6 +11,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.food.FoodProperties;
@@ -30,9 +32,9 @@ public final class FoodCatalogGameTests {
     @GameTest(template = "empty")
     public static void sourceFoodsCarryIndependentResourcesAndOpenTheServerQualifiedUsePath(GameTestHelper helper) {
         helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size(), 62, "31 existing IDs and31 newly registered source foods preserve verified release values");
-        helper.assertValueEqual(MiteFoodCatalog.modernProfiles().size(), 24, "The adaptation profiles include the six new lemon items");
-        helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size() + MiteFoodCatalog.modernProfiles().size(), 86,
-                "The full catalog includes the source zero-resource water bowl and all lemon profiles");
+        helper.assertValueEqual(MiteFoodCatalog.modernProfiles().size(), 28, "Adapted foods include four additional plantable seeds");
+        helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size() + MiteFoodCatalog.modernProfiles().size(), 90,
+                "The full catalog includes all edible seeds");
         verifyComponents(helper, MiteFoodCatalog.sourceProfiles());
         verifyComponents(helper, MiteFoodCatalog.modernProfiles());
         helper.assertValueEqual(profile(Items.BREAD), new FoodProfile(2, 8, false, false, false, 0, false, false),
@@ -81,6 +83,25 @@ public final class FoodCatalogGameTests {
         helper.assertValueEqual(food.getFoodLevel(), satiation, "Actual satiation for " + item);
         helper.assertValueEqual(dual.mite$getNutrition(), nutrition, "Actual nutrition for " + item);
         helper.assertValueEqual(NutritionState.get(player).plants(), nutrition * 8000, "Actual plant nutrients for " + item);
+    }
+
+    @GameTest(template = "empty")
+    public static void plantableSeedsCanBeEatenInHand(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (Item item : new Item[]{MiteFoodPlants.LEMON_SEEDS.get(), Items.BEETROOT_SEEDS, Items.TORCHFLOWER_SEEDS, Items.PITCHER_POD}) {
+            var seeds = new ItemStack(item, 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, seeds);
+            player.getFoodData().setFoodLevel(4);
+            player.getFoodData().setSaturation(0);
+            seeds.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(player.isUsingItem() && seeds.getUseAnimation() == UseAnim.EAT, "Using the seed starts eating " + item);
+            seeds.finishUsingItem(helper.getLevel(), player);
+            player.stopUsingItem();
+            helper.assertValueEqual(seeds.getCount(), 1, "Eating consumes one seed " + item);
+            helper.assertValueEqual(player.getFoodData().getFoodLevel(), 4, "Seeds preserve the hunger level");
+            helper.assertValueEqual(player.getFoodData().getSaturationLevel(), 1F, "Seeds add one saturation point");
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty")

@@ -68,8 +68,10 @@ public final class LemonCropGameTests {
                 new BlockHitResult(Vec3.atCenterOf(soil).add(0, 0.5, 0), Direction.UP, soil, false));
 
         level.setBlockAndUpdate(soil, Blocks.DIRT.defaultBlockState());
-        helper.assertFalse(seeds.useOn(use).consumesAction(), "Lemon seeds require farmland");
-        helper.assertValueEqual(seeds.getCount(), 2, "The rejected placement consumes no seeds");
+        helper.assertTrue(seeds.useOn(use).consumesAction() && player.isUsingItem(), "On ordinary dirt the seed falls back to eating");
+        helper.assertFalse(level.getBlockState(pos).is(MiteFoodPlants.LEMON_CROP.get()), "Lemon seeds require farmland to plant");
+        player.stopUsingItem();
+        helper.assertValueEqual(seeds.getCount(), 2, "Interrupting eating keeps both seeds");
 
         level.setBlockAndUpdate(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
         helper.assertTrue(seeds.useOn(use).consumesAction(), "Lemon seeds plant on ordinary farmland");
