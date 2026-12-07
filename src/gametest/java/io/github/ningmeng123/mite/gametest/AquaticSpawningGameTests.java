@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.config.MonsterSpawnCatalog;
+import io.github.ningmeng123.mite.entity.animal.FishFleeGoal;
 import io.github.ningmeng123.mite.rules.R196SpawnRules.Category;
 import io.github.ningmeng123.mite.worldgen.R196MobSpawning;
 import io.github.ningmeng123.mite.worldgen.R196OutdoorChecks;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LocalMobCapCalculator;
 import net.minecraft.world.level.NaturalSpawner;
@@ -102,6 +104,32 @@ public final class AquaticSpawningGameTests {
             for (int attempt = 0; attempt < 64; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, full, true, false, false);
             helper.assertTrue(pool.joined.isEmpty(), "The native fish and squid caps prevent any further river population");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void struckFishSwimAwayFromTheirAttacker(GameTestHelper helper) {
+        try (FishPool pool = new FishPool(helper)) {
+            var origin = pool.chunk.getPos().getBlockAt(4, 56, 8);
+            pool.player.moveTo(origin.getX() - 1.5, origin.getY(), origin.getZ() + .5, 0, 0);
+            for (var type : List.of(EntityType.COD, EntityType.SALMON, EntityType.TROPICAL_FISH, EntityType.PUFFERFISH)) {
+                AbstractFish fish = type.create(pool.level);
+                fish.moveTo(origin, 0, 0);
+                pool.level.addFreshEntity(fish);
+                fish.tick();
+                helper.assertTrue(fish.hurt(pool.level.damageSources().playerAttack(pool.player), 1F), "Real attack hits " + type);
+                double before = fish.distanceTo(pool.player);
+                boolean escaped = false;
+                for (int tick = 0; tick < 25; tick++) {
+                    fish.tick();
+                    escaped |= fish.goalSelector.getAvailableGoals().stream().anyMatch(goal -> goal.isRunning()
+                            && goal.getGoal() instanceof FishFleeGoal);
+                }
+                helper.assertTrue(escaped && fish.distanceTo(pool.player) > before + 2 && fish.isInWater(),
+                        type + " follows an escape path and swims at least two blocks away");
+                fish.discard();
+            }
         }
         helper.succeed();
     }

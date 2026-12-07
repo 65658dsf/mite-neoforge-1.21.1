@@ -20,6 +20,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.Spider;
@@ -104,7 +105,12 @@ public final class R196AnimalAi032 {
         return prey.level().getEntitiesOfClass(LivingEntity.class,bounds,candidate->potentialPredator(prey,candidate));
     }
     @SubscribeEvent public static void install(EntityJoinLevelEvent event) {
-        if(event.getLevel().isClientSide || !(event.getEntity() instanceof PathfinderMob mob) || !managed(mob)) return;
+        if(event.getLevel().isClientSide || !(event.getEntity() instanceof PathfinderMob mob)) return;
+        if (mob instanceof AbstractFish fish) {
+            FishFleeGoal.install(fish);
+            return;
+        }
+        if (!managed(mob)) return;
         if(mob.goalSelector.getAvailableGoals().stream().anyMatch(g->g.getGoal() instanceof AnimalCommon032Goals.Marker)) return;
         if(!state(mob).contains("spawn")) state(mob).putLong("spawn",mob.blockPosition().asLong());
         mob.goalSelector.removeAllGoals(g->g instanceof PanicGoal);
