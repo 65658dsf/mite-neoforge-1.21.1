@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.SystemReport;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.gametest.framework.GameTest;
@@ -22,16 +23,29 @@ public final class PlayerStatusCommandGameTests {
     private PlayerStatusCommandGameTests() {}
 
     @GameTest(template = "empty")
-    public static void integratedSeedQueryRequiresCheatPermission(GameTestHelper helper) throws CommandSyntaxException {
-        var dispatcher = new CommandDispatcher<CommandSourceStack>();
-        SeedCommand.register(dispatcher, false); // Vanilla integrated-server registration.
-        var source = helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
-        var survival = source.withPermission(0);
-        assertRejected(helper, dispatcher, "seed", survival);
-        helper.assertFalse(dispatcher.getSmartUsage(dispatcher.getRoot(), survival).containsKey(dispatcher.getRoot().getChild("seed")),
-                "The public command list hides seed");
-        helper.assertValueEqual(dispatcher.execute("seed", source.withPermission(2)), (int) source.getLevel().getSeed(),
-                "Enabling cheat permission restores the native seed query");
+    public static void seedQueriesRequirePermissionOnDedicatedServersAndRemainPublicInPrivateWorlds(GameTestHelper helper) throws CommandSyntaxException {
+        var server = helper.getLevel().getServer();
+        var source = server.createCommandSourceStack().withPermission(0).withSuppressedOutput();
+        int expected = (int) source.getLevel().getSeed();
+        var dedicated = server.getCommands().getDispatcher();
+        assertRejected(helper, dedicated, "seed", source);
+        helper.assertValueEqual(dedicated.execute("seed", source.withPermission(2)), expected,
+                "Dedicated server operators can query the seed");
+
+        var integrated = new CommandDispatcher<CommandSourceStack>();
+        SeedCommand.register(integrated, false);
+        helper.assertValueEqual(integrated.execute("seed", source), expected,
+                "Unpublished singleplayer worlds allow seed queries with cheats off");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void serverDiagnosticReportsIncludeWorldSeed(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var report = server.fillSystemReport(new SystemReport()).toLineSeparatedString();
+        String expected = "World Seed: " + server.getWorldData().worldGenOptions().seed();
+        helper.assertTrue(report.lines().anyMatch(expected::equals),
+                "Crash reports and performance archives include the full world seed");
         helper.succeed();
     }
 
