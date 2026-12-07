@@ -1,25 +1,36 @@
 package io.github.ningmeng123.mite.client;
 
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.neoforged.fml.ModList;
 import traben.entity_model_features.models.parts.EMFModelPart;
 
-/** Preserve CEM child textures when a recursive mesh fast path skips their render calls. @author NingMeng123 */
-public final class EmfPartTextureCompatibility {
+/** Select vanilla entity rendering for draws that require its texture or depth ordering. @author NingMeng123 */
+public final class AcceleratedEntityRenderCompatibility {
     private static final ThreadLocal<Integer> FALLBACK_DEPTH = new ThreadLocal<>();
 
-    private EmfPartTextureCompatibility() {}
+    private AcceleratedEntityRenderCompatibility() {}
 
     /** Returns the previous depth, or -1 when this render needs no compatibility scope. */
-    public static int begin(ModelPart root) {
+    public static int beginTexturedPart(ModelPart root) {
         Integer previous = FALLBACK_DEPTH.get();
-        if (previous != null) {
-            FALLBACK_DEPTH.set(previous + 1);
-            return previous;
-        }
-        if (!OptionalMods.ACCELERATED_RENDERING || !OptionalMods.EMF || !Loaded.hasTextureOverride(root)) return -1;
-        FALLBACK_DEPTH.set(1);
-        return 0;
+        if (previous == null && (!OptionalMods.ACCELERATED_RENDERING || !OptionalMods.EMF
+                || !Loaded.hasTextureOverride(root))) return -1;
+        return enter(previous);
+    }
+
+    public static int beginBoatPassenger(Player player) {
+        if (!(player.getVehicle() instanceof Boat boat) || boat.getVariant() == Boat.Type.BAMBOO
+                || boat.isUnderWater() || !OptionalMods.ACCELERATED_RENDERING) return -1;
+        // Submit the passenger before the boat's depth-only water mask can hide the legs.
+        return enter(FALLBACK_DEPTH.get());
+    }
+
+    private static int enter(Integer previous) {
+        int depth = previous == null ? 0 : previous;
+        FALLBACK_DEPTH.set(depth + 1);
+        return depth;
     }
 
     public static void end(int previousDepth) {
