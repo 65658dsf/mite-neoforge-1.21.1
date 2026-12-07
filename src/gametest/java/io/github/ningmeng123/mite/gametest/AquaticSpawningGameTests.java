@@ -44,6 +44,7 @@ import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -68,13 +69,19 @@ public final class AquaticSpawningGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void nativeFishPassRunsBetweenPeriodicTicksAfterSquidReachTheirOwnCap(GameTestHelper helper) {
+    public static void nativeFishPassRequiresBlueNightAndKeepsItsOwnCap(GameTestHelper helper) {
         try (FishPool pool = new FishPool(helper); var preset = new SpawnPreset(true)) {
             for (int index = 0; index < 5; index++) pool.occupant(EntityType.SQUID);
             var state = pool.state();
             helper.assertValueEqual(state.getMobCategoryCounts().getInt(MobCategory.WATER_CREATURE), 5,
                     "The independent native squid population is already at its cap");
             pool.clock.setGameTime(401L);
+            pool.level.setDayTime(18000L);
+            pool.level.getRandom().setSeed(59473812L);
+            for (int attempt = 0; attempt < 512; attempt++)
+                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
+            helper.assertValueEqual(pool.fishJoins(), 0, "Fish do not replenish on an ordinary night");
+            pool.level.setDayTime(127L * 24000 + 18000);
             pool.level.getRandom().setSeed(59473812L);
             for (int attempt = 0; attempt < 512 && pool.fishJoins() == 0; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
@@ -91,6 +98,7 @@ public final class AquaticSpawningGameTests {
     @GameTest(template = "empty")
     public static void nativeFishCapAndFriendlySpawnFlagStillStopTheWholeChunkPass(GameTestHelper helper) {
         try (FishPool pool = new FishPool(helper)) {
+            pool.level.setDayTime(127L * 24000 + 18000);
             pool.level.getRandom().setSeed(85764321L);
             var empty = pool.state();
             for (int attempt = 0; attempt < 64; attempt++)
@@ -104,6 +112,32 @@ public final class AquaticSpawningGameTests {
             for (int attempt = 0; attempt < 64; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, full, true, false, false);
             helper.assertTrue(pool.joined.isEmpty(), "The native fish and squid caps prevent any further river population");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void lunarGateOnlyAppliesToNaturalAnimalReplenishment(GameTestHelper helper) {
+        var level = helper.getLevel();
+        long previous = level.getDayTime();
+        long blueDate = 127L * 24000;
+        try {
+            for (long time : new long[]{18000, 31L * 24000 + 18000, blueDate + 6000, blueDate + 18000}) {
+                level.setDayTime(time);
+                for (var type : List.of(EntityType.PIG, EntityType.RABBIT, EntityType.CAT, EntityType.AXOLOTL,
+                        EntityType.DOLPHIN, EntityType.SALMON, EntityType.SQUID, EntityType.GLOW_SQUID)) {
+                    for (var reason : List.of(MobSpawnType.NATURAL, MobSpawnType.CHUNK_GENERATION)) {
+                        var mob = type.create(level);
+                        mob.moveTo(helper.absolutePos(new BlockPos(1, 2, 1)), 0, 0);
+                        EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(mob.blockPosition()), reason, null);
+                        boolean restricted = reason == MobSpawnType.NATURAL && time != blueDate + 18000
+                                && type != EntityType.SQUID && type != EntityType.GLOW_SQUID;
+                        helper.assertValueEqual(mob.isSpawnCancelled(), restricted, type + " at " + time + " from " + reason);
+                    }
+                }
+            }
+        } finally {
+            level.setDayTime(previous);
         }
         helper.succeed();
     }
@@ -226,7 +260,7 @@ public final class AquaticSpawningGameTests {
         final LevelChunk chunk;
         final ServerPlayer player;
         final ServerLevelData clock;
-        final long gameTime;
+        final long gameTime, dayTime;
         final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         final List<Mob> occupants = new ArrayList<>();
         final List<Mob> joined = new ArrayList<>();
@@ -238,6 +272,7 @@ public final class AquaticSpawningGameTests {
             level = helper.getLevel();
             clock = (ServerLevelData)level.getLevelData();
             gameTime = level.getGameTime();
+            dayTime = level.getDayTime();
             ChunkPos position = new ChunkPos(38000 + SITES.getAndIncrement() * 8, 38000);
             chunk = level.getChunk(position.x, position.z);
             for (int sectionY : List.of(48, 64)) biomes.add(new BiomeChange(level, chunk, sectionY, Biomes.RIVER));
@@ -285,6 +320,7 @@ public final class AquaticSpawningGameTests {
             blocks.forEach((point, block) -> level.setBlock(point, block, 2));
             biomes.forEach(BiomeChange::close);
             clock.setGameTime(gameTime);
+            level.setDayTime(dayTime);
         }
     }
 }

@@ -102,8 +102,12 @@ public final class ModernAnimalSpawningGameTests {
                 site.level.setDayTime(6000L);
                 site.level.updateSkyBrightness();
                 Mob donkey = site.mob(EntityType.DONKEY);
+                helper.assertFalse(R196MobSpawning.qualifiesWithEvent(donkey, site.level, MobSpawnType.NATURAL, true, true),
+                        "Open grass does not replenish donkeys on ordinary days");
+                site.level.setDayTime(127L * 24000 + 18000);
+                site.level.updateSkyBrightness();
                 helper.assertTrue(R196MobSpawning.qualifiesWithEvent(donkey, site.level, MobSpawnType.NATURAL, true, true),
-                        "The actual donkey passes native geometry, light, source placement and position events on grass");
+                        "The actual donkey passes native geometry, source placement and position events on blue moon grass");
                 EventHooks.finalizeMobSpawn(donkey, site.level, site.level.getCurrentDifficultyAt(site.pos), MobSpawnType.NATURAL, null);
                 site.level.addFreshEntityWithPassengers(donkey);
                 helper.assertTrue(donkey.isAddedToLevel() && !donkey.isSpawnCancelled(),

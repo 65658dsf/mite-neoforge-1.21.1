@@ -13,6 +13,7 @@ import io.github.ningmeng123.mite.registry.MiteMobs;
 import io.github.ningmeng123.mite.registry.MiteWorldBlocks;
 import io.github.ningmeng123.mite.rules.R196SpawnRules;
 import io.github.ningmeng123.mite.rules.BloodMoonInvasionRules;
+import io.github.ningmeng123.mite.rules.LunarCalendar;
 import io.github.ningmeng123.mite.rules.R196MobRules;
 import io.github.ningmeng123.mite.rules.R196SpawnRules.Category;
 import java.io.InputStreamReader;
@@ -50,6 +51,7 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.Squid;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Blaze;
@@ -85,6 +87,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -233,6 +236,8 @@ public final class R196MobSpawning {
         ConfiguredMonsterSpawns.register();
         modBus.addListener(R196MobSpawning::registerPlacements);
         NeoForge.EVENT_BUS.addListener(R196MobSpawning::spawnerPosition);
+        NeoForge.EVENT_BUS.addListener(R196MobSpawning::naturalAnimalPosition);
+        NeoForge.EVENT_BUS.addListener(R196MobSpawning::finalizeNaturalAnimal);
         NeoForge.EVENT_BUS.addListener(R196MobSpawning::onServerTick);
     }
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -480,11 +485,30 @@ public final class R196MobSpawning {
                 spawnPass(level, Category.AMBIENT, null, chunks, false);
             }
         }
-        if (R196SpawnRules.animalSpawnTick(level.getGameTime())) {
-            Map<Long, Boolean> chunks = eligibleChunks(level, false);
-            boolean blueAnimals = moon.blue() && !R196SpawnRules.daytime((int)Math.floorMod(level.getDayTime(), 24000));
-            if (blueAnimals || level.getServer().isSpawningAnimals()) spawnPass(level, Category.ANIMAL, null, chunks, !blueAnimals);
+        if (R196SpawnRules.animalSpawnTick(level.getGameTime()) && level.getServer().isSpawningAnimals() && blueMoonNight(level)) {
+            spawnPass(level, Category.ANIMAL, null, eligibleChunks(level, false), false);
         }
+    }
+
+    private static boolean blueMoonNight(ServerLevel level) {
+        return LunarCalendar.state(level.getServer().overworld().getDayTime(), true).blueNight();
+    }
+
+    private static boolean restrictNaturalAnimal(Mob mob, ServerLevel level) {
+        Category group = category(mob);
+        return (group == Category.ANIMAL || group == Category.AQUATIC)
+                && !(mob instanceof Squid) && !daylightHostile(mob) && !blueMoonNight(level);
+    }
+
+    private static void naturalAnimalPosition(MobSpawnEvent.PositionCheck event) {
+        if (event.getSpawnType() == MobSpawnType.NATURAL && restrictNaturalAnimal(event.getEntity(), event.getLevel().getLevel()))
+            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+    }
+
+    // Village cats and other special natural spawners can bypass the normal position check.
+    private static void finalizeNaturalAnimal(FinalizeSpawnEvent event) {
+        if (event.getSpawnType() == MobSpawnType.NATURAL && restrictNaturalAnimal(event.getEntity(), event.getLevel().getLevel()))
+            event.setSpawnCancelled(true);
     }
     public static int spawnPass(ServerLevel level, Category category, Boolean deep, Map<Long, Boolean> chunks, boolean modernOnly) {
         return spawnPass(level, category, deep, chunks, modernOnly, Integer.MAX_VALUE);
@@ -552,7 +576,8 @@ public final class R196MobSpawning {
                     Mob mob = actual.type().create(level); if (mob == null) continue;
                     mob.moveTo(point.x, point.y, point.z, random.nextFloat() * 360F, 0F);
                     if (mob instanceof Bat bat && hangBats) hang(level, bat);
-                    if (overworld && moon.blue() && !day && level.getBrightness(LightLayer.SKY, BlockPos.containing(mob.getX(), mob.getEyeY(), mob.getZ())) > 0) continue;
+                    if (overworld && moon.blue() && !day && (category != Category.ANIMAL || daylightHostile(mob))
+                            && level.getBrightness(LightLayer.SKY, BlockPos.containing(mob.getX(), mob.getEyeY(), mob.getZ())) > 0) continue;
                     if (!naturalPositionAllows(level, mob.blockPosition())
                             || !qualifiesWithEvent(mob, level, MobSpawnType.NATURAL, category != Category.ANIMAL || !moon.blue() || day, actual.modern())) {
                         if (mob.getBbWidth() < 1F) continue;
@@ -956,7 +981,8 @@ public final class R196MobSpawning {
         if (reason == MobSpawnType.SPAWNER && manages(level.getLevel())) return true; // Actual positioned mob is checked by PositionCheck, before finalize.
         Mob mob = type.create(level.getLevel()); if (mob == null) return false;
         mob.moveTo(position.getX() + .5, position.getY(), position.getZ() + .5, 0, 0);
-        return R196SpawnQualification.qualifies(mob, level, true, false);
+        boolean blueAnimal = reason == MobSpawnType.NATURAL && category(mob) == Category.ANIMAL && blueMoonNight(level.getLevel());
+        return R196SpawnQualification.qualifies(mob, level, !blueAnimal, false);
     }
     private static void spawnerPosition(MobSpawnEvent.PositionCheck event) {
         if (event.getSpawnType() != MobSpawnType.SPAWNER || !manages(event.getLevel().getLevel()) || sourceClass(event.getEntity()) == null) return;
