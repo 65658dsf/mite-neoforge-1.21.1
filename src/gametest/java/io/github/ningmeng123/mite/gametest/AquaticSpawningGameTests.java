@@ -31,6 +31,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LocalMobCapCalculator;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.Biome;
@@ -139,6 +140,23 @@ public final class AquaticSpawningGameTests {
         } finally {
             level.setDayTime(previous);
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void playerKilledFishDropNoExperience(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var attack = helper.getLevel().damageSources().playerAttack(player);
+        var pos = new BlockPos(1, 2, 1);
+        for (var type : List.of(EntityType.COD, EntityType.SALMON, EntityType.TROPICAL_FISH, EntityType.PUFFERFISH)) {
+            var fish = helper.spawn(type, pos);
+            fish.hurt(attack, 1000F);
+            helper.assertTrue(fish.isDeadOrDying(), "The player deals a lethal hit to " + type);
+            helper.assertEntityNotPresent(EntityType.EXPERIENCE_ORB, pos);
+        }
+        var dolphin = helper.spawn(EntityType.DOLPHIN, pos);
+        dolphin.hurt(attack, 1000F);
+        helper.assertEntityPresent(EntityType.EXPERIENCE_ORB, pos);
         helper.succeed();
     }
 

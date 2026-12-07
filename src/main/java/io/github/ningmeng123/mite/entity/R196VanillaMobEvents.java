@@ -7,11 +7,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.AbstractFish;
+import net.minecraft.world.entity.animal.frog.Tadpole;
 import net.minecraft.world.entity.monster.Slime;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.event.entity.EntityEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 
 /** Registers native mob baselines through NeoForge while preserving existing saved attributes. @author NingMeng123 */
 public final class R196VanillaMobEvents {
@@ -22,6 +25,10 @@ public final class R196VanillaMobEvents {
     public static void register(IEventBus modBus) {
         modBus.addListener(R196VanillaMobEvents::attributes);
         NeoForge.EVENT_BUS.addListener(R196VanillaMobEvents::dimensions);
+        NeoForge.EVENT_BUS.addListener(R196VanillaMobEvents::fishExperience);
+    }
+    private static void fishExperience(LivingExperienceDropEvent event) {
+        if (event.getEntity() instanceof AbstractFish fish && !(fish instanceof Tadpole)) event.setCanceled(true);
     }
     @SuppressWarnings("unchecked")
     private static void attributes(EntityAttributeModificationEvent event) {
