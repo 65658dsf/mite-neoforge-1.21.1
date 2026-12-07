@@ -42,6 +42,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -153,6 +154,106 @@ public final class AquaticSpawningGameTests {
         dolphin.hurt(attack, 1000F);
         helper.assertEntityPresent(EntityType.EXPERIENCE_ORB, pos);
         helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void fishAvoidNearbySwimmersAndAccelerateWhenHit(GameTestHelper helper) {
+        try (FishPool pool = new FishPool(helper)) {
+            BlockPos origin = pool.chunk.getPos().getBlockAt(6, 56, 8);
+            BlockPos bank = origin.above(4);
+            // Give the fish another full straight path after its first eight-block escape route ends.
+            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-20, -2, -2), origin.offset(-7, 3, 2))) {
+                pool.blocks.put(pos.immutable(), pool.level.getBlockState(pos));
+                pool.level.setBlock(pos, Blocks.WATER.defaultBlockState(), 2);
+            }
+            double playerSpeed = measurePlayerSwimSpeed(pool);
+            helper.assertTrue(playerSpeed > 0.1, "Reference player swims forward in open water");
+            for (int y = 0; y < 3; y++) pool.level.setBlock(bank.above(y), Blocks.AIR.defaultBlockState(), 2);
+            positionPlayer(pool.player, bank.getX() + .5, bank.getY(), bank.getZ() + .5);
+
+            var fish = EntityType.COD.create(pool.level);
+            fish.moveTo(origin, -90, 0);
+            pool.level.addFreshEntity(fish);
+            for (int tick = 0; tick < 6; tick++) tickFish(fish);
+            helper.assertFalse(pool.player.isInWater() || isFleeing(fish), "A player standing in air does not scare the fish");
+
+            positionPlayer(pool.player, fish.getX(), fish.getY() + 8.5, fish.getZ());
+            for (int tick = 0; tick < 4; tick++) tickFish(fish);
+            helper.assertTrue(pool.player.isInWater() && !isFleeing(fish), "A swimmer outside eight blocks does not trigger avoidance");
+
+            positionPlayer(pool.player, fish.getX() - 2, fish.getY(), fish.getZ());
+            for (int tick = 0; tick < 4; tick++) tickFish(fish);
+            helper.assertTrue(isFleeing(fish), "A stationary player in the water triggers avoidance without attacking");
+            positionPlayer(pool.player, bank.getX() + .5, bank.getY(), bank.getZ() + .5);
+            for (int tick = 0; tick < 4; tick++) tickFish(fish);
+            helper.assertFalse(isFleeing(fish), "Avoidance ends when the unhurt fish's swimmer leaves the water");
+
+            double startX = fish.getX();
+            double speed = 0;
+            for (int tick = 0; tick < 42; tick++) {
+                positionPlayer(pool.player, fish.getX() - 1.8, fish.getY(), fish.getZ());
+                speed = tickFish(fish);
+            }
+            helper.assertTrue(isFleeing(fish) && fish.getX() > startX + 4, "The unhurt fish swims away from a nearby player"
+                    + " (fleeing=" + isFleeing(fish) + ", eastward displacement=" + (fish.getX() - startX) + ", speed=" + speed + ")");
+            assertSwimRatio(helper, speed, playerSpeed, .80);
+
+            positionPlayer(pool.player, fish.getX() + 1.8, fish.getY(), fish.getZ());
+            helper.assertTrue(fish.hurt(pool.level.damageSources().playerAttack(pool.player), 1F), "The swimmer hits the fleeing fish");
+            double hitX = fish.getX();
+            for (int tick = 0; tick < 48; tick++) {
+                positionPlayer(pool.player, fish.getX() + 1.8, fish.getY(), fish.getZ());
+                speed = tickFish(fish);
+            }
+            helper.assertTrue(isFleeing(fish) && fish.getX() < hitX - 4, "The fish turns and flees from the attacker"
+                    + " (fleeing=" + isFleeing(fish) + ", westward displacement=" + (hitX - fish.getX()) + ", speed=" + speed + ")");
+            assertSwimRatio(helper, speed, playerSpeed, .95);
+
+            positionPlayer(pool.player, bank.getX() + .5, bank.getY(), bank.getZ() + .5);
+            for (int tick = 0; tick < 62; tick++) tickFish(fish);
+            helper.assertFalse(isFleeing(fish), "After the hit memory expires, a dry player no longer scares the fish");
+        }
+        helper.succeed();
+    }
+
+    private static double measurePlayerSwimSpeed(FishPool pool) {
+        BlockPos start = pool.chunk.getPos().getBlockAt(8, 56, 1);
+        positionPlayer(pool.player, start.getX() + .5, start.getY(), start.getZ() + .5);
+        pool.player.setNoGravity(true);
+        pool.player.getAbilities().flying = false;
+        pool.player.setSprinting(true);
+        pool.player.setSwimming(true);
+        pool.player.setDeltaMovement(Vec3.ZERO);
+        double distance = 0;
+        for (int tick = 0; tick < 65; tick++) {
+            pool.player.zza = 1;
+            Vec3 before = pool.player.position();
+            pool.player.aiStep();
+            distance = pool.player.position().subtract(before).horizontalDistance();
+        }
+        return distance;
+    }
+
+    private static void positionPlayer(ServerPlayer player, double x, double y, double z) {
+        player.moveTo(x, y, z, 0, 0);
+        player.baseTick();
+    }
+
+    private static double tickFish(AbstractFish fish) {
+        Vec3 before = fish.position();
+        fish.tickCount++;
+        fish.tick();
+        return fish.position().subtract(before).horizontalDistance();
+    }
+
+    private static boolean isFleeing(AbstractFish fish) {
+        return fish.goalSelector.getAvailableGoals().stream().anyMatch(goal -> goal.isRunning() && goal.getGoal() instanceof FishFleeGoal);
+    }
+
+    private static void assertSwimRatio(GameTestHelper helper, double fishSpeed, double playerSpeed, double expected) {
+        double ratio = fishSpeed / playerSpeed;
+        helper.assertTrue(Math.abs(ratio - expected) < .025, "Expected " + expected + " of player swim speed, measured " + ratio
+                + " (" + fishSpeed + " / " + playerSpeed + " blocks per tick)");
     }
 
     @GameTest(template = "empty")

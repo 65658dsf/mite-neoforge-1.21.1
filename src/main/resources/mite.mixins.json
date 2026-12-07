@@ -65,6 +65,7 @@
     "BetterCombatMeleeGoalMixin",
     "MeleeAttackPursuitMixin",
     "AnimalFleeNavigationMixin",
+    "FishSwimmingMixin",
     "SearchLocalPathTypeCacheMixin",
     "MobAttackBoundsMixin",
     "BetterCombatMobSwingMixin",
