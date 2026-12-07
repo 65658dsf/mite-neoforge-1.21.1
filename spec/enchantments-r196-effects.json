@@ -704,7 +704,7 @@
           "per_tick": 0.002
         }
       ],
-      "current_integration": "Existing mining uses source-like wear/speed but not all original action hunger charges. Hook existing action endpoints and mark any deferred cost-source coverage explicitly.",
+      "current_integration": "Mining applies a fixed 0.01 exhaustion cost per block successfully removed by the player, scaled by Endurance and the global exhaustion multiplier.",
       "gaps": []
     }
   ],

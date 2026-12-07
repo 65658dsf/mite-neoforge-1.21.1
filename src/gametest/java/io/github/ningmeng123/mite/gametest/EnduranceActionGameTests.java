@@ -7,6 +7,7 @@ import io.github.ningmeng123.mite.enchantment.EnduranceActions;
 import io.github.ningmeng123.mite.enchantment.R196Enchantments;
 import io.github.ningmeng123.mite.ranged.SphereThrowing;
 import io.github.ningmeng123.mite.registry.MiteTools;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -177,22 +180,69 @@ public final class EnduranceActionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void nativeMiningProgressChargesPerTickAndStopsWhenAborted(GameTestHelper helper) {
+    public static void nativeMiningChargesOnlyCompletedBlocks(GameTestHelper helper) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "endurance-mining"), false);
         ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
-        BlockPos ore = helper.absolutePos(new BlockPos(1, 2, 1));
-        helper.getLevel().setBlockAndUpdate(ore, Blocks.STONE.defaultBlockState());
-        player.setPos(Vec3.atCenterOf(ore).add(0D, 0D, 1D));
-        player.setOnGround(true); player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
-        equip(player, 4); player.getFoodData().setExhaustion(0F);
-        player.gameMode.handleBlockBreakAction(ore, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, Direction.UP, helper.getLevel().getMaxBuildHeight(), 1);
-        effort(helper, player, .0023F, "The first allowed source mining request pays the increased .01*.2 fee");
-        player.gameMode.tick(); player.gameMode.tick();
-        effort(helper, player, .0069F, "Two active native progress ticks each add the increased .01*.2 fee");
-        player.gameMode.handleBlockBreakAction(ore, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, Direction.UP, helper.getLevel().getMaxBuildHeight(), 2);
-        player.gameMode.tick();
-        effort(helper, player, .0069F, "An aborted mining operation stops charging");
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        EmbeddedChannel channel = new EmbeddedChannel(connection);
+        var players = helper.getLevel().getServer().getPlayerList();
+        players.placeNewPlayer(connection, player, cookie);
+        try {
+            player.setGameMode(GameType.SURVIVAL);
+            BlockPos stone = helper.absolutePos(new BlockPos(1, 2, 1));
+            helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+            player.setPos(Vec3.atCenterOf(stone).add(0D, 0D, 1D));
+            player.setOnGround(true);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+            equip(player, 4);
+            player.getFoodData().setExhaustion(0F);
+
+            dig(player, stone, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            player.gameMode.tick();
+            player.gameMode.tick();
+            helper.assertTrue(helper.getLevel().getBlockState(stone).is(Blocks.STONE), "Stone is still being mined");
+            effort(helper, player, 0F, "Starting and progressing a break leave exhaustion untouched");
+            dig(player, stone, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK);
+            player.gameMode.tick();
+            effort(helper, player, 0F, "Abandoning a break costs nothing");
+
+            dig(player, stone, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            dig(player, stone, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK);
+            int ticks = 1;
+            while (!helper.getLevel().isEmptyBlock(stone) && ticks < 200) {
+                effort(helper, player, 0F, "Delayed mining charges nothing while the block is present");
+                player.gameMode.tick();
+                ticks++;
+            }
+            helper.assertTrue(helper.getLevel().isEmptyBlock(stone) && ticks > 1, "The delayed break removes the stone");
+            effort(helper, player, .0023F, "The completed break pays one fixed fee with Endurance IV");
+
+            BlockPos torch = stone.east();
+            helper.getLevel().setBlockAndUpdate(torch.below(), Blocks.STONE.defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(torch, Blocks.TORCH.defaultBlockState());
+            Consumer<BlockEvent.BreakEvent> cancel = event -> {
+                if (event.getPlayer() == player && event.getPos().equals(torch)) event.setCanceled(true);
+            };
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, cancel);
+            try {
+                dig(player, torch, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+                helper.assertTrue(helper.getLevel().getBlockState(torch).is(Blocks.TORCH), "Canceled instant break leaves the torch in place");
+                effort(helper, player, .0023F, "Canceled break adds no exhaustion");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(cancel);
+            }
+            dig(player, torch, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            helper.assertTrue(helper.getLevel().isEmptyBlock(torch), "The instant break removes the torch");
+            effort(helper, player, .0046F, "Instant and delayed breaks each pay the same fee exactly once");
+        } finally {
+            players.remove(player);
+            channel.finishAndReleaseAll();
+        }
         helper.succeed();
+    }
+
+    private static void dig(ServerPlayer player, BlockPos pos, ServerboundPlayerActionPacket.Action action) {
+        player.gameMode.handleBlockBreakAction(pos, action, Direction.UP, player.level().getMaxBuildHeight(), 1);
     }
 
     private static Player player(GameTestHelper helper) {

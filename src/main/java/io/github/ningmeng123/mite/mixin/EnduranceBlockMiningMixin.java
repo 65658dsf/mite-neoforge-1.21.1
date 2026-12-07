@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Replace the modern per-completed-block fee with the source active-mining charges. @author NingMeng123 */
+/** The successful server removal already accounts for mining exhaustion. @author NingMeng123 */
 @Mixin(Block.class)
 public abstract class EnduranceBlockMiningMixin {
     @Redirect(method = "playerDestroy", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;causeFoodExhaustion(F)V"))
