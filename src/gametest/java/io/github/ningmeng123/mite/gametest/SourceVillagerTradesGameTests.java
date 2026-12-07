@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.inventory.ClickType;
@@ -40,6 +41,27 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_trades")
 @PrefixGameTestTemplate(false)
 public final class SourceVillagerTradesGameTests {
+    @GameTest(template = "ranged_027")
+    public static void playerReputationScalesPositiveAndNegativeMemoriesSeparately(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Villager villager = new Villager(EntityType.VILLAGER, helper.getLevel());
+        villager.onReputationEventFrom(ReputationEventType.TRADE, player);
+        helper.assertValueEqual(villager.getPlayerReputation(player), 1, "One trade gives one point");
+        villager.onReputationEventFrom(ReputationEventType.ZOMBIE_VILLAGER_CURED, player);
+        helper.assertValueEqual(villager.getPlayerReputation(player), 63, "Curing adds 62 whole points");
+        villager.onReputationEventFrom(ReputationEventType.VILLAGER_HURT, player);
+        helper.assertValueEqual(villager.getPlayerReputation(player), 13, "A hit costs 50 even with positive memories");
+        villager.onReputationEventFrom(ReputationEventType.VILLAGER_KILLED, player);
+        helper.assertValueEqual(villager.getPlayerReputation(player), -237, "Witnessing a kill costs another 250");
+
+        Villager loaded = new Villager(EntityType.VILLAGER, helper.getLevel());
+        loaded.load(villager.saveWithoutId(new CompoundTag()));
+        helper.assertValueEqual(loaded.getPlayerReputation(player), -237, "Reload preserves the effective score");
+        loaded.getGossips().decay();
+        helper.assertValueEqual(loaded.getPlayerReputation(player), -98, "Daily decay acts on the original memories");
+        helper.succeed();
+    }
+
     @GameTest(template="ranged_027")
     public static void everyReachableSourceListingBuildsALegalQuoteWithTheActualRegisteredItems(GameTestHelper helper) {
         Villager villager=new Villager(EntityType.VILLAGER,helper.getLevel());

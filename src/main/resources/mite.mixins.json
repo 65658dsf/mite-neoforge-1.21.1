@@ -86,6 +86,7 @@
     "NaturalCostEnchantmentMixin",
     "R196RandomEnchantmentsMixin",
     "SourceVillagerTradeLifecycleMixin",
+    "VillagerReputationMixin",
     "AutoRestockGameModeMixin",
     "AutoRestockConsumptionMixin",
     "AutoRestockAttackMixin",
