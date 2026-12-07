@@ -4,7 +4,16 @@ import io.github.ningmeng123.mite.rules.ProgressionRules;
 
 /** R196 float arithmetic, independently traceable to bex:450-503. @author NingMeng123 */
 public final class TimedCraftingRules {
+    public static final int PROGRESS_UPDATE_TICKS = 5;
     private TimedCraftingRules() {}
+
+    public static double displayedProgress(int confirmed, int period, boolean paused, double start, double elapsedTicks) {
+        if (paused || confirmed >= period) return Math.min(confirmed, period);
+        double elapsed = Math.clamp(elapsedTicks, 0, PROGRESS_UPDATE_TICKS);
+        double target = (double) confirmed + PROGRESS_UPDATE_TICKS;
+        double progress = start + (target - start) * elapsed / PROGRESS_UPDATE_TICKS;
+        return Math.clamp(progress, 0, Math.nextDown((double) period));
+    }
 
     public static int basePeriod(float difficulty) {
         if (!Float.isFinite(difficulty) || difficulty < 0) throw new IllegalArgumentException("Invalid crafting difficulty");

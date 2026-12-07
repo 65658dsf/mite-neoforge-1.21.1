@@ -6,6 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Literal vectors independently recorded in the R196 timing evidence. @author NingMeng123 */
 class TimedCraftingRulesTest {
+    @Test void displayMovesBetweenPacketsAndWaitsForConfirmationAtTheEnd() {
+        assertEquals(5.5, TimedCraftingRules.displayedProgress(5, 25, false, 5, .5));
+        assertEquals(8.25, TimedCraftingRules.displayedProgress(5, 25, false, 5, 3.25));
+        assertEquals(10, TimedCraftingRules.displayedProgress(5, 25, false, 5, 90));
+        assertEquals(7, TimedCraftingRules.displayedProgress(7, 25, true, 7, 9));
+        assertEquals(99, (int)(100 * (TimedCraftingRules.displayedProgress(20, 25, false, 20, 6) / 25)));
+        assertEquals(25, TimedCraftingRules.displayedProgress(25, 25, false, 21, 0));
+    }
+
     @Test void sourceFloatBoundariesAndWholeBatchVectors() {
         assertEquals(25, TimedCraftingRules.basePeriod(10F));
         assertEquals(26, TimedCraftingRules.basePeriod(25.5F));

@@ -45,6 +45,7 @@ public final class TimedCraftingController {
         final Level level;
         final boolean continuous;
         int progress;
+        boolean hungry;
         Session(Prepared prepared, Level level, boolean continuous) {
             this.prepared = prepared;
             this.inputs = snapshot(prepared.grid());
@@ -88,8 +89,10 @@ public final class TimedCraftingController {
         // Repeated clicks neither queue batches nor change an already-running session's mode.
         if (old != null && old.prepared.menu() == menu && old.prepared.recipe().id().equals(prepared.recipe().id())
                 && matches(old.inputs, prepared.grid())) return true;
-        SESSIONS.put(player.getUUID(), new Session(prepared, player.level(), continuous));
-        show(player, 0, period(player, prepared), false);
+        Session session = new Session(prepared, player.level(), continuous);
+        session.hungry = !FoodConsumption.hasEnergy(player);
+        SESSIONS.put(player.getUUID(), session);
+        show(player, 0, period(player, prepared), session.hungry);
         publishQuality(player, prepared);
         return true;
     }
@@ -192,12 +195,14 @@ public final class TimedCraftingController {
             return;
         }
         int period = period(player, prepared);
-        if (!FoodConsumption.hasEnergy(player)) {
-            if (player.tickCount % 20 == 0) show(player, session.progress, period, true);
+        boolean wasHungry = session.hungry;
+        session.hungry = !FoodConsumption.hasEnergy(player);
+        if (session.hungry) {
+            if (!wasHungry || player.tickCount % 20 == 0) show(player, session.progress, period, true);
             return;
         }
         if (++session.progress < period) {
-            if (session.progress % 5 == 0) show(player, session.progress, period, false);
+            if (wasHungry || session.progress % TimedCraftingRules.PROGRESS_UPDATE_TICKS == 0) show(player, session.progress, period, false);
             return;
         }
         int refund = CoinCrafting.refund(prepared.grid(), prepared.quality().consumption());
@@ -216,6 +221,7 @@ public final class TimedCraftingController {
         }
         if (!FoodConsumption.hasEnergy(player)) {
             session.progress = Math.min(session.progress, Math.max(period(player, checked) - 1, 0));
+            session.hungry = true;
             show(player, session.progress, period(player, checked), true);
             return;
         }
@@ -315,8 +321,8 @@ public final class TimedCraftingController {
         while (!stack.isEmpty()) player.drop(stack.split(Math.min(stack.getCount(), stack.getMaxStackSize())), false);
     }
     private static void show(ServerPlayer player, int progress, int period, boolean hungry) {
-        CraftingProgressPayload.send(player, player.containerMenu.containerId, progress, period, hungry, true);
-        player.displayClientMessage(Component.literal(hungry ? "制造暂停：需要食物" : "制造 "
-                + Math.min(100, progress * 100 / Math.max(1, period)) + "% · 右键结果取消"), true);
+        if (!CraftingProgressPayload.send(player, player.containerMenu.containerId, progress, period, hungry, true))
+            player.displayClientMessage(Component.translatable(hungry ? "screen.mite.crafting_paused" : "screen.mite.crafting_progress",
+                    Math.min(100, progress * 100L / Math.max(1, period))), true);
     }
 }

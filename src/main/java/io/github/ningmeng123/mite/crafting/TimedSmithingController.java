@@ -35,6 +35,7 @@ public final class TimedSmithingController {
         final Level level;
         final boolean inventory;
         int progress;
+        boolean hungry;
 
         Session(Prepared prepared, Level level, boolean inventory) {
             this.prepared = prepared;
@@ -119,8 +120,10 @@ public final class TimedSmithingController {
         if (previous != null && previous.prepared.menu() == menu
                 && previous.prepared.recipe().id().equals(prepared.recipe().id())
                 && TimedCraftingController.matches(previous.inputs, inputs(prepared.menu()))) return true;
-        SESSIONS.put(player.getUUID(), new Session(prepared, player.level(), inventory));
-        show(player, 0, period(player, prepared), false, true);
+        Session session = new Session(prepared, player.level(), inventory);
+        session.hungry = !FoodConsumption.hasEnergy(player);
+        SESSIONS.put(player.getUUID(), session);
+        show(player, 0, period(player, prepared), session.hungry, true);
         return true;
     }
 
@@ -171,14 +174,16 @@ public final class TimedSmithingController {
             return;
         }
         int period = period(player, prepared);
-        if (!FoodConsumption.hasEnergy(player)) {
-            if (player.tickCount % 20 == 0) show(player, session.progress, period, true, true);
+        boolean wasHungry = session.hungry;
+        session.hungry = !FoodConsumption.hasEnergy(player);
+        if (session.hungry) {
+            if (!wasHungry || player.tickCount % 20 == 0) show(player, session.progress, period, true, true);
             return;
         }
         int previousProgress = session.progress;
         session.progress = previousProgress < period ? previousProgress + 1 : period;
         if (session.progress < period) {
-            if (session.progress % 5 == 0) show(player, session.progress, period, false, true);
+            if (wasHungry || session.progress % TimedCraftingRules.PROGRESS_UPDATE_TICKS == 0) show(player, session.progress, period, false, true);
             return;
         }
         if (!canDeliver(player, prepared, session.inventory)) {

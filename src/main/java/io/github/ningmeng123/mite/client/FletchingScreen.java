@@ -2,7 +2,6 @@ package io.github.ningmeng123.mite.client;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.crafting.FletchingMenu;
-import io.github.ningmeng123.mite.network.CraftingProgressPayload;
 import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -53,11 +52,11 @@ public final class FletchingScreen extends AbstractContainerScreen<FletchingMenu
         drawWell(graphics, x + result.x - 5, y + result.y - 5, 26, 0xFF9A927D);
         drawArrow(graphics, x + 99, y + 48);
 
-        var progress = progress();
+        var progress = CraftingProgressDisplay.forMenu(menu);
         if (progress != null) {
-            int filled = Math.clamp((int)(48L * progress.progress() / progress.period()), 0, 48);
+            int filled = (int) (48 * progress.fraction());
             graphics.fill(x + 113, y + 66, x + 163, y + 70, 0xFF75614E);
-            graphics.fill(x + 114, y + 67, x + 114 + filled, y + 69, progress.hungry() ? 0xFFE9A564 : 0xFFC9DD94);
+            graphics.fill(x + 114, y + 67, x + 114 + filled, y + 69, progress.state().hungry() ? 0xFFE9A564 : 0xFFC9DD94);
         }
     }
 
@@ -68,10 +67,10 @@ public final class FletchingScreen extends AbstractContainerScreen<FletchingMenu
         drawIngredientLabel(graphics, FletchingMenu.HEAD_SLOT, "head");
         drawIngredientLabel(graphics, FletchingMenu.SHAFT_SLOT, "shaft");
         drawIngredientLabel(graphics, FletchingMenu.FEATHER_SLOT, "feather");
-        var progress = progress();
+        var progress = CraftingProgressDisplay.forMenu(menu);
         if (progress != null) {
-            int percent = Math.clamp((int)(100L * progress.progress() / progress.period()), 0, 100);
-            Component label = progress.hungry() ? Component.translatable("screen.mite.fletching.hungry")
+            int percent = (int) (100 * progress.fraction());
+            Component label = progress.state().hungry() ? Component.translatable("screen.mite.fletching.hungry")
                     : Component.literal(percent + "%");
             graphics.drawCenteredString(font, label, 138, 73, TEXT);
         }
@@ -80,12 +79,6 @@ public final class FletchingScreen extends AbstractContainerScreen<FletchingMenu
     private void drawIngredientLabel(GuiGraphics graphics, int slot, String name) {
         var input = menu.getSlot(slot);
         graphics.drawString(font, Component.translatable("screen.mite.fletching." + name), input.x + 22, input.y + 4, TEXT, false);
-    }
-
-    private CraftingProgressPayload progress() {
-        var progress = CraftingProgressPayload.latest();
-        return progress != null && progress.containerId() == menu.containerId && progress.active() && progress.period() > 0
-                && System.nanoTime() - CraftingProgressPayload.receivedAt() <= 2_000_000_000L ? progress : null;
     }
 
     private static void drawWell(GuiGraphics graphics, int x, int y, int size, int background) {

@@ -23,21 +23,15 @@ public record CraftingProgressPayload(int containerId, int progress, int period,
             ByteBufCodecs.VAR_INT, CraftingProgressPayload::period,
             ByteBufCodecs.BOOL, CraftingProgressPayload::hungry,
             ByteBufCodecs.BOOL, CraftingProgressPayload::active, CraftingProgressPayload::new);
-    // Plain client cache is safe to load on a dedicated server: no rendering classes are referenced here.
-    private static volatile CraftingProgressPayload latest;
-    private static volatile long receivedAt;
     @Override public Type<CraftingProgressPayload> type() { return TYPE; }
-    public static CraftingProgressPayload latest() { return latest; }
-    public static long receivedAt() { return receivedAt; }
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
-            latest = payload;
-            receivedAt = System.nanoTime();
-        }));
+        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> context.enqueueWork(() ->
+                io.github.ningmeng123.mite.client.CraftingProgressDisplay.receive(payload)));
     }
-    public static void send(ServerPlayer player, int containerId, int progress, int period, boolean hungry, boolean active) {
+    public static boolean send(ServerPlayer player, int containerId, int progress, int period, boolean hungry, boolean active) {
         // A display-only update must never abort a craft when a connection has no negotiated UI channel.
-        if (player.connection == null || !player.connection.hasChannel(TYPE)) return;
+        if (player.connection == null || !player.connection.hasChannel(TYPE)) return false;
         PacketDistributor.sendToPlayer(player, new CraftingProgressPayload(containerId, progress, period, hungry, active));
+        return true;
     }
 }
