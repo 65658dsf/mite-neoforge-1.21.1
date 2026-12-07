@@ -8,7 +8,6 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -146,10 +145,10 @@ public final class StructureExplorationProgress {
         var data = StructureExplorationData.get(player.serverLevel());
         data.observe(player.getUUID(), Metric.FISH_CAUGHT, player.getStats().getValue(Stats.CUSTOM.get(Stats.FISH_CAUGHT)));
         data.observe(player.getUUID(), Metric.DRAGON_KILLED, player.getStats().getValue(Stats.ENTITY_KILLED.get(EntityType.ENDER_DRAGON)));
-        if (includeCrafted) for (var item : BuiltInRegistries.ITEM) {
-            Metric metric = craftedMetric(new ItemStack(item));
-            if (metric != null && player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0)
-                data.observe(player.getUUID(), metric, 1L);
+        if (includeCrafted) for (var stat : Stats.ITEM_CRAFTED) {
+            if (player.getStats().getValue(stat) <= 0) continue;
+            Metric metric = craftedMetric(new ItemStack(stat.getValue()));
+            if (metric != null) data.observe(player.getUUID(), metric, 1L);
         }
     }
 

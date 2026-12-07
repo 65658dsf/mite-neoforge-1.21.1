@@ -5,6 +5,8 @@
   "plugin": "io.github.ningmeng123.mite.client.loading.MiteLoadingMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "LoginTerrainConnectionMixin",
+    "LoginTerrainPlayerListMixin",
     "EndCrystalMixin",
     "ServerClockStatusMixin",
     "UnderworldAncientCityMixin",
@@ -404,6 +406,8 @@
     "AchievementBonemealMixin"
   ],
   "client": [
+    "client.LoginTerrainPlayerMixin",
+    "client.LoginTerrainScreenMixin",
     "client.PortalParticleMixin",
     "client.PortalOverlayMixin",
     "client.MiteLoadingOverlayMixin",

@@ -20,7 +20,9 @@ enum CurseForgeProject {
     ITE("modern_ite", 1783591, "mite-modern-ite", "(?:mite-modern-ite|modern-ite)");
 
     private static final Gson GSON = new Gson();
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private static final class Requests {
+        private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    }
     final String modId;
     private final int projectId;
     private final String slug;
@@ -41,7 +43,7 @@ enum CurseForgeProject {
                 + "/files?gameVersionId=11779&gameFlavorId=6&pageIndex=0&pageSize=50&sort=dateCreated&sortDescending=true");
         var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(10))
                 .header("Accept", "application/json").header("User-Agent", "MITE-Modern Update Checker").GET().build();
-        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).thenApply(response -> {
+        return Requests.HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).thenApply(response -> {
             if (response.statusCode() != 200) throw new IllegalStateException("CurseForge HTTP " + response.statusCode());
             return findUpdate(response.body(), installed);
         });

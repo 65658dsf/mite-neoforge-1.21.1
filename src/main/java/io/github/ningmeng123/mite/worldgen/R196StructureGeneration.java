@@ -198,9 +198,8 @@ public final class R196StructureGeneration {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         // Existing saves have authoritative completed-crafting statistics, unlike a player's current inventory.
         int bits = 0;
-        for (var item : BuiltInRegistries.ITEM) {
-            int crafted = craftingConditions(new ItemStack(item));
-            if (crafted != 0 && player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0) bits |= crafted;
+        for (var stat : Stats.ITEM_CRAFTED) {
+            if (player.getStats().getValue(stat) > 0) bits |= craftingConditions(new ItemStack(stat.getValue()));
         }
         var portal = player.server.getAdvancements().get(MiteAchievements.catalog().get("portal").id());
         if (player.level().dimension().equals(MiteWorldDimensions.UNDERWORLD)

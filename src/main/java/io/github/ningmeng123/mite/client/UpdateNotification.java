@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -37,7 +38,9 @@ public final class UpdateNotification {
             if (container.isEmpty()) continue;
             var info = container.get().getModInfo();
             String installed = info.getVersion().toString();
-            var check = checks.asMap().computeIfAbsent(project, key -> key.check(installed).exceptionally(error -> {
+            // Creating the HTTP client and TLS context on the first join must also be off the render thread.
+            var check = checks.asMap().computeIfAbsent(project, key -> CompletableFuture.completedFuture(installed)
+                    .thenComposeAsync(key::check, Util.nonCriticalIoPool()).exceptionally(error -> {
                 Mite.LOGGER.debug("Could not check CurseForge for {} updates", key.modId, error);
                 return Optional.empty();
             }));
