@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.commands.SeedCommand;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -19,6 +20,20 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class PlayerStatusCommandGameTests {
     private PlayerStatusCommandGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void integratedSeedQueryRequiresCheatPermission(GameTestHelper helper) throws CommandSyntaxException {
+        var dispatcher = new CommandDispatcher<CommandSourceStack>();
+        SeedCommand.register(dispatcher, false); // Vanilla integrated-server registration.
+        var source = helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        var survival = source.withPermission(0);
+        assertRejected(helper, dispatcher, "seed", survival);
+        helper.assertFalse(dispatcher.getSmartUsage(dispatcher.getRoot(), survival).containsKey(dispatcher.getRoot().getChild("seed")),
+                "The public command list hides seed");
+        helper.assertValueEqual(dispatcher.execute("seed", source.withPermission(2)), (int) source.getLevel().getSeed(),
+                "Enabling cheat permission restores the native seed query");
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void publicDayUsesTheOverworldDisplayDateAcrossMidnight(GameTestHelper helper) throws CommandSyntaxException {
