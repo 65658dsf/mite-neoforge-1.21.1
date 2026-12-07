@@ -70,7 +70,7 @@ public final class AquaticSpawningGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void nativeFishPassRequiresBlueNightAndKeepsItsOwnCap(GameTestHelper helper) {
+    public static void nativeFishReplenishOnOrdinaryNightsAndKeepTheirOwnCap(GameTestHelper helper) {
         try (FishPool pool = new FishPool(helper); var preset = new SpawnPreset(true)) {
             for (int index = 0; index < 5; index++) pool.occupant(EntityType.SQUID);
             var state = pool.state();
@@ -79,15 +79,10 @@ public final class AquaticSpawningGameTests {
             pool.clock.setGameTime(401L);
             pool.level.setDayTime(18000L);
             pool.level.getRandom().setSeed(59473812L);
-            for (int attempt = 0; attempt < 512; attempt++)
-                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
-            helper.assertValueEqual(pool.fishJoins(), 0, "Fish do not replenish on an ordinary night");
-            pool.level.setDayTime(127L * 24000 + 18000);
-            pool.level.getRandom().setSeed(59473812L);
             for (int attempt = 0; attempt < 512 && pool.fishJoins() == 0; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
             helper.assertTrue(pool.fishJoins() > 0,
-                    "The real chunk spawning entrypoint creates fish at a non-400-tick game time despite five squid");
+                    "Fish replenish on an ordinary night, between periodic ticks and despite five squid");
             helper.assertValueEqual(state.getMobCategoryCounts().getInt(MobCategory.WATER_AMBIENT), pool.fishJoins(),
                     "Native after-spawn callbacks debit the fish category for the actual new entities");
             helper.assertTrue(pool.joined.stream().allMatch(mob -> mob.getType().getCategory() == MobCategory.WATER_AMBIENT),
@@ -118,7 +113,7 @@ public final class AquaticSpawningGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void lunarGateOnlyAppliesToNaturalAnimalReplenishment(GameTestHelper helper) {
+    public static void lunarGateOnlyAppliesToNaturalLandAnimalReplenishment(GameTestHelper helper) {
         var level = helper.getLevel();
         long previous = level.getDayTime();
         long blueDate = 127L * 24000;
@@ -131,8 +126,8 @@ public final class AquaticSpawningGameTests {
                         var mob = type.create(level);
                         mob.moveTo(helper.absolutePos(new BlockPos(1, 2, 1)), 0, 0);
                         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(mob.blockPosition()), reason, null);
-                        boolean restricted = reason == MobSpawnType.NATURAL && time != blueDate + 18000
-                                && type != EntityType.SQUID && type != EntityType.GLOW_SQUID;
+                        boolean landAnimal = type == EntityType.PIG || type == EntityType.RABBIT || type == EntityType.CAT;
+                        boolean restricted = landAnimal && reason == MobSpawnType.NATURAL && time != blueDate + 18000;
                         helper.assertValueEqual(mob.isSpawnCancelled(), restricted, type + " at " + time + " from " + reason);
                     }
                 }

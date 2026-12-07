@@ -51,7 +51,6 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.ambient.Bat;
-import net.minecraft.world.entity.animal.Squid;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Blaze;
@@ -495,9 +494,7 @@ public final class R196MobSpawning {
     }
 
     private static boolean restrictNaturalAnimal(Mob mob, ServerLevel level) {
-        Category group = category(mob);
-        return (group == Category.ANIMAL || group == Category.AQUATIC)
-                && !(mob instanceof Squid) && !daylightHostile(mob) && !blueMoonNight(level);
+        return category(mob) == Category.ANIMAL && !daylightHostile(mob) && !blueMoonNight(level);
     }
 
     private static void naturalAnimalPosition(MobSpawnEvent.PositionCheck event) {
