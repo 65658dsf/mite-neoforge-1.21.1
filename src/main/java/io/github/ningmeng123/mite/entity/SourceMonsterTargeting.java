@@ -5,6 +5,7 @@ import io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat;
 import io.github.ningmeng123.mite.curse.WitchCursing;
 import io.github.ningmeng123.mite.mixin.SourceMonsterLivingAccess;
 import io.github.ningmeng123.mite.rules.R196MobRules;
+import io.github.ningmeng123.mite.rules.SourceFireballRules;
 import io.github.ningmeng123.mite.worldgen.R196MobSpawning;
 import io.github.ningmeng123.mite.worldgen.R196OutdoorChecks;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -58,6 +60,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
@@ -167,7 +171,7 @@ public final class SourceMonsterTargeting {
                 : canSee(mob, target, ignoreLeaves);
     }
 
-    static boolean suitable(PathfinderMob owner, LivingEntity target) {
+    static boolean suitable(Mob owner, LivingEntity target) {
         if (target == owner || target.isRemoved() || target.level() != owner.level() || !target.isAlive()
                 || !owner.canAttack(target) || owner.isAlliedTo(target)
                 || !owner.isWithinRestriction(target.blockPosition())) return false;
@@ -186,42 +190,64 @@ public final class SourceMonsterTargeting {
         try { mob.setTarget(target); } finally { GOAL_CHANGE.set(previous); }
     }
 
-    /** New accepted player damage may interrupt an existing goal, without replacing brain or anger policies. */
+    /** Source goals may target a living mount on behalf of its rider. */
+    @Nullable
+    public static Player lockedPlayer(Mob mob) {
+        LivingEntity target = mob.getTarget();
+        if (target == null || !target.isAlive()) return null;
+        Player player = target instanceof Player direct ? direct
+                : target.getFirstPassenger() instanceof Player rider ? rider : null;
+        return player != null && (mob instanceof R196Bat || MonsterHunting.monster(mob)) && suitable(mob, player) ? player : null;
+    }
+
+    public static boolean displacesPlayer(Mob mob, @Nullable LivingEntity candidate) {
+        if (candidate == null || candidate == mob.getTarget()) return false;
+        Player player = lockedPlayer(mob);
+        return player != null && candidate != player && candidate != mountedTarget(player);
+    }
+
+    /** Only an accepted hit can interrupt pursuit of another player. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void hurtByPlayer(LivingDamageEvent.Post event) {
-        if (!(event.getNewDamage() > 0F) || event.getEntity().level().isClientSide
-                || !(event.getEntity() instanceof PathfinderMob mob) || !mob.isAlive()
-                || !MonsterHunting.monster(mob) || mob instanceof NeutralMob
-                || mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)
-                || mob.targetSelector.getAvailableGoals().stream().noneMatch(w -> w.getGoal() instanceof Revenge || w.getGoal() instanceof HurtByTargetGoal)
-                || !(event.getSource().getEntity() instanceof Player player) || mob.getTarget() == null
-                || !validPlayerThreat(mob, player)) return;
+        if (!(event.getNewDamage() > 0F) || !(event.getSource().getEntity() instanceof Player player)
+                || !(event.getEntity() instanceof Mob mob) || mob.level().isClientSide || !mob.isAlive()
+                || mob.getTarget() == null) return;
         LivingEntity previous = mob.getTarget();
-        if (previous != player) mob.setTarget(player);
-        // Target listeners can cancel or replace the request. Only the actual player assignment earns protection.
-        LivingEntity accepted = mob.getTarget();
-        if (accepted != previous) {
+        Player locked = lockedPlayer(mob);
+        if (locked == player || previous == player) return;
+        if (locked == null && !hasRetaliationGoal(mob)) return;
+        if (!validPlayerThreat(mob, player)) return;
+        if (mob.getBrain().isMemoryValue(MemoryModuleType.ATTACK_TARGET, previous)) {
+            var change = CommonHooks.onLivingChangeTarget(mob, player, LivingChangeTargetEvent.LivingTargetType.BEHAVIOR_TARGET);
+            if (change.isCanceled()) return;
+            var brain = mob.getBrain();
+            LivingEntity accepted = change.getNewAboutToBeSetTarget();
+            if (previous == accepted) return;
+            long remaining = brain.getTimeUntilExpiry(MemoryModuleType.ATTACK_TARGET);
+            if (accepted == null) brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
+            else brain.setMemoryWithExpiry(MemoryModuleType.ATTACK_TARGET, accepted, remaining);
+            brain.eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        } else {
+            mob.setTarget(player);
+        }
+        if (mob.getTarget() != previous) {
             mob.getNavigation().stop();
             BetterMobCombat.cancel(mob);
         }
-        if (accepted == player) ((SourceMonsterTargetMemory)mob).mite$recentPlayerThreat(player.getUUID(), mob.level().getGameTime() + 100L);
     }
 
-    private static boolean validPlayerThreat(PathfinderMob mob, Player player) {
-        return player.level() == mob.level() && suitable(mob, player)
-                && mob.distanceToSqr(player) <= Math.pow(effectiveRange(mob), 2D)
-                && (R196MonsterAi.managed(mob) ? targetVisible(mob, player, false) : mob.hasLineOfSight(player));
+    private static boolean hasRetaliationGoal(Mob mob) {
+        return mob instanceof PathfinderMob && MonsterHunting.monster(mob) && !(mob instanceof NeutralMob)
+                && !mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)
+                && mob.targetSelector.getAvailableGoals().stream().anyMatch(w -> w.getGoal() instanceof Revenge || w.getGoal() instanceof HurtByTargetGoal);
     }
 
-    private static boolean keepsRecentPlayerThreat(PathfinderMob mob, @Nullable LivingEntity target) {
-        var memory = (SourceMonsterTargetMemory)mob;
-        if (memory.mite$recentPlayerThreat() == null) return false;
-        if (!(target instanceof Player player) || !memory.mite$recentPlayerThreat().equals(target.getUUID())
-                || mob.level().getGameTime() >= memory.mite$recentPlayerThreatUntil() || !suitable(mob, player)) {
-            memory.mite$recentPlayerThreat(null, 0L);
-            return false;
-        }
-        return true;
+    private static boolean validPlayerThreat(Mob mob, Player player) {
+        if (!suitable(mob, player)) return false;
+        double range = mob instanceof Ghast ? SourceFireballRules.GHAST_TARGET_RANGE
+                : mob instanceof R196Bat ? 32D : effectiveRange(mob);
+        return mob.distanceToSqr(player) <= range * range && (mob instanceof PathfinderMob walker && R196MonsterAi.managed(walker)
+                ? targetVisible(mob, player, false) : mob.hasLineOfSight(player));
     }
 
     private abstract static class SourceTarget extends Goal {
@@ -253,7 +279,13 @@ public final class SourceMonsterTargeting {
             }
             return true;
         }
-        @Override public void stop() { previous = mob.getTarget(); setGoalTarget(mob, null); target = null; }
+        @Override public void stop() {
+            previous = mob.getTarget();
+            var memory = (SourceMonsterTargetMemory)mob;
+            if (memory.mite$retarget() == previous) memory.mite$retarget(null);
+            setGoalTarget(mob, null);
+            target = null;
+        }
         boolean requiresInitialSight(LivingEntity candidate) { return checksSight(mob, candidate, sight); }
         boolean initiallySuitable(LivingEntity candidate) {
             if (!suitable(mob, candidate) || requiresInitialSight(candidate) && !targetVisible(mob, candidate, previous == candidate)) return false;
@@ -308,6 +340,12 @@ public final class SourceMonsterTargeting {
         @Override public boolean canUse() {
             if (type != Player.class && !MonsterHunting.active(mob.level())) return false;
             var memory = (SourceMonsterTargetMemory)mob;
+            if (lockedPlayer(mob) != null) {
+                if (type != Player.class) return false;
+                target = mob.getTarget();
+                memory.mite$retarget(null);
+                return true;
+            }
             LivingEntity queued = memory.mite$retarget();
             memory.mite$retarget(null);
             if (queued != null && suitable(mob, queued)) { target = queued; return true; }
@@ -316,7 +354,7 @@ public final class SourceMonsterTargeting {
             return target != null;
         }
         @Override public boolean canContinueToUse() {
-            return (type == Player.class || MonsterHunting.active(mob.level())) && super.canContinueToUse();
+            return (type == Player.class || lockedPlayer(mob) != null || MonsterHunting.active(mob.level())) && super.canContinueToUse();
         }
         @Override public void start() {
             target = mountedTarget(target); super.start();
@@ -324,7 +362,7 @@ public final class SourceMonsterTargeting {
         }
         @Override public void tick() {
             target = mob.getTarget();
-            if (!keepsRecentPlayerThreat(mob, mob.getTarget()) && mob.getRandom().nextInt(40) == 0) {
+            if (lockedPlayer(mob) == null && mob.getRandom().nextInt(40) == 0) {
                 LivingEntity candidate = nearest();
                 if (candidate != null && candidate != target && targetVisible(mob, candidate, false)) {
                     stop(); target = candidate; start(); return;
@@ -345,7 +383,7 @@ public final class SourceMonsterTargeting {
         @Override public boolean canUse() {
             if (mob.getLastHurtByMobTimestamp() == timestamp) return false;
             target = mob.getLastHurtByMob();
-            return target != null && initiallySuitable(target);
+            return target != null && !displacesPlayer(mob, target) && initiallySuitable(target);
         }
         @Override public void start() {
             MonsterHunting.forget(mob);
@@ -374,7 +412,6 @@ public final class SourceMonsterTargeting {
 
     @SubscribeEvent public static void beforeTick(EntityTickEvent.Pre event) {
         if (event.getEntity() instanceof Mob mob) {
-            if (mob instanceof PathfinderMob pathfinder) keepsRecentPlayerThreat(pathfinder, mob.getTarget());
             MonsterHunting.stopExpired(mob);
             restorePendingTarget(mob);
         }

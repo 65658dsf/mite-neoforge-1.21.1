@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mixin;
 
 import io.github.ningmeng123.mite.entity.MonsterHunting;
+import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.warden.Warden;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class WardenPreyTargetMixin {
     @Inject(method = "setAttackTarget", at = @At("HEAD"), cancellable = true)
     private void mite$bloodNightPrey(LivingEntity target, CallbackInfo ci) {
-        if (!MonsterHunting.mayAttackPrey((Warden)(Object)this, target)) ci.cancel();
+        Warden warden = (Warden)(Object)this;
+        if (SourceMonsterTargeting.displacesPlayer(warden, target) || !MonsterHunting.mayAttackPrey(warden, target)) ci.cancel();
     }
 
     @Inject(method = "setAttackTarget", at = @At("TAIL"))

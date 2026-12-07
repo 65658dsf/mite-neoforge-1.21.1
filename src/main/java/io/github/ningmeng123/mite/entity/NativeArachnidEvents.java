@@ -51,13 +51,14 @@ public final class NativeArachnidEvents {
     /** Source on.bl searches players every ten offset ticks, then has a 1% chance to look for a visible chicken. */
     public static void acquireTarget(Spider spider) {
         LivingEntity old=spider.getTarget();
-        if (old!=null && !old.isAlive()) spider.setTarget(null);
+        if (old != null && (!old.isAlive() || old instanceof Player player && (!SourceMonsterTargeting.suitable(spider, player)
+                || spider.distanceToSqr(player) > Math.pow(SourceMonsterTargeting.effectiveRange(spider), 2D)))) spider.setTarget(null);
         if (spider.getTarget()!=null || peacefulHere(spider)) return;
         double range=Math.min(24D,spider.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE));
         if (MobCombat.ticksWithOffset(spider)%10==0) {
             Player nearest=null; double distance=range*range;
             for (Player player:spider.level().players()) {
-                if (player.isAlive() && !player.isCreative() && !player.isSpectator() && spider.distanceToSqr(player)<distance) {
+                if (SourceMonsterTargeting.suitable(spider, player) && spider.distanceToSqr(player)<distance) {
                     nearest=player; distance=spider.distanceToSqr(player);
                 }
             }

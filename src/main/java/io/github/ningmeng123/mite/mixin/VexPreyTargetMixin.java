@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mixin;
 
 import io.github.ningmeng123.mite.entity.MonsterHunting;
+import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.monster.Vex;
@@ -18,7 +19,8 @@ public abstract class VexPreyTargetMixin extends TargetGoal {
     private void mite$bloodNightOwnerPrey(CallbackInfoReturnable<Boolean> cir) {
         Vex vex = (Vex)mob;
         Mob owner = vex.getOwner();
-        if (owner != null && owner.getTarget() != null && !MonsterHunting.mayAttackPrey(vex, owner.getTarget()))
+        if (owner != null && owner.getTarget() != null && (SourceMonsterTargeting.displacesPlayer(vex, owner.getTarget())
+                || !MonsterHunting.mayAttackPrey(vex, owner.getTarget())))
             cir.setReturnValue(false);
     }
 

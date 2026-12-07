@@ -140,13 +140,14 @@ public final class NativeFireballAttacks {
             Player nearest = null;
             double best = Double.MAX_VALUE;
             for (Player player : ghast.level().players()) {
-                if (!player.isAlive() || player.isCreative() || player.isSpectator() || player.getAbilities().invulnerable) continue;
+                if (!SourceMonsterTargeting.suitable(ghast, player)) continue;
                 double range = SourceFireballRules.GHAST_TARGET_RANGE;
                 if (player.isCrouching()) range *= .8F;
                 if (player.isInvisible()) range *= .7F * Math.max(.1F, player.getArmorCoverPercentage());
                 double distance = player.position().distanceToSqr(center(ghast));
-                if (distance < range * range && distance < best && SourceMonsterTargeting.canSee(ghast, player, false)) {
+                if (distance < range * range && (distance < best || player == current) && SourceMonsterTargeting.canSee(ghast, player, false)) {
                     nearest = player; best = distance;
+                    if (player == current) break;
                 }
             }
             ghast.setTarget(nearest);

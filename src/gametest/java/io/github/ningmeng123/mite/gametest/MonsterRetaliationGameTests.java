@@ -4,8 +4,9 @@ import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatBridge;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat;
 import io.github.ningmeng123.mite.entity.MobKind;
+import io.github.ningmeng123.mite.entity.NativeFireballAttacks;
+import io.github.ningmeng123.mite.entity.R196Bat;
 import io.github.ningmeng123.mite.entity.R196MonsterAi;
-import io.github.ningmeng123.mite.entity.SourceMonsterTargetMemory;
 import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.github.ningmeng123.mite.entity.SourceRangedAttackGoal;
 import io.github.ningmeng123.mite.registry.MiteMobs;
@@ -26,6 +27,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.monster.piglin.PiglinBrute;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
@@ -83,25 +87,89 @@ public final class MonsterRetaliationGameTests {
     }
 
     @GameTest(template="empty")
-    public static void creeperNearestRefreshCannotImmediatelyUndoAHitButItsProtectionExpires(GameTestHelper h) {
+    public static void creeperKeepsEachPlayerUntilAnotherHitsOrTheTargetBecomesInvalid(GameTestHelper h) {
         withFixture(h, f -> {
             var creeper = f.mob(EntityType.CREEPER);
-            creeper.setTarget(f.original);
+            f.original.setPos(creeper.position().add(.8D, 0D, 0D));
             creeper.getRandom().setSeed(1L); creeper.targetSelector.tick();
             h.assertTrue(creeper.getTarget() == f.original, "The source nearest goal starts with player A");
-            f.hit(creeper, f.attacker);
-            h.assertTrue(creeper.getTarget() == f.attacker, "A visible player B hit interrupts the creeper's higher-priority nearest goal");
-            f.original.setPos(creeper.position().add(.8D, 0D, 0D));
+            f.original.setPos(creeper.position().add(-5D, 0D, 0D));
             long refreshSeed = 0L;
             while (RandomSource.create(refreshSeed).nextInt(40) != 0) refreshSeed++;
-            for (int tick = 0; tick < 12; tick++) {
-                creeper.getRandom().setSeed(refreshSeed); creeper.targetSelector.tick();
-                h.assertTrue(creeper.getTarget() == f.attacker, "Even a forced nearest-refresh roll cannot undo a recent accepted hit");
-            }
-            var memory = (SourceMonsterTargetMemory)creeper;
-            memory.mite$recentPlayerThreat(f.attacker.getUUID(), h.getLevel().getGameTime());
             creeper.getRandom().setSeed(refreshSeed); creeper.targetSelector.tick();
-            h.assertTrue(creeper.getTarget() == f.original, "After expiry the original bounded nearest-refresh policy may select the closer visible player again");
+            h.assertTrue(creeper.getTarget() == f.original, "A closer player cannot steal a naturally acquired target");
+            f.hit(creeper, f.attacker);
+            h.assertTrue(creeper.getTarget() == f.attacker, "A real player hit interrupts the closer-player search");
+            f.original.setPos(creeper.position().add(.8D, 0D, 0D));
+            for (int tick = 0; tick < 120; tick++) {
+                creeper.getRandom().setSeed(refreshSeed); creeper.targetSelector.tick();
+                h.assertTrue(creeper.getTarget() == f.attacker, "Nearest-player refresh keeps the player who landed the hit");
+            }
+            f.attacker.setGameMode(GameType.SPECTATOR);
+            creeper.targetSelector.tick();
+            h.assertTrue(creeper.getTarget() == f.original, "A spectator releases the lock for the nearby survival player");
+        });
+    }
+
+    @GameTest(template="empty")
+    public static void flyingHuntersKeepTheirPlayerDuringPeriodicScans(GameTestHelper h) {
+        withFixture(h, f -> {
+            var ghast = EntityType.GHAST.create(h.getLevel());
+            var bat = (R196Bat)MiteMobs.type(MobKind.VAMPIRE_BAT).create(h.getLevel());
+            try {
+                for (Mob mob : List.of(ghast, bat)) {
+                    mob.moveTo(f.origin);
+                    mob.setNoAi(true);
+                    h.getLevel().addFreshEntity(mob);
+                    mob.setTarget(f.original);
+                }
+                var goal = new NativeFireballAttacks.GhastTarget(ghast);
+                goal.tick();
+                h.assertTrue(ghast.getTarget() == f.original && bat.closestVisiblePrey() == f.original,
+                        "The nearer player cannot steal either flying hunter's target");
+                f.hit(ghast, f.attacker);
+                f.hit(bat, f.attacker);
+                h.assertTrue(ghast.getTarget() == f.attacker && bat.getTarget() == f.attacker,
+                        "Both flying hunters switch to a player who lands a real hit");
+            } finally { ghast.discard(); bat.discard(); }
+        });
+    }
+
+    @GameTest(template="empty")
+    public static void monsterFriendlyFireCannotInterruptPlayerPursuit(GameTestHelper h) {
+        withFixture(h, f -> {
+            var shooter = f.mob(EntityType.SKELETON);
+            for (var type : List.of(EntityType.ZOMBIE, EntityType.VINDICATOR)) {
+                var mob = f.mob(type);
+                mob.setTarget(f.original);
+                mob.targetSelector.tick();
+                float health = mob.getHealth();
+                mob.hurt(mob.damageSources().mobAttack(shooter), 1F);
+                h.assertTrue(mob.getHealth() < health, "The monster really takes friendly fire");
+                f.selectorsKeep(mob, f.original, 12);
+            }
+        });
+    }
+
+    @GameTest(template="empty")
+    public static void brainMonstersKeepPlayersThroughFriendlyFireAndNearestPlayerUpdates(GameTestHelper h) {
+        withFixture(h, f -> {
+            var shooter = f.mob(EntityType.SKELETON);
+            for (var type : List.of(EntityType.ZOGLIN, EntityType.HOGLIN, EntityType.PIGLIN_BRUTE)) {
+                var mob = f.mob(type);
+                mob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, f.original);
+                mob.hurt(mob.damageSources().mobAttack(shooter), 1F);
+                h.assertTrue(mob.getTarget() == f.original, "Friendly fire keeps the current brain attack target: " + type);
+                if (mob instanceof PiglinBrute brute) {
+                    brute.getBrain().setMemory(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYER, f.attacker);
+                    brute.getBrain().setActiveActivityIfPossible(Activity.FIGHT);
+                    h.assertTrue(brute.getBrain().isActive(Activity.FIGHT), "The brute is actively fighting");
+                    brute.getBrain().tick(h.getLevel(), brute);
+                    h.assertTrue(brute.getTarget() == f.original, "A nearer eligible player cannot interrupt the fight");
+                }
+                f.hit(mob, f.attacker);
+                h.assertTrue(mob.getTarget() == f.attacker, "A fresh player hit replaces the brain attack target: " + type);
+            }
         });
     }
 
@@ -176,8 +244,6 @@ public final class MonsterRetaliationGameTests {
             NeoForge.EVENT_BUS.addListener(LivingChangeTargetEvent.class, cancel);
             try { f.hit(mob, f.attacker); f.selectorsKeep(mob, f.original, 3); }
             finally { NeoForge.EVENT_BUS.unregister(cancel); }
-            h.assertTrue(!f.attacker.getUUID().equals(((SourceMonsterTargetMemory)mob).mite$recentPlayerThreat()),
-                    "A canceled assignment cannot establish a protected player B target");
             ServerPlayer replacement = f.player(2D, 2D);
             Consumer<LivingChangeTargetEvent> redirect = event -> {
                 if (event.getEntity() == mob && event.getNewAboutToBeSetTarget() == f.attacker) event.setNewAboutToBeSetTarget(replacement);
@@ -187,8 +253,6 @@ public final class MonsterRetaliationGameTests {
                 f.hit(mob, f.attacker);
                 h.assertTrue(mob.getTarget() == replacement, "A listener's actual player C assignment is respected");
                 f.selectorsKeep(mob, replacement, 5);
-                h.assertTrue(!f.attacker.getUUID().equals(((SourceMonsterTargetMemory)mob).mite$recentPlayerThreat()),
-                        "Redirecting to C cannot leave B in protected threat memory");
             } finally { NeoForge.EVENT_BUS.unregister(redirect); }
         });
     }
@@ -266,11 +330,11 @@ public final class MonsterRetaliationGameTests {
             original.setPos(origin.add(-5D, 0D, 0D)); attacker.setPos(origin.add(1.5D, 0D, 0D));
             return mob;
         }
-        void attempt(PathfinderMob mob, Player player) {
+        void attempt(Mob mob, Player player) {
             mob.invulnerableTime = 0;
             mob.hurt(h.getLevel().damageSources().playerAttack(player), 1F);
         }
-        void hit(PathfinderMob mob, Player player) {
+        void hit(Mob mob, Player player) {
             float before = mob.getHealth(); attempt(mob, player);
             h.assertTrue(mob.getHealth() < before, "The real damage path must accept positive health damage before retaliation");
         }

@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.survival;
 
+import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.github.ningmeng123.mite.rules.R196SpawnRules;
 import io.github.ningmeng123.mite.worldgen.R196MobSpawning;
 import io.github.ningmeng123.mite.worldgen.R196SpawnQualification;
@@ -26,7 +27,7 @@ public final class SleepThreats {
         int distance=0;
         while(distance<64 && mobs.size()<16) {
             distance+=16;
-            mobs=level.getEntitiesOfClass(Mob.class,player.getBoundingBox().inflate(distance,distance/4D,distance),m->PlayerRest.hostile(m));
+            mobs=level.getEntitiesOfClass(Mob.class,player.getBoundingBox().inflate(distance,distance/4D,distance),m -> PlayerRest.hostile(m) && !SourceMonsterTargeting.displacesPlayer(m, player));
         }
         boolean[] tried=new boolean[mobs.size()];
         for(int attempt=0;attempt<Math.min(mobs.size(),16);attempt++) {

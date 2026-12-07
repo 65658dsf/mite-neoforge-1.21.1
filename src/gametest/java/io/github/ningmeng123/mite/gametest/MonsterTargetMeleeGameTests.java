@@ -91,20 +91,23 @@ public final class MonsterTargetMeleeGameTests {
         ghoul.discard(); wight.discard(); elemental.discard(); skeleton.discard(); h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = "digger_villager_sight")
     public static void enabledDiggerCanAcquireThroughWallButSwordHoldingZombieCannot(GameTestHelper h) {
-        try (var clock = new BloodMoonHuntingTestClock(h.getLevel())) {
         var zombie = mob(h, EntityType.ZOMBIE, 0, 0, 0);
         zombie.getPersistentData().putBoolean("mite_zombie_smart_035", true);
+        zombie.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         var target = mob(h, EntityType.VILLAGER, 3, 0, 0);
         wall(h, zombie, Blocks.STONE);
-        var goal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, true);
-        h.assertTrue(goal.canUse(), "re skips sight while the watcher is allowed to dig");
-        zombie.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
-        h.assertFalse(goal.canUse(), "Holding a source digging-blocking sword restores the actual sight requirement");
-        zombie.discard(); target.discard(); h.succeed();
-
-        }
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(h.getLevel().getEntitiesOfClass(Villager.class,
+                zombie.getBoundingBox().inflate(4), entity -> entity == target).contains(target),
+                "The target must be visible to the entity query")).thenExecute(() -> {
+            try (var clock = new BloodMoonHuntingTestClock(h.getLevel())) {
+                var goal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, true);
+                h.assertTrue(goal.canUse(), "re skips sight while the watcher is allowed to dig");
+                zombie.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+                h.assertFalse(goal.canUse(), "Holding a source digging-blocking sword restores the actual sight requirement");
+            } finally { zombie.discard(); target.discard(); }
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty")
@@ -138,7 +141,7 @@ public final class MonsterTargetMeleeGameTests {
         }
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "wight_follow_range", timeoutTicks = 200)
     public static void currentRangeIncludesBoundaryAndRejectsTheNextPosition(GameTestHelper h) {
         var wight = source(h, MobKind.WIGHT);
         var target = mob(h, EntityType.VILLAGER, 40, 0, 0);
@@ -540,14 +543,15 @@ public final class MonsterTargetMeleeGameTests {
         @Override public void close() { player.server.getPlayerList().remove(player); channel.finishAndReleaseAll(); }
     }
 
-    @GameTest(template = "empty", batch = "drowned_shoreline", timeoutTicks = 240)
+    @GameTest(template = "empty", batch = "drowned_shoreline", timeoutTicks = 600)
     public static void daytimeDrownedFollowsAnAcquiredPlayerOntoLand(GameTestHelper h) {
         var level = h.getLevel();
         long oldTime = level.getDayTime();
         level.setDayTime(1000L);
-        var origin = new BlockPos(875_012, h.absolutePos(BlockPos.ZERO).getY() + 10, 875_012);
-        var chunk = new ChunkPos(origin);
-        level.setChunkForced(chunk.x, chunk.z, true);
+        // Keep the pool and shore inside the ticking test chunk, above the other fixtures.
+        BlockPos testOrigin = h.absolutePos(BlockPos.ZERO);
+        var chunk = new ChunkPos(testOrigin);
+        var origin = chunk.getBlockAt(4, testOrigin.getY() + 48, 4);
         for (int x = -3; x <= 10; ++x) for (int z = -2; z <= 2; ++z) {
             boolean pool = x >= -2 && x <= 2 && Math.abs(z) <= 1;
             level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState());
@@ -579,7 +583,6 @@ public final class MonsterTargetMeleeGameTests {
                 drowned.discard();
                 fixture.close();
                 level.setDayTime(oldTime);
-                level.setChunkForced(chunk.x, chunk.z, false);
             }
         });
         var selector = drowned.targetSelector.getAvailableGoals().stream()

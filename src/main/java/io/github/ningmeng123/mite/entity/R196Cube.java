@@ -134,7 +134,8 @@ public final class R196Cube extends Slime implements R196Mob, CubeState {
         targetSelector.addGoal(1,new Goal() {
             private int lastHit;
             { setFlags(java.util.EnumSet.of(Flag.TARGET)); }
-            @Override public boolean canUse() { return getLastHurtByMob()!=null && getLastHurtByMob().isAlive() && getLastHurtByMobTimestamp()!=lastHit; }
+            @Override public boolean canUse() { return getLastHurtByMob()!=null && getLastHurtByMob().isAlive() && getLastHurtByMobTimestamp()!=lastHit
+                    && !SourceMonsterTargeting.displacesPlayer(R196Cube.this, getLastHurtByMob()); }
             @Override public void start() { lastHit=getLastHurtByMobTimestamp(); setTarget(getLastHurtByMob()); }
             @Override public boolean canContinueToUse() { return false; }
         });

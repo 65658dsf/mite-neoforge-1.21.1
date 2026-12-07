@@ -52,7 +52,7 @@ public final class R196Bat extends Bat implements R196Mob {
     public boolean preysUpon(LivingEntity entity) {
         if (!entity.isAlive()) return false;
         if (isVehicle() && (entity instanceof Villager || entity instanceof Animal)) return false;
-        if (entity instanceof Player player) return !player.isCreative() && !player.isSpectator();
+        if (entity instanceof Player player) return SourceMonsterTargeting.suitable(this, player);
         return MonsterHunting.active(level()) && feedCooldown <= 0 && (entity instanceof Villager || entity instanceof Animal
                 && !(entity instanceof R196Mob mob && mob.miteKind()==MobKind.HELLHOUND));
     }
@@ -83,8 +83,11 @@ public final class R196Bat extends Bat implements R196Mob {
     }
     /** Source abw.getClosestPrey(...,32,true,false) searches the box and requires sight, but not a path. */
     public LivingEntity closestVisiblePrey() {
+        var bounds = getBoundingBox().inflate(32);
+        if (getTarget() instanceof Player current && SourceMonsterTargeting.suitable(this, current)
+                && bounds.intersects(current.getBoundingBox()) && getSensing().hasLineOfSight(current)) return current;
         LivingEntity prey=null; double closest=Double.POSITIVE_INFINITY;
-        for(LivingEntity candidate:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(32),this::preysUpon)) {
+        for(LivingEntity candidate:level().getEntitiesOfClass(LivingEntity.class,bounds,this::preysUpon)) {
             double distance=distanceToSqr(candidate);
             if(candidate!=this && distance<closest && getSensing().hasLineOfSight(candidate)) { closest=distance; prey=candidate; }
         }
