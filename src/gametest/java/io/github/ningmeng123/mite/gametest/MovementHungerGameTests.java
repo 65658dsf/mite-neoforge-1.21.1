@@ -43,11 +43,11 @@ public final class MovementHungerGameTests {
         var channel=CHANNELS.remove(p);if(channel!=null)channel.finishAndReleaseAll();
     }
     @GameTest(template="empty")
-    public static void nativeWalkSprintCrouchAndJumpPayOnlyTheSourceMovementFee(GameTestHelper h) {
+    public static void nativeWalkSprintCrouchAndJumpPayTheirMovementFeeOnce(GameTestHelper h) {
         var p=player(h);
         try {
             p.checkMovementStatistics(1D,0D,0D);effort(h,p,.0115F,"Walking pays its source fee with the global 15% increase once");
-            p.setSprinting(true);p.checkMovementStatistics(1D,0D,0D);effort(h,p,.0575F,"Sprinting replaces the modern fee before the global 15% increase");
+            p.setSprinting(true);p.checkMovementStatistics(1D,0D,0D);effort(h,p,.02875F,"Sprinting pays the halved distance fee with the global 15% increase once");
             p.setSprinting(false);p.setShiftKeyDown(true);p.checkMovementStatistics(1D,0D,0D);effort(h,p,.0115F,"Crouching uses the increased ordinary walking cost");
             p.setShiftKeyDown(false);p.jumpFromGround();effort(h,p,0F,"Native jump statistic and motion do not add a modern-only fee");
             p.setOnGround(false);p.checkMovementStatistics(1D,1D,0D);effort(h,p,0F,"Falling and modern airborne movement keep their native zero fee");

@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** R196 source coefficients and branch priority, independent of modern movement statistics. @author NingMeng123 */
 class MovementHungerRulesTest {
-    @Test void walkingCrouchingAndSprintingSpendTheSourceCostPerRoundedMeter() {
+    @Test void walkingCrouchingAndSprintingSpendTheirCostPerRoundedMeter() {
         assertEquals(.01F, effort(1, 0, 0, false, false, false, true, false, false));
-        assertEquals(.05F, effort(1, 0, 0, false, false, false, true, false, true),1E-7F);
+        assertEquals(.025F, effort(1, 0, 0, false, false, false, true, false, true),1E-7F);
         assertEquals(0F, effort(.0049, 0, 0, false, false, false, true, false, false));
         assertEquals(.0001F, effort(.0051, 0, 0, false, false, false, true, false, false));
         assertEquals(0F, effort(1, 0, 0, false, false, false, true, true, true));

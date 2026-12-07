@@ -384,22 +384,25 @@ public final class NutritionGameTests {
     @GameTest(template = "empty")
     public static void survivalMicronutrientsDecayOncePerUpdateButCreativeDoesNot(GameTestHelper helper) {
         Player survival = player(helper);
-        NutritionState.set(survival, new NutritionState(1, 20, 12, 8, 8, 0));
+        NutritionState.set(survival, new NutritionState(1, 42, 23, 22, 30, 0));
         survival.setSprinting(false);
         survival.getFoodData().tick(survival);
-        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 19, 11, 7, 7, 0),
+        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 41, 22, 21, 29, 0),
                 "Walking consumes one of each micronutrient and recovers one resistance point per update");
         survival.setSprinting(true);
-        survival.getFoodData().tick(survival);
-        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 14, 6, 2, 6, 0),
-                "Sprinting consumes five of each micronutrient but still recovers only one resistance point");
+        helper.assertTrue(survival.isSprinting(), "Player is sprinting during the nutrient check");
+        for (int tick = 0; tick < 20; tick++) {
+            survival.getFoodData().tick(survival);
+        }
+        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 21, 2, 1, 9, 0),
+                "Twenty sprint ticks consume twenty of each micronutrient and recover twenty resistance points");
         survival.setSprinting(false);
         survival.getFoodData().tick(survival);
-        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 13, 5, 1, 5, 0),
-                "Stopping sprinting immediately restores ordinary nutrient decay and preserves mild resistance");
+        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 20, 1, 0, 8, 0),
+                "Stopping sprinting preserves the same nutrient and resistance rates");
         survival.setSprinting(true);
         survival.getFoodData().tick(survival);
-        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 8, 0, 0, 4, 0),
+        helper.assertValueEqual(NutritionState.get(survival), new NutritionState(1, 19, 0, 0, 7, 0),
                 "Sprinting clamps depleted nutrients to zero without accelerating resistance recovery");
         Player creative = helper.makeMockPlayer(GameType.CREATIVE);
         NutritionState unchanged = new NutritionState(1, 2, 1, 0, 2, 0);

@@ -17,6 +17,6 @@
   "rowing": "abs(nativeForwardInput)*.01F each server Boat.tick; only controlling player",
   "liquid_upward_input_additional_cost": 0.01,
   "liquid_upward_input": {"payload": "boolean only", "keepalive_client_ticks": 10, "expiry_server_ticks": 40, "maximum_charges_per_server_tick": 1, "requires": ["server-verified water or lava immersion", "held input", "alive survival player", "not passenger"], "clear": ["release", "logout", "dimension change", "respawn"]},
-  "modern_adaptations": ["retain all native movement and statistics", "replace six native movement exhaustion calls", "remove two modern-only ground-jump exhaustion calls", "native forward input replaces client-reported boat hunger", "server validates liquid-jump intent instead of accepting a hunger number"],
+  "modern_adaptations": ["halve the ground sprint distance cost to .025F per meter before the global exhaustion multiplier", "retain all native movement and statistics", "replace six native movement exhaustion calls", "remove two modern-only ground-jump exhaustion calls", "native forward input replaces client-reported boat hunger", "server validates liquid-jump intent instead of accepting a hunger number"],
   "existing_food_reserve_order_unchanged": true
 }

@@ -106,7 +106,7 @@ public abstract class FoodDataMixin implements DualFoodData {
         lastFoodLevel = foodLevel;
         NutritionState state = NutritionState.get(player);
         if (!player.isCreative()) {
-            state = state.tick(player.isSprinting());
+            state = state.tick();
             NutritionState.set(player,state);
         }
         if (!player.getAbilities().invulnerable && !player.isCreative()) {
