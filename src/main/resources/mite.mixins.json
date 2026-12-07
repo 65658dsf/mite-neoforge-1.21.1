@@ -87,6 +87,8 @@
     "R196RandomEnchantmentsMixin",
     "SourceVillagerTradeLifecycleMixin",
     "VillagerReputationMixin",
+    "VillagerRestockAccess",
+    "VillagerRestockAccess$Stock",
     "AutoRestockGameModeMixin",
     "AutoRestockConsumptionMixin",
     "AutoRestockAttackMixin",
