@@ -157,7 +157,7 @@ public final class GameplayConfigExportGameTests {
             var localValues = currentValues();
             var local = MiteConfig.localSnapshot();
             var remote = new MiteConfig.Snapshot(Map.of("COPPER", 0D), 9D, 8D, 7D,
-                    9D, 6D, true, true, true, Map.of("minecraft:sharpness", 1), Set.of("missing_mod:remote_only"),
+                    9D, 6D, true, true, Map.of("minecraft:sharpness", 1), Set.of("missing_mod:remote_only"),
                     MonsterGrowthRules.DEFAULTS, Map.of("COPPER", 999D), Map.of("COPPER", .99D));
             MiteConfig.receiveServerSnapshot(remote);
             byte[] source = sourceBytes();
@@ -202,7 +202,6 @@ public final class GameplayConfigExportGameTests {
         MiteConfig.MONSTER_DAMAGE_BLOOD_MOON_FORMULA.set("base + reference * rate * days + 1");
         MiteConfig.WEAPON_REACH_MULTIPLIER.set(1.25D);
         MiteConfig.WEAPON_REACH_REDUCTION.set(.75D);
-        MiteConfig.HEIGHT_REACH_PENALTY.set(false);
         MiteConfig.UNDERWORLD_TRIALS.set(false);
         MiteConfig.OVERWORLD_TRIALS.set(false);
         MiteConfig.ENCHANTMENT_MAX_LEVELS.set(List.of("minecraft:sharpness=3", "missing_mod:preserved=11"));

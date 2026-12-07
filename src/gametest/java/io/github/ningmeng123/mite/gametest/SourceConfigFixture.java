@@ -13,7 +13,7 @@ final class SourceConfigFixture implements AutoCloseable {
         var disabled = new HashSet<>(source.disabled());
         if (enableBindingCurse) disabled.remove("minecraft:binding_curse");
         MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(source.ores(), source.growth(), source.healthGrowth(), source.damageGrowth(),
-                source.reachMultiplier(), source.reachReduction(), source.heightPenalty(), source.underworldTrials(), source.overworldTrials(),
+                source.reachMultiplier(), source.reachReduction(), source.underworldTrials(), source.overworldTrials(),
                 source.caps(), disabled, source.monsterSettings(), source.oreCandidates(), source.oreChances(),
                 source.overworldOreCandidates(), source.overworldOreChances(), source.overworldOres(), source.enchantmentChances(),
                 neutralSpawning ? Map.of() : source.monsterSpawnRates(), source.oreHeights(), source.overworldOreHeights(),

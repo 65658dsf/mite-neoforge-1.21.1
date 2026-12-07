@@ -152,7 +152,6 @@ public final class MiteConfigGameTests {
             var before = MiteConfig.localSnapshot();
             MiteConfig.UNDERWORLD_ORES.get(R196OreRules.Kind.DIAMOND).set(2.25D);
             MiteConfig.MONSTER_GROWTH.set(1.75D);
-            MiteConfig.HEIGHT_REACH_PENALTY.set(false);
             MiteConfig.ENCHANTMENT_MAX_LEVELS.set(List.of("minecraft:sharpness=2", "missing_mod:preserved=7"));
             MiteConfig.DISABLED_ENCHANTMENTS.set(List.of("minecraft:sharpness", "missing_mod:preserved"));
             helper.assertTrue(MiteConfig.localSnapshot() == before,
@@ -161,7 +160,6 @@ public final class MiteConfigGameTests {
             var published = MiteConfig.localSnapshot();
             close(helper, published.ores().get("DIAMOND"), 2.25D, "Published underworld diamond rate");
             close(helper, MiteConfig.monsterGrowthMultiplier(), 1.75D, "Published daily monster growth");
-            helper.assertFalse(published.heightPenalty(), "The same revision includes its combat flag");
             helper.assertValueEqual(published.caps().get("missing_mod:preserved"), 7,
                     "Temporarily absent registry entries retain their overrides");
 
@@ -183,7 +181,7 @@ public final class MiteConfigGameTests {
     public static void remoteSnapshotsOverrideRuntimeRulesAndDisconnectRestoresLocalSettings(GameTestHelper helper) {
         var local = MiteConfig.localSnapshot();
         var remote = new MiteConfig.Snapshot(Map.of("DIAMOND", 0D), 3D, 2D, 0.5D,
-                2D, 0.25D, false, false, true, Map.of("minecraft:sharpness", 2),
+                2D, 0.25D, false, true, Map.of("minecraft:sharpness", 2),
                 Set.of("minecraft:sharpness", "missing_mod:preserved"));
         try {
             MiteConfig.receiveServerSnapshot(remote);
@@ -197,7 +195,6 @@ public final class MiteConfigGameTests {
             close(helper, MiteConfig.monsterDamageGrowthMultiplier(), 0.5D, "Remote attack growth");
             close(helper, MiteConfig.weaponReachMultiplier(), 2D, "Remote melee reach multiplier");
             close(helper, MiteConfig.weaponReachReduction(), 0.25D, "Remote melee reach reduction");
-            helper.assertFalse(MiteConfig.heightReachPenaltyEnabled(), "Remote height adjustment flag");
             helper.assertFalse(MiteConfig.underworldTrialsEnabled(), "Remote underworld trial switch");
             helper.assertTrue(MiteConfig.overworldTrialsEnabled(), "Remote overworld trial switch");
             helper.assertValueEqual(MiteConfig.enchantmentMaxLevel("minecraft:sharpness", 5), 2, "Remote enchantment cap");
@@ -384,7 +381,6 @@ public final class MiteConfigGameTests {
             MiteConfig.MONSTER_DAMAGE_GROWTH.set(4D);
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(2D);
             MiteConfig.WEAPON_REACH_REDUCTION.set(0.25D);
-            MiteConfig.HEIGHT_REACH_PENALTY.set(true);
             MiteConfig.refreshEnchantmentRules();
             MonsterDayScaling.refresh(monster);
             close(helper, monster.getMaxHealth(), 20D, "Zero overall growth disables health growth in a real monster");
@@ -404,10 +400,7 @@ public final class MiteConfigGameTests {
             close(helper, SourcePlayerReach.meleeReach(player, monster), 2.75D,
                     "The real survival reach applies its configured multiplier and subtraction");
             player.setPos(player.getX(), player.getY() + 2.5D, player.getZ());
-            close(helper, SourcePlayerReach.meleeReach(player, monster), 4.75D, "Configured reach includes the enabled height adjustment");
-            MiteConfig.HEIGHT_REACH_PENALTY.set(false);
-            MiteConfig.refreshEnchantmentRules();
-            close(helper, SourcePlayerReach.meleeReach(player, monster), 2.75D, "Disabling height adjustment reaches the actual player calculation");
+            close(helper, SourcePlayerReach.meleeReach(player, monster), 2.75D, "Raised players retain their configured weapon reach");
             player.getAbilities().instabuild = true;
             close(helper, SourcePlayerReach.meleeReach(player, monster), 5D, "Creative reach retains its vanilla-style fixed range");
             monster.discard();
@@ -481,7 +474,6 @@ public final class MiteConfigGameTests {
             MiteConfig.MONSTER_DAMAGE_BLOOD_MOON_FORMULA.set(damageBloodMoonFormula);
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(original.reachMultiplier());
             MiteConfig.WEAPON_REACH_REDUCTION.set(original.reachReduction());
-            MiteConfig.HEIGHT_REACH_PENALTY.set(original.heightPenalty());
             MiteConfig.UNDERWORLD_TRIALS.set(original.underworldTrials());
             MiteConfig.OVERWORLD_TRIALS.set(original.overworldTrials());
             MiteConfig.ENCHANTMENT_MAX_LEVELS.set(caps);

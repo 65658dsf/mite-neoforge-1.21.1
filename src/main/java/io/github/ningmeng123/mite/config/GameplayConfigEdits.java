@@ -189,7 +189,6 @@ public final class GameplayConfigEdits {
         values.put("monsters.damage_growth_multiplier", MiteConfig.MONSTER_DAMAGE_GROWTH);
         values.put("combat.weapon_reach_multiplier", MiteConfig.WEAPON_REACH_MULTIPLIER);
         values.put("combat.weapon_reach_reduction", MiteConfig.WEAPON_REACH_REDUCTION);
-        values.put("combat.height_reach_penalty", MiteConfig.HEIGHT_REACH_PENALTY);
         values.put("combat.better_combat_damage_multiplier", MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER);
         values.put("combat.better_combat_attack_speed_multiplier", MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER);
         values.put("combat.better_combat_mobs", MiteConfig.BETTER_COMBAT_MOBS);

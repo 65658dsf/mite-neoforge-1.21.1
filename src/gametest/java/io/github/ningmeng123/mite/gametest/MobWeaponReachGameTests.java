@@ -48,7 +48,7 @@ public final class MobWeaponReachGameTests {
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void equippedWeaponCapsMatchTheActualSurvivalPlayerAfterConfigurationAndHeight(GameTestHelper helper) {
         for (double[] settings : new double[][]{{1D, 0D}, {.75D, .25D}, {1.5D, .25D}, {0D, 0D}, {1D, 16D}}) {
-            try (ReachSettings ignored = new ReachSettings(settings[0], settings[1], true);
+            try (ReachSettings ignored = new ReachSettings(settings[0], settings[1]);
                     Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
                 for (ItemStack weapon : List.of(new ItemStack(Items.IRON_SWORD),
                         new ItemStack(Items.IRON_AXE), new ItemStack(MiteTools.get("mite:iron_scythe")))) {
@@ -58,7 +58,7 @@ public final class MobWeaponReachGameTests {
                         fixture.target.setPos(fixture.attacker.position().add(0D, -height, 1D));
                         double playerReach = SourcePlayerReach.sourceMeleeReach(fixture.player, fixture.target);
                         double expected = Math.max(0D, playerReach - MobWeaponReach.MARGIN);
-                        close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()),
+                        close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target),
                                 expected, "The equipped survival player and mob use the same configuration and height before the fixed margin");
                     }
                 }
@@ -86,11 +86,11 @@ public final class MobWeaponReachGameTests {
             for (int index = 0; index < families.length; index++) weapons.add(new WeaponCap(new ItemStack(
                     io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat.weapon("copper", families[index])), caps[index]));
         }
-        try (ReachSettings ignored = new ReachSettings(1D, 0D, false);
+        try (ReachSettings ignored = new ReachSettings(1D, 0D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             for (var weapon : weapons) {
                 fixture.equip(weapon.stack());
-                close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()), weapon.cap(),
+                close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target), weapon.cap(),
                         "The balanced monster cap equals its literal weapon budget minus the fixed fifth of a block");
                 fixture.atDistance(weapon.cap() - .001D, 0D);
                 helper.assertTrue(MobWeaponReach.canReachFrom(fixture.attacker, fixture.target, fixture.attacker.position()),
@@ -113,14 +113,14 @@ public final class MobWeaponReachGameTests {
 
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void eyeToHitboxAndPlannedFeetRespectAdultBabyAndSpiderBodies(GameTestHelper helper) {
-        try (ReachSettings ignored = new ReachSettings(.75D, .25D, false)) {
+        try (ReachSettings ignored = new ReachSettings(.75D, .25D)) {
             for (EntityType<? extends Mob> type : List.of(EntityType.ZOMBIE, EntityType.SPIDER, EntityType.CAVE_SPIDER)) {
                 for (boolean baby : new boolean[]{false, true}) {
                     if (baby && type != EntityType.ZOMBIE) continue;
                     try (Fixture fixture = new Fixture(helper, type)) {
                         if (fixture.attacker instanceof Zombie zombie) zombie.setBaby(baby);
                         fixture.equip(new ItemStack(Items.IRON_SWORD));
-                        double limit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY());
+                        double limit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target);
                         fixture.atDistance(limit - .001D, 0D);
                         helper.assertTrue(MobWeaponReach.canReachFrom(fixture.attacker, fixture.target, fixture.attacker.position()),
                                 "The actual eye and target collision box admit the point just inside the cap: " + type + ", baby=" + baby);
@@ -143,12 +143,12 @@ public final class MobWeaponReachGameTests {
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void nativeArmedAttacksRecheckTheShorterCapAfterTheTargetRetreats(GameTestHelper helper) {
         // Keep the configured cap below native reach and above the fixture's vertical eye-to-box gap.
-        try (ReachSettings ignored = new ReachSettings(.75D, .5D, false)) {
+        try (ReachSettings ignored = new ReachSettings(.75D, .5D)) {
             for (EntityType<? extends Mob> type : List.of(EntityType.ZOMBIE, EntityType.VINDICATOR,
                     EntityType.PIGLIN, EntityType.CAVE_SPIDER)) {
                 try (Fixture fixture = new Fixture(helper, type)) {
                     fixture.equip(new ItemStack(Items.IRON_SWORD));
-                    double limit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY());
+                    double limit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target);
                     fixture.atDistance(limit - .3D, 0D);
                     helper.assertTrue(fixture.attacker.isWithinMeleeAttackRange(fixture.target),
                             "Native melee admits a genuinely close target before it moves: " + type);
@@ -169,7 +169,7 @@ public final class MobWeaponReachGameTests {
                 }
                 try (Fixture fixture = new Fixture(helper, type)) {
                     fixture.equip(new ItemStack(Items.IRON_SWORD));
-                    fixture.atDistance(MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()) - .3D, 0D);
+                    fixture.atDistance(MobWeaponReach.sourceLimit(fixture.attacker, fixture.target) - .3D, 0D);
                     helper.assertTrue(fixture.attacker.isWithinMeleeAttackRange(fixture.target)
                                     && MobWeaponReach.canReachFrom(fixture.attacker, fixture.target, fixture.attacker.position()),
                             "The approaching target satisfies both the original native or BC gate and the new cap: " + type);
@@ -187,7 +187,7 @@ public final class MobWeaponReachGameTests {
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void nativeSwordExtendsOnlyTheHorizontalHitboxGap(GameTestHelper helper) {
         try (var compatibility = new BetterCombatMobSettings(false);
-                ReachSettings ignored = new ReachSettings(1D, 0D, false);
+                ReachSettings ignored = new ReachSettings(1D, 0D);
                 Fixture fixture = new Fixture(helper, EntityType.VINDICATOR)) {
             var attacker = (PathfinderMob)fixture.attacker;
             Vec3 feet = attacker.position();
@@ -231,11 +231,11 @@ public final class MobWeaponReachGameTests {
 
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void directMobAttackDamageCannotBypassTheFinalDistanceCheck(GameTestHelper helper) {
-        try (ReachSettings ignored = new ReachSettings(.75D, .25D, false);
+        try (ReachSettings ignored = new ReachSettings(.75D, .25D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             fixture.equip(new ItemStack(Items.IRON_SWORD));
             Player victim = fixture.player;
-            double limit = MobWeaponReach.sourceLimit(fixture.attacker, victim, fixture.attacker.getY());
+            double limit = MobWeaponReach.sourceLimit(fixture.attacker, victim);
             fixture.atDistance(victim, limit + .05D, 0D);
             float before = victim.getHealth();
             helper.assertFalse(victim.hurt(fixture.attacker.damageSources().mobAttack(fixture.attacker), 4F),
@@ -253,7 +253,7 @@ public final class MobWeaponReachGameTests {
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void sourceGoalsUseTheWeaponBonusAndTheCapAtPlannedAttackPositions(GameTestHelper helper) {
         try (var compatibility = new BetterCombatMobSettings(false);
-                ReachSettings ignored = new ReachSettings(1.5D, 0D, false);
+                ReachSettings ignored = new ReachSettings(1.5D, 0D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             fixture.equip(new ItemStack(Items.IRON_SWORD));
             fixture.target.setPos(fixture.attacker.position().add(0D, 0D, 1.76D));
@@ -266,10 +266,10 @@ public final class MobWeaponReachGameTests {
                     "The source sword feet-distance limit admits 1.74 blocks");
         }
         try (var compatibility = new BetterCombatMobSettings(false);
-                ReachSettings ignored = new ReachSettings(.75D, .5D, false);
+                ReachSettings ignored = new ReachSettings(.75D, .5D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             fixture.equip(new ItemStack(Items.IRON_SWORD));
-            fixture.atDistance(MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()) + .05D, 0D);
+            fixture.atDistance(MobWeaponReach.sourceLimit(fixture.attacker, fixture.target) + .05D, 0D);
             PathfinderMob attacker = (PathfinderMob)fixture.attacker;
             helper.assertFalse(SourceMeleeGoal.canStrike(attacker, fixture.target),
                     "A tighter configured player cap rejects the target within the source sword feet distance");
@@ -294,25 +294,25 @@ public final class MobWeaponReachGameTests {
 
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void legacyToolRangeIsIgnoredWhileRealRangeComponentsStillContributeExactlyOnce(GameTestHelper helper) {
-        try (ReachSettings ignored = new ReachSettings(1D, 0D, false);
+        try (ReachSettings ignored = new ReachSettings(1D, 0D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             ItemStack original = new ItemStack(Items.IRON_SWORD);
             fixture.equip(original);
             double originalRange = MobWeaponReach.itemRange(fixture.attacker);
-            double originalLimit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY());
+            double originalLimit = MobWeaponReach.sourceLimit(fixture.attacker, fixture.target);
             fixture.equip(withRange(original, LEGACY_REACH, 8D));
             close(helper, MobWeaponReach.itemRange(fixture.attacker), originalRange,
                     "An obsolete saved mite:tool_reach component cannot add eight blocks to mob range");
             close(helper, MobWeaponReach.weaponBonus(fixture.attacker), .25D,
                     "The obsolete component leaves the sword's one-third reach bonus at .25 blocks");
-            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()), originalLimit,
+            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target), originalLimit,
                     "Legacy reach filtering happens before the player-relative cap");
             fixture.equip(withRange(original, ResourceLocation.fromNamespaceAndPath("mite", "mob_reach_component_test"), .5D));
             close(helper, MobWeaponReach.itemRange(fixture.attacker), originalRange + .5D,
                     "A real modern held-item range modifier is preserved exactly once");
             close(helper, MobWeaponReach.weaponBonus(fixture.attacker), 1.25D / 3D,
                     "The current component contributes one third of its real .5-block addition");
-            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()),
+            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target),
                     Math.max(0D, SourcePlayerReach.sourceMeleeReach(fixture.player, fixture.target) - MobWeaponReach.MARGIN),
                     "The same actual range component yields the same player base before the mob margin");
         }
@@ -321,11 +321,11 @@ public final class MobWeaponReachGameTests {
 
     @GameTest(template = "empty", templateNamespace = "mite_targeting")
     public static void zeroConfiguredReachRejectsEvenOverlappingArmedDamageButUnarmedBehaviorIsUnchanged(GameTestHelper helper) {
-        try (ReachSettings ignored = new ReachSettings(0D, 0D, false);
+        try (ReachSettings ignored = new ReachSettings(0D, 0D);
                 Fixture fixture = new Fixture(helper, EntityType.ZOMBIE)) {
             fixture.equip(new ItemStack(Items.IRON_SWORD));
             fixture.target.setPos(fixture.attacker.position());
-            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target, fixture.attacker.getY()), 0D,
+            close(helper, MobWeaponReach.sourceLimit(fixture.attacker, fixture.target), 0D,
                     "The configured player range and fixed margin clamp safely to zero");
             helper.assertFalse(MobWeaponReach.canReachFrom(fixture.attacker, fixture.target, fixture.attacker.position()),
                     "Zero permitted reach does not authorize an overlapping armed target");
@@ -445,19 +445,16 @@ public final class MobWeaponReachGameTests {
     private static final class ReachSettings implements AutoCloseable {
         private final double multiplier = MiteConfig.WEAPON_REACH_MULTIPLIER.get();
         private final double reduction = MiteConfig.WEAPON_REACH_REDUCTION.get();
-        private final boolean heightPenalty = MiteConfig.HEIGHT_REACH_PENALTY.get();
 
-        private ReachSettings(double multiplier, double reduction, boolean heightPenalty) {
+        private ReachSettings(double multiplier, double reduction) {
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(multiplier);
             MiteConfig.WEAPON_REACH_REDUCTION.set(reduction);
-            MiteConfig.HEIGHT_REACH_PENALTY.set(heightPenalty);
             MiteConfig.refreshEnchantmentRules();
         }
 
         @Override public void close() {
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(multiplier);
             MiteConfig.WEAPON_REACH_REDUCTION.set(reduction);
-            MiteConfig.HEIGHT_REACH_PENALTY.set(heightPenalty);
             MiteConfig.refreshEnchantmentRules();
         }
     }

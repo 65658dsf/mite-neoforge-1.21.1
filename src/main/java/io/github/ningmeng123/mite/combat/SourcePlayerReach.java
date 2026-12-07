@@ -130,7 +130,7 @@ public final class SourcePlayerReach {
                 MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction())
                 + ProgressionRules.meleeReachBonusForLevel(player == null ? 0 : player.experienceLevel);
     }
-    /** Preserve MITE's weapon, target-height and attribute limits for either attack system. */
+    /** Preserve MITE's weapon and attribute limits for either attack system. */
     public static double sourceMeleeReach(Player player, Entity target) {
         ItemStack weapon = BetterCombatPlayerReach.attackingWeapon(player);
         double base = baseMeleeReach(weapon, BetterCombatPlayerReach.rangeAttribute(player, LEGACY_TOOL_REACH),
@@ -138,21 +138,21 @@ public final class SourcePlayerReach {
         if (!player.getAbilities().instabuild && (!Double.isFinite(base)
                 || base <= 0D && SimplySwordsCompat.definition(weapon) != null)) return 0D;
         return SourcePlayerCombatRules.meleeReach(player.getAbilities().instabuild,
-                player.getY() - target.getY(), base - 1.5D, target instanceof AbstractHurtingProjectile, 0D,
-                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction(),
-                MiteConfig.heightReachPenaltyEnabled()) + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel);
+                base, target instanceof AbstractHurtingProjectile,
+                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction()) + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel);
     }
     /** Keep the historical ray while allowing configured long weapons to be selected on the client. */
     public static double selectionRange(Player player) {
         Double weaponReach = BetterCombatPlayerReach.reach(player);
-        if (weaponReach != null) return Math.max(16D, weaponReach);
+        if (weaponReach != null) return Math.max(16D, weaponReach * Math.sqrt(2D));
         if (player.getAbilities().instabuild) return 16D;
         double base = baseMeleeReach(player.getMainHandItem(), BetterCombatPlayerReach.rangeAttribute(player, LEGACY_TOOL_REACH),
                 usesBetterCombat(player));
-        return Math.max(16D, SourcePlayerCombatRules.meleeReach(player.getAbilities().instabuild,
-                2.5D, base - 1.5D, true, 0D,
-                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction(), MiteConfig.heightReachPenaltyEnabled())
-                + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel));
+        double reach = SourcePlayerCombatRules.meleeReach(false, base, true,
+                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction())
+                + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel);
+        // A ray to the cylindrical boundary can span a full reach along both axes.
+        return Math.max(16D, reach * Math.sqrt(2D));
     }
     public static double interactionReach(Player player, Entity target) {
         // Source yc.getReachBonus(entity) is zero for every active item. Modern offhand follows the same rule.
@@ -196,7 +196,15 @@ public final class SourcePlayerReach {
             if (weaponHit != null) return weaponHit;
         }
         double reach = melee ? meleeReach(player, target) : interactionReach(player, target);
-        return (!melee || reach > 0D) && player.getEyePosition(partialTick).distanceToSqr(point) <= reach * reach;
+        Vec3 eye = player.getEyePosition(partialTick);
+        return melee ? withinMeleeReach(eye, point, reach) : eye.distanceToSqr(point) <= reach * reach;
+    }
+    public static boolean withinMeleeReach(Vec3 origin, Vec3 point, double reach) {
+        return reach > 0D && meleeDistanceSquared(point.subtract(origin)) <= reach * reach;
+    }
+    /** Horizontal radius and vertical separation each get the full weapon reach. */
+    public static double meleeDistanceSquared(Vec3 offset) {
+        return Math.max(offset.horizontalDistanceSqr(), offset.y * offset.y);
     }
     public static boolean canInteractAt(Player player, Entity target, Vec3 relative) {
         if (!finite(relative)) return false;

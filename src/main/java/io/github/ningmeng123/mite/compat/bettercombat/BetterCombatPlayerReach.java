@@ -77,10 +77,10 @@ public final class BetterCombatPlayerReach {
         double sourceRange = SourcePlayerReach.sourceMeleeReach(player, target);
         Vec3 eye = player.getEyePosition();
         Vec3 sourcePoint = SourcePlayerReach.closestPoint(target.getBoundingBox().inflate(target.getPickRadius()), eye);
-        if (sourceRange <= 0D || eye.distanceToSqr(sourcePoint) > sourceRange * sourceRange) return false;
+        if (!SourcePlayerReach.withinMeleeReach(eye, sourcePoint, sourceRange)) return false;
         Vec3 origin = origin(player);
         Vec3 nearest = SourcePlayerReach.closestPoint(target.getBoundingBox(), origin);
-        return origin.distanceToSqr(nearest) <= range * range;
+        return SourcePlayerReach.withinMeleeReach(origin, nearest, range);
     }
 
     /** Matches TargetFinder.getInitialTracingPoint, including crouching and age scaling. */

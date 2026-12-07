@@ -56,7 +56,7 @@ public final class MiteConfig {
     public static final ModConfigSpec.DoubleValue WEAPON_REACH_MULTIPLIER, WEAPON_REACH_REDUCTION;
     public static final ModConfigSpec.DoubleValue BETTER_COMBAT_DAMAGE_MULTIPLIER, BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER;
     private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
-    public static final ModConfigSpec.BooleanValue HEIGHT_REACH_PENALTY, UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
+    public static final ModConfigSpec.BooleanValue UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
     public static final ModConfigSpec.BooleanValue BETTER_COMBAT_MOBS;
     public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_SHADERS;
@@ -204,7 +204,6 @@ public final class MiteConfig {
         builder.translation("mite.config.combat").push("combat");
         WEAPON_REACH_MULTIPLIER = number(builder, "weapon_reach_multiplier", 1D, 10D, "Multiplier of balanced melee reach before the fixed reduction. MITE and Simply Swords select separate family ranges according to Better Combat availability.");
         WEAPON_REACH_REDUCTION = number(builder, "weapon_reach_reduction", 0D, 16D, "Subtract this many blocks after multiplying survival melee reach. Minimum resulting reach is 0.");
-        HEIGHT_REACH_PENALTY = builder.translation("mite.config.height_reach_penalty").comment("Apply MITE target-height reach adjustments.").define("height_reach_penalty", true);
         BETTER_COMBAT_DAMAGE_MULTIPLIER = number(builder, "better_combat_damage_multiplier",
                 BundledGameplayDefaults.number("combat.better_combat_damage_multiplier", .8D), 10D,
                 "Damage multiplier for player melee attacks performed through Better Combat.");
@@ -547,7 +546,6 @@ public final class MiteConfig {
     public static double monsterDamageGrowthMultiplier() { return effectiveSnapshot().damageGrowth(); }
     public static double weaponReachMultiplier() { return effectiveSnapshot().reachMultiplier(); }
     public static double weaponReachReduction() { return effectiveSnapshot().reachReduction(); }
-    public static boolean heightReachPenaltyEnabled() { return effectiveSnapshot().heightPenalty(); }
     public static double betterCombatDamageMultiplier() { return effectiveSnapshot().betterCombatDamageMultiplier(); }
     public static double betterCombatAttackSpeedMultiplier() { return effectiveSnapshot().betterCombatAttackSpeedMultiplier(); }
     public static boolean betterCombatMobsEnabled() { return effectiveSnapshot().betterCombatMobs(); }
@@ -567,7 +565,7 @@ public final class MiteConfig {
 
     /** Immutable state is also used by the read-only remote settings browser. */
     public record Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-            double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+            double reachMultiplier, double reachReduction, boolean underworldTrials,
             boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
             MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
             Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
@@ -603,7 +601,7 @@ public final class MiteConfig {
                 betterCombatAttackSpeedMultiplier = BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault();
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
@@ -612,14 +610,14 @@ public final class MiteConfig {
                 MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
                 boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights,
                 Double betterCombatDamageMultiplier) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, betterCombatMobs, netherOres,
                     netherOreHeights, betterCombatDamageMultiplier, null);
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
@@ -627,112 +625,112 @@ public final class MiteConfig {
                 Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
                 MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
                 boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, betterCombatMobs, netherOres,
                     netherOreHeights, null);
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
                 Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
                 MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights, boolean betterCombatMobs) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, betterCombatMobs, Map.of(), Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
                 Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
                 MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, false);
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
                 Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
                 MonsterSpawningSettings.Settings spawningSettings) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, spawningSettings, Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
                 Map<String, String> oreHeights, Map<String, String> overworldOreHeights) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
                     oreHeights, overworldOreHeights, MonsterSpawningSettings.DEFAULTS);
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates, Map.of(), Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
                 Map<String, Double> enchantmentChances) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, overworldOres, Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
                 Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
                     overworldOreCandidates, overworldOreChances, Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
                 MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances, Map.of(), Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
-                double reachMultiplier, double reachReduction, boolean heightPenalty, boolean underworldTrials,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
                 boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled) {
-            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction, heightPenalty,
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
                     underworldTrials, overworldTrials, caps, disabled, MonsterGrowthRules.DEFAULTS, Map.of(), Map.of());
         }
     }
@@ -795,7 +793,7 @@ public final class MiteConfig {
             damageMultiplier = local == null ? 1D : local.damageGrowth();
         }
         return new Snapshot(ores, overall, healthMultiplier, damageMultiplier,
-                value(WEAPON_REACH_MULTIPLIER), value(WEAPON_REACH_REDUCTION), value(HEIGHT_REACH_PENALTY),
+                value(WEAPON_REACH_MULTIPLIER), value(WEAPON_REACH_REDUCTION),
                 value(UNDERWORLD_TRIALS), value(OVERWORLD_TRIALS), caps, new HashSet<>(value(DISABLED_ENCHANTMENTS)), growth, candidates, chances,
                 surfaceCandidates, surfaceChances, surfaceMultipliers, enchantmentChances, spawnRates,
                 readHeights(UNDERWORLD_ORE_HEIGHTS, UNDERWORLD_DEEPSLATE_ORE_HEIGHTS),

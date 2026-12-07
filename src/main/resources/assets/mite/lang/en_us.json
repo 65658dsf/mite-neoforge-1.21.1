@@ -1414,8 +1414,6 @@
   "mite.config.weapon_reach_multiplier.tooltip": "MITE and Simply Swords select separate family ranges according to Better Combat availability, then apply this multiplier and the fixed reduction. Default multiplier 1.",
   "mite.config.weapon_reach_reduction": "Attack reach reduction (blocks)",
   "mite.config.weapon_reach_reduction.tooltip": "Subtract from multiplied melee reach, with a minimum of 0. Default 0. This setting does not change damage.",
-  "mite.config.height_reach_penalty": "Apply target-height reach adjustment",
-  "mite.config.height_reach_penalty.tooltip": "Use MITE target-height reach adjustments. Disable to ignore target height for melee reach. Also applies to Better Combat attacks.",
   "mite.config.structures": "Trial generation",
   "mite.config.structures.tooltip": "Controls new structure starts. Existing buildings remain. Disabled types are also excluded from locate.",
   "mite.config.underworld_trials": "Generate underworld trial dungeons",

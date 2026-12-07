@@ -1414,8 +1414,6 @@
   "mite.config.weapon_reach_multiplier.tooltip": "先按是否安装 Better Combat 选择对应的武器类型距离，再应用倍率及固定减少值。默认倍率 1。MITE 与简易刀剑共用此设置。",
   "mite.config.weapon_reach_reduction": "攻击距离减少（方块）",
   "mite.config.weapon_reach_reduction.tooltip": "从倍率计算后的近战距离中扣除，最低为 0。默认 0；该设置不改变伤害。",
-  "mite.config.height_reach_penalty": "启用高低差攻击距离修正",
-  "mite.config.height_reach_penalty.tooltip": "开启时使用 MITE 原有的高低差距离修正。关闭时不因目标高低改变近战距离。此设置同样适用于 Better Combat 攻击。",
   "mite.config.structures": "试炼地牢生成",
   "mite.config.structures.tooltip": "仅阻止新结构起点；已有建筑保留。关闭后定位命令也不返回该结构。",
   "mite.config.underworld_trials": "允许地底试炼地牢生成",

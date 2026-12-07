@@ -202,7 +202,7 @@ public final class GameplayConfigEditGameTests {
                     Map.entry("spawn_rates", "{\"rates\":{\"minecraft:zombie\":0},\"weights\":{\"minecraft:skeleton\":-1}}"),
                     Map.entry("spawning_rules", "{\"base_cap\":12.5}"),
                     Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":2,\"missing.option\":true}"),
-                    Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":2,\"combat.height_reach_penalty\":0}"),
+                    Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":2,\"structures.underworld_trials\":0}"),
                     Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":1e400}"),
                     Map.entry("gameplay", "{\"combat.better_combat_damage_multiplier\":-0.1}"),
                     Map.entry("gameplay", "{\"combat.better_combat_attack_speed_multiplier\":0}"),
@@ -233,7 +233,7 @@ public final class GameplayConfigEditGameTests {
             helper.assertValueEqual(MiteConfig.factorySnapshot().betterCombatAttackSpeedMultiplier(), 1D,
                     "The bundled Better Combat attack speed multiplier defaults to 100 percent");
             helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(
-                    "combat.weapon_reach_multiplier", 2.25D, "combat.height_reach_penalty", false,
+                    "combat.weapon_reach_multiplier", 2.25D, "structures.underworld_trials", false,
                     "combat.better_combat_damage_multiplier", .65D,
                     "combat.better_combat_attack_speed_multiplier", 1.2D,
                     "monsters.damage_growth_multiplier", 1.5D))) == null,
@@ -247,7 +247,7 @@ public final class GameplayConfigEditGameTests {
             helper.assertValueEqual(GameplayConfigEdits.gameplayValues().get("combat.better_combat_attack_speed_multiplier"), 1.2D,
                     "The remote editor receives the live attack speed multiplier");
             helper.assertValueEqual(MiteConfig.localSnapshot().damageGrowth(), 1.5D, "The server applies the edited attack growth multiplier");
-            helper.assertFalse(MiteConfig.heightReachPenaltyEnabled(), "The live boolean rule receives the server edit");
+            helper.assertFalse(MiteConfig.underworldTrialsEnabled(), "The live boolean rule receives the server edit");
             helper.assertValueEqual(MiteConfig.localSnapshot().spawningSettings(), oldSpawning, "A gameplay patch preserves unrelated dedicated settings");
             var disk = new TomlParser().parse(Files.readString(configPath()));
             helper.assertValueEqual(((Number)disk.get(List.of("combat", "weapon_reach_multiplier"))).doubleValue(), 2.25D,
@@ -256,7 +256,7 @@ public final class GameplayConfigEditGameTests {
                     "The Better Combat damage multiplier is saved to the dedicated server config");
             helper.assertValueEqual(((Number)disk.get(List.of("combat", "better_combat_attack_speed_multiplier"))).doubleValue(), 1.2D,
                     "The Better Combat attack speed multiplier is saved to the dedicated server config");
-            helper.assertValueEqual(disk.get(List.of("combat", "height_reach_penalty")), false, "Boolean values stay booleans on disk");
+            helper.assertValueEqual(disk.get(List.of("structures", "underworld_trials")), false, "Boolean values stay booleans on disk");
             var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
             try {
                 var snapshot = MiteConfig.localSnapshot();
@@ -456,7 +456,7 @@ public final class GameplayConfigEditGameTests {
         var request = new GameplayConfigEditPayload(417, "addon_spawning", "{\"day\":2,\"enabled\":false}");
         var result = new GameplayConfigEditResultPayload(417, false, "需要 OP 权限");
         var authoritative = new GameplayConfigPayload(MiteConfig.localSnapshot(),
-                Map.of("combat.weapon_reach_multiplier", 2.25D, "combat.height_reach_penalty", false),
+                Map.of("combat.weapon_reach_multiplier", 2.25D, "structures.underworld_trials", false),
                 Map.of("enabled", true, "day", 2, "count", 7000000000L, "rate", 1.25F));
         var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         try {

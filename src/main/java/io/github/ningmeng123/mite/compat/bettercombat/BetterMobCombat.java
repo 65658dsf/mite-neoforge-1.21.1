@@ -85,7 +85,7 @@ public final class BetterMobCombat {
         if (!MobWeaponReach.canReachFrom(mob, target, feet)) return false;
         Vec3 eye = feet.add(0, mob.getEyeHeight(), 0);
         Vec3 nearest = io.github.ningmeng123.mite.combat.SourcePlayerReach.closestPoint(target.getBoundingBox(), eye);
-        double reach = attack.reach(mob, target, feet.y);
+        double reach = attack.reach(mob, target);
         if (!Double.isFinite(reach) || reach <= 0D || eye.distanceToSqr(nearest) > reach * reach) return false;
         if (MobWeaponReach.applies(mob)) {
             double weaponLimit = Math.max(0D, BetterCombatBridge.playerEquivalentRange(mob, mob.getMainHandItem(), attack.rangeMultiplier()) - MobWeaponReach.MARGIN);

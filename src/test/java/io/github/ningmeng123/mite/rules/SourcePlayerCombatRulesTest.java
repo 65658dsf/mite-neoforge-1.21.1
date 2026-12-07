@@ -37,48 +37,22 @@ class SourcePlayerCombatRulesTest {
     @Test void distinctReachContextsAndTargetOverrides() {
         assertEquals(2.75D, SourcePlayerCombatRules.blockReach(false,0D));
         assertEquals(3.5D, SourcePlayerCombatRules.blockReach(false,.75D));
-        assertEquals(1.5D, SourcePlayerCombatRules.meleeReach(false,0,0,false));
-        assertEquals(2.25D, SourcePlayerCombatRules.meleeReach(false,0,.75,false));
-        assertEquals(4.25D, SourcePlayerCombatRules.meleeReach(false,0,.75,true));
         assertEquals(3.5D, SourcePlayerCombatRules.interactionReach(false,2.5,false));
         assertEquals(2.5D, SourcePlayerCombatRules.interactionReach(false,2.5,true));
-        assertEquals(5D, SourcePlayerCombatRules.meleeReach(true,20,100,true));
+        assertEquals(5D, SourcePlayerCombatRules.meleeReach(true,100D,true,1D,0D));
         assertEquals(5D, SourcePlayerCombatRules.blockReach(true,100D));
         assertEquals(5D, SourcePlayerCombatRules.interactionReach(true,-20,true));
     }
 
-    @Test void defaultReachSettingsPreserveHeightsWeaponsFireballsAndExternalAttributes() {
-        for (boolean creative : new boolean[]{false, true}) for (boolean fireball : new boolean[]{false, true})
-            for (double height : new double[]{-5D, -.5D, 0D, .5D, 5D})
-                for (double tool : new double[]{0D, .25D, .75D, 1D})
-                    for (double external : new double[]{-2D, 0D, 2D}) {
-                        double expected = creative ? 5D : Math.max(0D,
-                                SourcePlayerCombatRules.meleeReach(false, height, tool, fireball) + external);
-                        assertEquals(expected, SourcePlayerCombatRules.meleeReach(creative, height, tool, fireball,
-                                external, 1D, 0D, true), 1E-12);
-                    }
-    }
-
-    @Test void weaponReachScalesTheCompleteSurvivalRangeBeforeSubtractingBlocks() {
-        assertEquals(2.875D, SourcePlayerCombatRules.meleeReach(false, 0D, .75D, false,
-                0D, 1.5D, .5D, true));
-        assertEquals(1.875D, SourcePlayerCombatRules.meleeReach(false, 0D, .75D, false,
-                2D, .5D, .25D, true));
-        assertEquals(0D, SourcePlayerCombatRules.meleeReach(false, 0D, .75D, false,
-                0D, 0D, 0D, true));
-        assertEquals(0D, SourcePlayerCombatRules.meleeReach(false, 0D, .75D, false,
-                0D, 1D, 16D, true));
-        assertEquals(5D, SourcePlayerCombatRules.meleeReach(true, -5D, .75D, false,
-                2D, 0D, 16D, false));
-    }
-
-    @Test void heightAdjustmentCanBeDisabledWithoutRemovingToolOrProjectileBonuses() {
-        for (double height : new double[]{-5D, 0D, 5D}) {
-            assertEquals(2.25D, SourcePlayerCombatRules.meleeReach(false, height, .75D, false,
-                    0D, 1D, 0D, false));
-            assertEquals(4.25D, SourcePlayerCombatRules.meleeReach(false, height, .75D, true,
-                    0D, 1D, 0D, false));
-        }
+    @Test void meleeReachAppliesWeaponAndProjectileBonusesBeforeConfiguration() {
+        assertEquals(1.5D, SourcePlayerCombatRules.meleeReach(false, 1.5D, false, 1D, 0D));
+        assertEquals(2.25D, SourcePlayerCombatRules.meleeReach(false, 2.25D, false, 1D, 0D));
+        assertEquals(4.25D, SourcePlayerCombatRules.meleeReach(false, 2.25D, true, 1D, 0D));
+        assertEquals(5.875D, SourcePlayerCombatRules.meleeReach(false, 2.25D, true, 1.5D, .5D));
+        assertEquals(1.875D, SourcePlayerCombatRules.meleeReach(false, 4.25D, false, .5D, .25D));
+        assertEquals(0D, SourcePlayerCombatRules.meleeReach(false, 2.25D, false, 0D, 0D));
+        assertEquals(0D, SourcePlayerCombatRules.meleeReach(false, 2.25D, false, 1D, 16D));
+        assertEquals(5D, SourcePlayerCombatRules.meleeReach(true, 2.25D, true, 0D, 16D));
     }
 
     @Test void reachSettingsRejectNonfiniteAndNegativeValues() {

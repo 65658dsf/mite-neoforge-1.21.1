@@ -51,6 +51,9 @@ public final class BundledDefaultsGameTests {
             var legacy = new TomlParser().parse(text);
             var original = new TomlParser().parse(text);
             MiteConfig.SPEC.correct(legacy);
+            helper.assertTrue(original.contains("combat.height_reach_penalty"), "The legacy file includes the retired melee setting");
+            helper.assertFalse(legacy.contains("combat.height_reach_penalty"), "Loading the old file removes the retired melee setting");
+            original.remove("combat.height_reach_penalty");
             preserve(helper, original, legacy, List.of());
             helper.assertValueEqual(((Number)legacy.get("overworld_ores.coal")).doubleValue(), 2.8D, "Missing regular coal uses the latest requested default");
             helper.assertValueEqual(((Number)legacy.get("overworld_ores.deepslate_coal")).doubleValue(), 2.8D, "Missing deep coal uses the latest requested default");

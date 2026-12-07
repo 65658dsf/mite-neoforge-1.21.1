@@ -25,7 +25,7 @@ public final class BetterCombatMobConfigGameTests {
     @GameTest(template = "empty")
     public static void defaultAndLegacySnapshotsKeepMobCompatibilityDisabled(GameTestHelper helper) {
         helper.assertFalse(MiteConfig.BETTER_COMBAT_MOBS.getDefault(), "New installations default to original monster attacks");
-        var legacy = new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, true, Map.of(), Set.of());
+        var legacy = new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, Map.of(), Set.of());
         helper.assertFalse(legacy.betterCombatMobs(), "Existing Snapshot constructors retain the disabled default");
         try (var compatibility = new BetterCombatMobSettings(false)) {
             helper.assertFalse(MiteConfig.localSnapshot().betterCombatMobs(), "The local immutable publication includes the disabled flag");

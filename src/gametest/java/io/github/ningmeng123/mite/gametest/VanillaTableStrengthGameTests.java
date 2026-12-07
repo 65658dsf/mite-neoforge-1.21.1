@@ -245,7 +245,7 @@ public final class VanillaTableStrengthGameTests {
         private Settings() { set(Map.of(), Set.of()); }
         private void set(Map<String, Integer> caps, Set<String> disabled) {
             MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(base.ores(), base.growth(), base.healthGrowth(), base.damageGrowth(),
-                    base.reachMultiplier(), base.reachReduction(), base.heightPenalty(), base.underworldTrials(), base.overworldTrials(),
+                    base.reachMultiplier(), base.reachReduction(), base.underworldTrials(), base.overworldTrials(),
                     caps, disabled, base.monsterSettings(), base.oreCandidates(), base.oreChances(), base.overworldOreCandidates(),
                     base.overworldOreChances(), base.overworldOres(), Map.of()));
         }

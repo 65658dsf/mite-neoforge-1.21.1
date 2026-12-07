@@ -15,7 +15,7 @@ final class SpawnPreset implements AutoCloseable {
         var values = new HashMap<>(MonsterSpawningSettings.DEFAULTS.values());
         values.put(MonsterSpawningSettings.Option.REFERENCE_RULES.key(), reference ? 1D : 0D);
         MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(source.ores(), source.growth(), source.healthGrowth(), source.damageGrowth(),
-                source.reachMultiplier(), source.reachReduction(), source.heightPenalty(), source.underworldTrials(), source.overworldTrials(),
+                source.reachMultiplier(), source.reachReduction(), source.underworldTrials(), source.overworldTrials(),
                 source.caps(), source.disabled(), source.monsterSettings(), source.oreCandidates(), source.oreChances(),
                 source.overworldOreCandidates(), source.overworldOreChances(), source.overworldOres(), source.enchantmentChances(),
                 source.monsterSpawnRates(), source.oreHeights(), source.overworldOreHeights(),

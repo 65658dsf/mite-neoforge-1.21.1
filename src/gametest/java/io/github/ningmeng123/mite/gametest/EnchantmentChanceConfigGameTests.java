@@ -111,7 +111,7 @@ public final class EnchantmentChanceConfigGameTests {
 
     @GameTest(template = "empty", templateNamespace = "mite")
     public static void olderConstructorsAndPacketsRetainVanillaProbabilityDefaults(GameTestHelper helper) {
-        var legacy = new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, true, Map.of(), Set.of());
+        var legacy = new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, Map.of(), Set.of());
         helper.assertTrue(legacy.enchantmentChances().isEmpty(), "Old constructor signatures preserve vanilla probability defaults");
         var gson = new Gson();
         var json = gson.toJsonTree(snapshot(Map.of("minecraft:sharpness", 50D))).getAsJsonObject();
@@ -126,7 +126,7 @@ public final class EnchantmentChanceConfigGameTests {
     }
 
     private static MiteConfig.Snapshot snapshot(Map<String, Double> chances) {
-        return new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, true, Map.of(), Set.of(),
+        return new MiteConfig.Snapshot(Map.of(), 1D, 1D, 1D, 1D, 0D, true, true, Map.of(), Set.of(),
                 MonsterGrowthRules.DEFAULTS, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), chances);
     }
 

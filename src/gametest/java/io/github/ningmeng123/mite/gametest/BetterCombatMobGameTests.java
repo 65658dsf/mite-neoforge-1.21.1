@@ -775,7 +775,7 @@ public final class BetterCombatMobGameTests {
             double expectedMobReach = 1.5D + expectedBonus;
             h.assertTrue(Math.abs(MobWeaponReach.weaponBonus(attacker) - expectedBonus) < .000001D,
                     "The mob receives one third of the weapon's reach bonus: " + id);
-            h.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target, attacker.getY()) - (expectedPlayerReach - .2D)) < .000001D,
+            h.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target) - (expectedPlayerReach - .2D)) < .000001D,
                     "The separate player-equivalent cap still includes the fixed margin: " + id);
             h.assertTrue(Math.abs(profile.reach(attacker, target) - expectedMobReach) < .000001D,
                     "The weapon profile allows the one-third bonus above the melee base: " + id);
@@ -930,7 +930,7 @@ public final class BetterCombatMobGameTests {
                 helper.assertTrue(Math.abs(profile.range() - 1.8D) < .000001D, "Native profile data retains the actual short-move multiplier");
                 helper.assertTrue(Math.abs(BetterCombatBridge.playerEquivalentRange(attacker, attacker.getMainHandItem(), profile.rangeMultiplier()) - 1.3D) < .000001D,
                         "The half-block configured reduction follows the actual move multiplier before the monster margin");
-                helper.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target, attacker.getY()) - 1.55D) < .000001D,
+                helper.assertTrue(Math.abs(MobWeaponReach.sourceLimit(attacker, target) - 1.55D) < .000001D,
                         "The source 2.25-block sword minus .5 reduction and .2 monster margin is 1.55, still wider than this short move");
                 helper.assertTrue(Math.abs(profile.reach(attacker, target) - 1.55D) < .000001D,
                         "The configured source cap remains smaller than the 1.75-block mob allowance");

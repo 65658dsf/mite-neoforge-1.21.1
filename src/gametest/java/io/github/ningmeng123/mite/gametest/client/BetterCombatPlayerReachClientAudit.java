@@ -234,12 +234,17 @@ public final class BetterCombatPlayerReachClientAudit {
             report.add("fixture_audit_position", vector(player.position()));
             report.addProperty("fixture_player_chunk_loaded", mc.level.hasChunkAt(player.blockPosition()));
             scale(player, 1D);
-            settings(savedSettings, 1D, 0D, true);
+            settings(savedSettings, 1D, 0D);
             equip(player, new ItemStack(Items.IRON_SWORD));
             if (!BetterCombatBridge.enabled()) {
+                equip(player, new ItemStack(io.github.ningmeng123.mite.registry.MiteTools.get("mite:copper_sword")));
                 nativeCase(mc, "without_bettercombat_in_range", 2.15D, true);
                 nativeCase(mc, "without_bettercombat_outside_mite_boundary", 2.35D, false);
                 nativeCase(mc, "without_bettercombat_outside_mite", 2.45D, false);
+                for (double vertical : new double[]{-1D, 0D, 1D}) {
+                    nativeAimedCase(mc, 2.24D, vertical, true);
+                    nativeAimedCase(mc, 2.26D, vertical, false);
+                }
                 report.addProperty("optional_bettercombat_classes_resolved", false);
                 return;
             }
@@ -257,8 +262,13 @@ public final class BetterCombatPlayerReachClientAudit {
             sample(mc, "sword_outside_mite_boundary", sword, 2.4D, 0D, 2.25D, false);
             sample(mc, "sword_keeps_legacy_boundary", sword, 2.2D, 0D, 2.25D, true);
             sample(mc, "sword_outside_native_bettercombat_range", sword, 3.2D, 0D, 2.25D, false);
-            sample(mc, "raised_target_keeps_mite_height_penalty", sword, 1.7D, 1.25D, 1.875D, true);
-            sample(mc, "raised_target_outside_mite_height_limit", sword, 2D, 1.25D, 1.875D, false);
+            sample(mc, "raised_target_keeps_level_reach", sword, 2.2D, 1.25D, 2.25D, true);
+            sample(mc, "raised_target_outside_horizontal_limit", sword, 2.4D, 1.25D, 2.25D, false);
+            player.setXRot(-45F); player.xRotO = -45F;
+            double shoulder = BetterCombatPlayerReach.origin(player).y - player.getY();
+            sample(mc, "diagonal_up_sword_inside", sword, 2.2D, shoulder + 2.2D, 2.25D, true);
+            sample(mc, "diagonal_up_sword_outside", sword, 2.3D, shoulder + 2.2D, 2.25D, false);
+            player.setXRot(0F); player.xRotO = 0F;
             for (int yaw : new int[] {0, 90, 180, 270, 45, 135}) {
                 player.setYRot(yaw); player.yRotO = yaw; player.setOldPosAndRot();
                 sample(mc, "sword_yaw_" + yaw + "_inside_mite_range", sword, 2.1D, 0D, 2.25D, true);
@@ -289,32 +299,32 @@ public final class BetterCombatPlayerReachClientAudit {
             dualWieldCases(mc);
             equip(player, new ItemStack(Items.IRON_SWORD));
             sword = attack(player);
-            settings(savedSettings, 4D, 0D, true);
+            settings(savedSettings, 4D, 0D);
             near(BetterCombatPlayerReach.reach(player), 12D, "The native BC range still receives the configured multiplier");
             // With raw range 3, the unmodified initial candidate box reaches only 7.3 blocks forward.
             // A null cursor prevents the direct-target exception from hiding a stale broad-phase radius.
             sample(mc, "multiplier_expands_initial_candidate_search", sword, 8.8D, 0D, 9D, true);
             sample(mc, "multiplied_range_keeps_mite_upper_bound", sword, 9.2D, 0D, 9D, false);
 
-            settings(savedSettings, 1.5D, 1D, false);
+            settings(savedSettings, 1.5D, 1D);
             scale(player, 2D);
             double alignedY = api().origin(player).y - player.getY() - .5D;
             near(BetterCombatPlayerReach.reach(player), 8D, "BC scale precedes the configured multiplier and reduction");
             // BC keeps (3 * 2) * 1.5 - 1 = 8, while the source cap remains 2.25 * 1.5 - 1.
-            // Align both origins within the target box and disable height adjustment to isolate scale.
+            // Align both origins within the target box to isolate scale.
             sample(mc, "scale_preserves_source_cap_after_multiplier_and_reduction", sword, 2.2D, alignedY, 2.375D, true);
             sample(mc, "scaled_bettercombat_range_cannot_exceed_source_cap", sword, 2.6D, alignedY, 2.375D, false);
 
-            settings(savedSettings, 1D, 0D, false);
+            settings(savedSettings, 1D, 0D);
             scale(player, .5D);
             near(BetterCombatPlayerReach.reach(player), 1.5D, "Smaller BC scale retains the native shorter range");
             sample(mc, "smaller_bettercombat_scale_keeps_native_limit", sword, 1.3D, 0D, 1.5D, true);
             sample(mc, "source_cap_does_not_bypass_smaller_native_range", sword, 1.8D, 0D, 1.5D, false);
 
             scale(player, 1D);
-            settings(savedSettings, 1D, 16D, true);
+            settings(savedSettings, 1D, 16D);
             sample(mc, "reduction_clamps_range_to_zero", sword, .5D, 0D, 0D, false);
-            settings(savedSettings, 0D, 0D, true);
+            settings(savedSettings, 0D, 0D);
             sample(mc, "zero_multiplier_has_no_candidate_or_melee_hit", sword, .5D, 0D, 0D, false);
             report.addProperty("native_targetfinder_invoked", true);
             report.addProperty("null_cursor_used_for_every_candidate_search", true);
@@ -369,11 +379,11 @@ public final class BetterCombatPlayerReachClientAudit {
         }
 
         equip(player, glaiveStack);
-        settings(base, 1.5D, .25D, true);
+        settings(base, 1.5D, .25D);
         glaive = attack(player);
         sample(mc, "simplyswords_declared_range_receives_multiplier_then_reduction", glaive, 4.8D, 0D, 5D, true);
         sample(mc, "simplyswords_configured_range_still_has_a_boundary", glaive, 5.2D, 0D, 5D, false);
-        settings(base, 1D, 0D, true);
+        settings(base, 1D, 0D);
 
         // An explicit interaction-range component replaces BC's +.5 glaive metadata bonus.
         // The source guard must consume the same resulting attribute, not add either bonus again.
@@ -473,6 +483,21 @@ public final class BetterCombatPlayerReachClientAudit {
         }
     }
 
+    private static void nativeAimedCase(Minecraft mc, double horizontal, double vertical, boolean expectedHit) {
+        var player = mc.player;
+        player.setXRot((float)-Math.toDegrees(Math.atan2(vertical, horizontal)));
+        player.setOldPosAndRot();
+        Mob target = target(mc, player, horizontal, player.getEyeHeight() + vertical - .9D);
+        try {
+            mc.gameRenderer.pick(1F);
+            boolean hit = mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult aimed
+                    && aimed.getEntity() == target && SourcePlayerReach.canTargetMelee(player, aimed, 1F);
+            check(hit == expectedHit, "Copper sword crosshair at horizontal=" + horizontal + ", vertical=" + vertical);
+        } finally {
+            mc.level.removeEntity(target.getId(), Entity.RemovalReason.DISCARDED);
+        }
+    }
+
     private static void nativeCase(Minecraft mc, String name, double faceDistance, boolean expectedHit) {
         Mob target = target(mc, mc.player, faceDistance, 0D);
         try {
@@ -500,7 +525,6 @@ public final class BetterCombatPlayerReachClientAudit {
         fact.addProperty("player_yaw", player.getYRot());
         fact.addProperty("mite_multiplier", MiteConfig.weaponReachMultiplier());
         fact.addProperty("mite_reduction", MiteConfig.weaponReachReduction());
-        fact.addProperty("source_height_adjustment_setting", MiteConfig.heightReachPenaltyEnabled());
         fact.addProperty("actual_guard_range", reach);
         fact.addProperty("expected_guard_range", expectedRange);
         fact.addProperty("expected_hit", expectedHit);
@@ -754,9 +778,9 @@ public final class BetterCombatPlayerReachClientAudit {
         player.refreshDimensions();
     }
 
-    private static void settings(MiteConfig.Snapshot base, double multiplier, double reduction, boolean heightAdjustment) {
+    private static void settings(MiteConfig.Snapshot base, double multiplier, double reduction) {
         MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(base.ores(), base.growth(), base.healthGrowth(),
-                base.damageGrowth(), multiplier, reduction, heightAdjustment, base.underworldTrials(), base.overworldTrials(),
+                base.damageGrowth(), multiplier, reduction, base.underworldTrials(), base.overworldTrials(),
                 base.caps(), base.disabled(), base.monsterSettings(), base.oreCandidates(), base.oreChances()));
     }
 

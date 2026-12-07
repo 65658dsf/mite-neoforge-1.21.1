@@ -373,7 +373,7 @@ public final class MonsterSpawnConfigGameTests {
 
     private static MiteConfig.Snapshot withRates(MiteConfig.Snapshot source, Map<String, Double> rates) {
         return new MiteConfig.Snapshot(source.ores(), source.growth(), source.healthGrowth(), source.damageGrowth(),
-                source.reachMultiplier(), source.reachReduction(), source.heightPenalty(), source.underworldTrials(), source.overworldTrials(),
+                source.reachMultiplier(), source.reachReduction(), source.underworldTrials(), source.overworldTrials(),
                 source.caps(), source.disabled(), source.monsterSettings(), source.oreCandidates(), source.oreChances(),
                 source.overworldOreCandidates(), source.overworldOreChances(), source.overworldOres(), source.enchantmentChances(), rates);
     }

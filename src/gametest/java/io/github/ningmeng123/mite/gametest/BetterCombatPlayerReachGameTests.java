@@ -118,6 +118,34 @@ public final class BetterCombatPlayerReachGameTests {
     }
 
     @GameTest(template = "empty", batch = "bettercombat_player_reach")
+    public static void copperSwordReachesTheSameHorizontalBoundaryOnSlopes(GameTestHelper h) {
+        try (ReachSettings ignored = new ReachSettings(1D, 0D); Session session = session(h)) {
+            ServerPlayer player = session.player();
+            BetterCombatPlayerMode.setVanilla(player, true);
+            equip(player, new ItemStack(io.github.ningmeng123.mite.registry.MiteTools.get("mite:copper_sword")), ItemStack.EMPTY);
+            try (Target fixture = target(h, player, 2D, 0D)) {
+                Zombie target = fixture.entity();
+                double halfWidth = target.getBbWidth() * .5D + target.getPickRadius();
+                for (double vertical : new double[]{0D, 1D, -1D, 2.25D, -2.25D, 2.26D, -2.26D}) {
+                    double feet = player.getEyeY() + vertical + (vertical < 0D
+                            ? -target.getBbHeight() - target.getPickRadius() : target.getPickRadius());
+                    for (double horizontal : new double[]{2.25D, 2.26D}) {
+                        target.setPos(player.getX(), feet, player.getZ() + halfWidth + horizontal);
+                        target.setHealth(200F);
+                        boolean expected = horizontal <= 2.25D && Math.abs(vertical) <= 2.25D;
+                        String offset = " at horizontal=" + horizontal + ", vertical=" + vertical;
+                        h.assertValueEqual(SourcePlayerReach.canTargetMelee(player, aimedHit(player, target), 1F),
+                                expected, "Crosshair follows copper sword reach" + offset);
+                        vanillaAttack(player, target);
+                        h.assertValueEqual(target.getHealth() < 200F, expected, "Actual copper sword attack packet" + offset);
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "bettercombat_player_reach")
     public static void meleeTargetIndicatorsRequireTheAimedPointAndAClearBlockRay(GameTestHelper h) {
         try (ReachSettings ignored = new ReachSettings(1D, 0D); Session session = session(h)) {
             ServerPlayer player = session.player();
@@ -148,10 +176,8 @@ public final class BetterCombatPlayerReachGameTests {
         return new EntityHitResult(target, SourcePlayerReach.closestPoint(target.getBoundingBox().inflate(target.getPickRadius()), player.getEyePosition()));
     }
 
-    private static void positionSmallTarget(ServerPlayer player, net.minecraft.world.entity.Entity target, double distance) {
-        target.setPos(player.position());
-        double vertical = Math.max(0D, player.getEyeY() - target.getBoundingBox().maxY - target.getPickRadius());
-        double forward = Math.sqrt(distance * distance - vertical * vertical) + target.getBbWidth() * .5D + target.getPickRadius();
+    private static void positionSmallTarget(ServerPlayer player, net.minecraft.world.entity.Entity target, double horizontalDistance) {
+        double forward = horizontalDistance + target.getBbWidth() * .5D + target.getPickRadius();
         target.setPos(player.position().add(0D, 0D, forward));
     }
 
@@ -450,10 +476,10 @@ public final class BetterCombatPlayerReachGameTests {
                     double baseline = SourcePlayerReach.selectionRange(player);
                     h.assertTrue(baseline > 16D, "The fixture exercises a configured selection ray beyond its historical minimum");
                     PlayerExperience.setLevels(player, 10);
-                    h.assertTrue(Math.abs(SourcePlayerReach.selectionRange(player) - baseline - .1D) < .00001D,
+                    h.assertTrue(Math.abs(SourcePlayerReach.selectionRange(player) - baseline - .1D * Math.sqrt(2D)) < .00001D,
                             "Long target-selection rays include the level reward after configuration");
                     PlayerExperience.setLevels(player, 100);
-                    h.assertTrue(Math.abs(SourcePlayerReach.selectionRange(player) - baseline - 1D) < .00001D,
+                    h.assertTrue(Math.abs(SourcePlayerReach.selectionRange(player) - baseline - Math.sqrt(2D)) < .00001D,
                             "Long target-selection rays include the capped reward exactly once");
                 }
             } finally {
@@ -548,8 +574,6 @@ public final class BetterCombatPlayerReachGameTests {
     @GameTest(template = "empty", batch = "bettercombat_player_reach")
     public static void absentBetterCombatSharesConfiguredLengthWithTooltipSelectionAndMobs(GameTestHelper h) {
         if (BetterCombatBridge.enabled() || !SimplySwordsCompat.enabled()) { h.succeed(); return; }
-        boolean height = MiteConfig.HEIGHT_REACH_PENALTY.get();
-        MiteConfig.HEIGHT_REACH_PENALTY.set(true);
         try (ReachSettings ignored = new ReachSettings(1.5D, .25D); Session session = session(h)) {
             var spear = new ItemStack(SimplySwordsCompat.weapon("copper", "spear"));
             equip(session.player(), spear, ItemStack.EMPTY);
@@ -558,22 +582,19 @@ public final class BetterCombatPlayerReachGameTests {
                         "Weapon length receives the configured multiplier and then the reduction");
                 h.assertValueEqual(SourcePlayerReach.tooltipMeleeReach(spear), 4.25D, "The neutral-height tooltip reports the actual configured reach");
                 target.entity().setPos(target.entity().position().add(0D, -1.5D, 0D));
-                h.assertValueEqual(SourcePlayerReach.meleeReach(session.player(), target.entity()), 5D,
-                        "Height adjustment remains part of the same configured calculation");
+                h.assertValueEqual(SourcePlayerReach.meleeReach(session.player(), target.entity()), 4.25D,
+                        "Lowering the target keeps the configured weapon length");
                 target.entity().setItemInHand(InteractionHand.MAIN_HAND, spear.copy());
                 h.assertTrue(Math.abs(MobWeaponReach.sourceLimit(target.entity(),
-                        session.player(), session.player().getY()) - 4.05D) < .00001D,
+                        session.player()) - 4.05D) < .00001D,
                         "An armed monster uses the same weapon length before its existing .2-block margin");
                 h.assertTrue(Math.abs(MobWeaponReach.weaponBonus(target.entity()) - .5D) < .00001D,
                         "Standalone spear metadata gives the mob one third of the unconfigured 1.5-block weapon bonus");
             }
             MiteConfig.WEAPON_REACH_MULTIPLIER.set(10D);
             MiteConfig.refreshEnchantmentRules();
-            h.assertValueEqual(SourcePlayerReach.selectionRange(session.player()), 59.75D,
+            h.assertValueEqual(SourcePlayerReach.selectionRange(session.player()), 49.75D * Math.sqrt(2D),
                     "The client selection ray includes configured long weapons beyond the old 16-block ray");
-        } finally {
-            MiteConfig.HEIGHT_REACH_PENALTY.set(height);
-            MiteConfig.refreshEnchantmentRules();
         }
         h.succeed();
     }
@@ -646,7 +667,7 @@ public final class BetterCombatPlayerReachGameTests {
     }
 
     @GameTest(template = "empty", batch = "bettercombat_player_reach")
-    public static void realSwordRequestKeepsSourceCapAndHeightAdjustment(GameTestHelper h) {
+    public static void realSwordRequestKeepsSourceCapAtDifferentHeights(GameTestHelper h) {
         if (absent(h)) return;
         try (ReachSettings ignored = new ReachSettings(1D, 0D)) { Loaded.realSword(h); }
         h.succeed();
@@ -682,7 +703,7 @@ public final class BetterCombatPlayerReachGameTests {
     }
 
     @GameTest(template = "empty", batch = "bettercombat_player_reach")
-    public static void simplySwordsNativeBaseStillReceivesConfigurationAndHeightRules(GameTestHelper h) {
+    public static void simplySwordsNativeBaseKeepsConfiguredReachAcrossHeights(GameTestHelper h) {
         if (absent(h)) return;
         if (!SimplySwordsCompat.enabled()) { h.succeed(); return; }
         Loaded.simplySwordsConfiguredAndHeight(h);
@@ -820,17 +841,11 @@ public final class BetterCombatPlayerReachGameTests {
         double halfWidth = target.getBbWidth() * .5D + target.getPickRadius();
         double feetOffset = feetDifference == null
                 ? Math.max(0D, player.getEyeHeight() - target.getBbHeight() * .8D) : -feetDifference;
-        target.setPos(player.position().add(0D, feetOffset, 0D));
-        double verticalGap = Math.abs(player.getEyeY() - SourcePlayerReach.closestPoint(
-                target.getBoundingBox().inflate(target.getPickRadius()), player.getEyePosition()).y);
-        h.assertTrue(verticalGap <= hitboxDistance,
-                "The requested distance must contain the fixture's vertical separation");
-        double horizontalGap = Math.sqrt(Math.max(0D, hitboxDistance * hitboxDistance - verticalGap * verticalGap));
-        target.setPos(player.position().add(0D, feetOffset, horizontalGap + halfWidth));
-        double actual = player.getEyePosition().distanceTo(SourcePlayerReach.closestPoint(
-                target.getBoundingBox().inflate(target.getPickRadius()), player.getEyePosition()));
+        target.setPos(player.position().add(0D, feetOffset, hitboxDistance + halfWidth));
+        Vec3 nearest = SourcePlayerReach.closestPoint(target.getBoundingBox().inflate(target.getPickRadius()), player.getEyePosition());
+        double actual = nearest.subtract(player.getEyePosition()).horizontalDistance();
         h.assertTrue(Math.abs(actual - hitboxDistance) < .00001D,
-                "The fixture measures eyes to the target hitbox, independently of its center: " + actual);
+                "The fixture measures horizontal distance to the selected hitbox: " + actual);
         return new Target(target);
     }
 
@@ -1181,26 +1196,26 @@ public final class BetterCombatPlayerReachGameTests {
                     h.assertValueEqual(far.entity().getHealth(), 200F,
                             "A forged Better Combat request cannot hit outside the actual sword range");
                 }
-                try (Target downhillNear = target(h, player, 2.6D, 1.5D);
+                try (Target downhillNear = target(h, player, 2.25D, 1.5D);
                         Target downhillFar = target(h, player, 2.9D, 1.5D);
                         Target uphillNear = target(h, player, 1.6D, -1.5D);
-                        Target uphillFar = target(h, player, 2D, -1.5D)) {
-                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, downhillNear.entity()) - 2.75D) < .00001D,
-                            "The source cap retains the downhill height advantage");
-                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, uphillNear.entity()) - 1.75D) < .00001D,
-                            "The source cap retains the uphill height penalty");
+                        Target uphillFar = target(h, player, 2.5D, -1.5D)) {
+                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, downhillNear.entity()) - 2.25D) < .00001D,
+                            "The source cap retains level-ground sword reach downhill");
+                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, uphillNear.entity()) - 2.25D) < .00001D,
+                            "The source cap retains level-ground sword reach uphill");
                     request(player, downhillNear.entity(), 0);
                     h.assertTrue(downhillNear.entity().getHealth() < 200F,
                             "Better Combat retains the source downhill sword reach");
                     request(player, downhillFar.entity(), 0);
                     h.assertValueEqual(downhillFar.entity().getHealth(), 200F,
-                            "The downhill height bonus still has its source limit");
+                            "The downhill attack respects horizontal reach");
                     request(player, uphillNear.entity(), 0);
                     h.assertTrue(uphillNear.entity().getHealth() < 200F,
                             "Better Combat can hit inside the source uphill sword reach");
                     request(player, uphillFar.entity(), 0);
                     h.assertValueEqual(uphillFar.entity().getHealth(), 200F,
-                            "The native sword profile cannot bypass the source uphill penalty");
+                            "The native sword profile cannot bypass the horizontal reach limit");
                 }
                 try (Target target = target(h, player, 2.4D)) {
                     vanillaAttack(player, target.entity());
@@ -1277,19 +1292,19 @@ public final class BetterCombatPlayerReachGameTests {
                 equip(player, vibraniumWeapon(h, "glaive"), ItemStack.EMPTY);
                 try (Target uphill = target(h, player, 2.8D, -1.5D);
                         Target downhill = target(h, player, 3.3D, 1.5D)) {
-                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, uphill.entity()) - 3D) < .00001D,
-                            "The glaive retains the source half-block uphill penalty after its native base");
-                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, downhill.entity()) - 4D) < .00001D,
-                            "The glaive retains the source half-block downhill advantage after its native base");
+                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, uphill.entity()) - 3.5D) < .00001D,
+                            "The glaive uses its native base uphill");
+                    h.assertTrue(Math.abs(SourcePlayerReach.sourceMeleeReach(player, downhill.entity()) - 3.5D) < .00001D,
+                            "The glaive uses its native base downhill");
                     request(player, uphill.entity(), 0);
-                    h.assertTrue(uphill.entity().getHealth() < 200F, "The uphill glaive hits inside its three block source limit");
+                    h.assertTrue(uphill.entity().getHealth() < 200F, "The uphill glaive hits inside its 3.5-block range");
                     request(player, downhill.entity(), 0);
                     h.assertTrue(downhill.entity().getHealth() < 200F, "The downhill glaive hits within its native 3.5 block range");
                 }
-                requestAtDistance(h, player, 3.2D, -1.5D, false,
-                        "Native long-weapon data cannot bypass the source uphill penalty");
+                requestAtDistance(h, player, 3.2D, -1.5D, true,
+                        "The glaive retains its full range uphill");
                 requestAtDistance(h, player, 3.7D, 1.5D, false,
-                        "The downhill source advantage cannot bypass the glaive's actual native range");
+                        "The glaive respects its horizontal range downhill");
             }
         }
 

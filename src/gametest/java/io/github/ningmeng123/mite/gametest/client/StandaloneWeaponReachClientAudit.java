@@ -108,7 +108,7 @@ public final class StandaloneWeaponReachClientAudit implements DataProvider {
             // Datagen does not load COMMON config files. Use the same immutable in-memory
             // snapshot boundary as an authoritative server, without reading ConfigValue.get().
             MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(base.ores(), base.growth(), base.healthGrowth(),
-                    base.damageGrowth(), 1D, 0D, base.heightPenalty(), base.underworldTrials(), base.overworldTrials(),
+                    base.damageGrowth(), 1D, 0D, base.underworldTrials(), base.overworldTrials(),
                     base.caps(), base.disabled(), base.monsterSettings(), base.oreCandidates(), base.oreChances(),
                     base.overworldOreCandidates(), base.overworldOreChances(), base.overworldOres(), base.enchantmentChances(),
                     base.monsterSpawnRates(), base.oreHeights(), base.overworldOreHeights(), base.spawningSettings(),

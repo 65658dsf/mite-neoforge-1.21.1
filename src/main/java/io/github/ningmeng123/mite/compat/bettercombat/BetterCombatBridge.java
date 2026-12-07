@@ -65,16 +65,12 @@ public final class BetterCombatBridge {
             String hitbox, double itemRange, double rangeMultiplier) {
         /** The move's own reach may be shorter than the armed monster's attack range. */
         public double reach(Mob mob, Entity target) {
-            return reach(mob, target, mob.getY());
-        }
-
-        public double reach(Mob mob, Entity target, double feetY) {
-            double sourceReach = SourcePlayerCombatRules.meleeReach(false, feetY - target.getY(),
-                    SourcePlayerReach.baseMeleeReach(mob.getMainHandItem(), itemRange) - 1.5D, false, 0D,
-                    MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction(), MiteConfig.heightReachPenaltyEnabled());
+            double sourceReach = SourcePlayerCombatRules.meleeReach(false,
+                    SourcePlayerReach.baseMeleeReach(mob.getMainHandItem(), itemRange), false,
+                    MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction());
             double previousLimit = Math.max(0D, Math.min(range, sourceReach));
             return MobWeaponReach.applies(mob)
-                    ? Math.min(MobWeaponReach.sourceMeleeRange(mob), Math.min(previousLimit, MobWeaponReach.sourceLimit(mob, target, feetY)))
+                    ? Math.min(MobWeaponReach.sourceMeleeRange(mob), Math.min(previousLimit, MobWeaponReach.sourceLimit(mob, target)))
                     : previousLimit;
         }
 

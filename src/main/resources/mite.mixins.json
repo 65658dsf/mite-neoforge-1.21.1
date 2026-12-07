@@ -435,6 +435,7 @@
     "client.GearGrowthMiningMixin",
     "client.BetterCombatMobRendererMixin",
     "client.BetterCombatTargetRangeMixin",
+    "client.BetterCombatRadialFilterMixin",
     "client.DynamicCrosshairReachMixin",
     "client.BetterCombatCollisionMixin",
     "client.BetterCombatMobHeldItemMixin",

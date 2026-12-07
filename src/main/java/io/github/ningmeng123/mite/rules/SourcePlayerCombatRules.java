@@ -30,14 +30,9 @@ public final class SourcePlayerCombatRules {
     public static double blockReach(boolean creative, double effectiveToolBonus) {
         return creative ? 5D : 2.75D + effectiveToolBonus;
     }
-    public static double meleeReach(boolean creative, double feetDifference, double toolBonus, boolean fireball) {
-        return creative ? 5D : 1.5D + heightAdvantage(feetDifference) + toolBonus + (fireball ? 2D : 0D);
-    }
-    /** Configure the complete survival reach, including attributes supplied by another weapon mod. */
-    public static double meleeReach(boolean creative, double feetDifference, double toolBonus, boolean fireball,
-            double externalRange, double multiplier, double reduction, boolean heightAdjustment) {
-        return creative ? 5D : configuredWeaponReach(meleeReach(false, heightAdjustment ? feetDifference : 0D,
-                toolBonus, fireball) + externalRange, multiplier, reduction);
+    public static double meleeReach(boolean creative, double weaponReach, boolean fireball,
+            double multiplier, double reduction) {
+        return creative ? 5D : configuredWeaponReach(weaponReach + (fireball ? 2D : 0D), multiplier, reduction);
     }
     public static double configuredWeaponReach(double reach, double multiplier, double reduction) {
         if (!Double.isFinite(multiplier) || multiplier < 0D || !Double.isFinite(reduction) || reduction < 0D)

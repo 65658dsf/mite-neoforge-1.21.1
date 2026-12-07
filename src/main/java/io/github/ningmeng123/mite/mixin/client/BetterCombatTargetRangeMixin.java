@@ -1,10 +1,12 @@
 package io.github.ningmeng123.mite.mixin.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import net.bettercombat.client.collision.TargetFinder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +28,15 @@ public abstract class BetterCombatTargetRangeMixin {
             index = 2, require = 1)
     private static double mite$includeConfiguredTargets(double range, @Local(argsOnly = true) Player player) {
         return BetterCombatPlayerReach.searchRange(player, range);
+    }
+
+    @ModifyExpressionValue(method = "findAttackTargetResult", at = @At(value = "INVOKE",
+            target = "Lnet/bettercombat/client/collision/WeaponHitBoxes;createHitbox(Lnet/bettercombat/api/WeaponAttributes$HitBoxShape;DZ)Lnet/minecraft/world/phys/Vec3;"), require = 1)
+    private static Vec3 mite$pitchedSwingLength(Vec3 size, @Local(argsOnly = true) Player player) {
+        // Extend only the swing's forward axis to reach the boundary in the aimed direction.
+        double pitch = Math.toRadians(player.getXRot());
+        double projection = Math.max(Math.abs(Math.cos(pitch)), Math.abs(Math.sin(pitch)));
+        return new Vec3(size.x, size.y, size.z / projection);
     }
 
     @Inject(method = "findAttackTargetResult", at = @At("RETURN"), require = 1)

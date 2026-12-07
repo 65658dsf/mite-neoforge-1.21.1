@@ -256,11 +256,11 @@ public final class SourcePlayerCombatGameTests {
         close(h,SourcePlayerReach.meleeReach(player,target),swordReach,"Sword keeps its source distance in both combat modes");
         close(h,SourcePlayerReach.interactionReach(player,target),2.5D,"Sword has no entity-interaction bonus");
         player.setPos(player.position().add(0D,2.5D,0D));
-        close(h,SourcePlayerReach.meleeReach(player,target),swordReach+1D,"High ground reaches the +1 cap");
+        close(h,SourcePlayerReach.meleeReach(player,target),swordReach,"High ground keeps the same sword reach");
         Boat boat=EntityType.BOAT.create(h.getLevel()); boat.setPos(target.position());
         close(h,SourcePlayerReach.interactionReach(player,boat),2.5D,"Boat ignores height");
         LargeFireball ball=EntityType.FIREBALL.create(h.getLevel()); ball.setPos(target.position());
-        close(h,SourcePlayerReach.meleeReach(player,ball),swordReach+3D,"Source fireball adds two after height and weapon");
+        close(h,SourcePlayerReach.meleeReach(player,ball),swordReach+2D,"Fireballs add two blocks to weapon reach");
         target.discard(); boat.discard(); ball.discard(); h.succeed();
     }
     @GameTest(template = "empty")

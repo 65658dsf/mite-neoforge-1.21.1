@@ -77,12 +77,12 @@ public final class MobWeaponReach {
         return Attributes.ENTITY_INTERACTION_RANGE.value().sanitizeValue(result);
     }
 
-    public static double sourceLimit(Mob mob, Entity target, double feetY) {
+    public static double sourceLimit(Mob mob, Entity target) {
         double base = SourcePlayerReach.baseMeleeReach(mob.getMainHandItem(), itemRange(mob));
         if (!Double.isFinite(base) || base <= 0D && SimplySwordsCompat.definition(mob.getMainHandItem()) != null) return 0D;
-        double playerReach = SourcePlayerCombatRules.meleeReach(false, feetY - target.getY(), base - UNARMED_SOURCE_REACH,
-                target instanceof AbstractHurtingProjectile, 0D, MiteConfig.weaponReachMultiplier(),
-                MiteConfig.weaponReachReduction(), MiteConfig.heightReachPenaltyEnabled());
+        double playerReach = SourcePlayerCombatRules.meleeReach(false, base,
+                target instanceof AbstractHurtingProjectile, MiteConfig.weaponReachMultiplier(),
+                MiteConfig.weaponReachReduction());
         return Double.isFinite(playerReach) ? Math.max(0D, playerReach - MARGIN) : 0D;
     }
 
@@ -112,7 +112,7 @@ public final class MobWeaponReach {
         if (!applies(mob)) return true;
         if (target.level() != mob.level() || !Double.isFinite(feet.x)
                 || !Double.isFinite(feet.y) || !Double.isFinite(feet.z)) return false;
-        double limit = sourceLimit(mob, target, feet.y);
+        double limit = sourceLimit(mob, target);
         Vec3 eye = feet.add(0D, mob.getEyeHeight(), 0D);
         Vec3 point = SourcePlayerReach.closestPoint(target.getBoundingBox().inflate(target.getPickRadius()), eye);
         return limit > 0D && eye.distanceToSqr(point) <= limit * limit;

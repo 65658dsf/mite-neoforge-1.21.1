@@ -234,7 +234,7 @@ public final class EnchantmentChanceSelectionGameTests {
 
         private void set(Map<String, Double> chances, Set<String> disabled) {
             MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(base.ores(), base.growth(), base.healthGrowth(), base.damageGrowth(),
-                    base.reachMultiplier(), base.reachReduction(), base.heightPenalty(), base.underworldTrials(), base.overworldTrials(),
+                    base.reachMultiplier(), base.reachReduction(), base.underworldTrials(), base.overworldTrials(),
                     Map.of(), disabled, base.monsterSettings(), base.oreCandidates(), base.oreChances(), base.overworldOreCandidates(),
                     base.overworldOreChances(), base.overworldOres(), chances));
         }
