@@ -12,7 +12,7 @@ class SimplySwordsMobRulesTest {
 
     @Test void preProgressionScavengedLootAndConversionChanceRemainUnchanged() {
         assertEquals(.15F, SimplySwordsMobRules.EQUIP_CHANCE);
-        for (long day : new long[]{Long.MIN_VALUE, 0, 1, 15}) for (boolean blood : new boolean[]{false, true}) {
+        for (long day : new long[]{Long.MIN_VALUE, 0, 1, 16, 23}) for (boolean blood : new boolean[]{false, true}) {
             assertEquals(List.of(new SimplySwordsMobRules.Material("rusted_iron", 1D)), SimplySwordsMobRules.available(day, blood));
             for (double draw : new double[]{0D, .5D, Math.nextDown(1D)})
                 assertEquals("rusted_iron", SimplySwordsMobRules.selectMaterial(day, blood, draw));
@@ -20,7 +20,7 @@ class SimplySwordsMobRulesTest {
     }
 
     @Test void ordinaryFallbackUsesTheSameHighestDayBloodStageIncludingNativeIronAndVibranium() {
-        for (long day : new long[]{16, 32, 48, 64, 128, 129, 320, 352, 640, 1152, 1153, 1280, Long.MAX_VALUE}) {
+        for (long day : new long[]{24, 32, 48, 72, 128, 193, 320, 352, 640, 1152, 1153, 1280, Long.MAX_VALUE}) {
             var available = SimplySwordsMobRules.available(day);
             assertEquals(9, available.size());
             assertEquals(1D, available.stream().mapToDouble(SimplySwordsMobRules.Material::weight).sum(), 1E-12);
@@ -39,7 +39,7 @@ class SimplySwordsMobRulesTest {
     }
 
     @Test void bloodDatesReuseTheSharedCalendarStagesThroughVibranium() {
-        for (long day : new long[]{16, 32, 48, 64, 96, 112, 128, 144, 160, Long.MAX_VALUE}) {
+        for (long day : new long[]{24, 32, 48, 72, 96, 144, 168, 192, 216, Long.MAX_VALUE}) {
             int stage = BloodMoonEquipmentRules.stageForDay(day);
             assertEquals(1D, SimplySwordsMobRules.available(day, true).stream().mapToDouble(SimplySwordsMobRules.Material::weight).sum(), 1E-12);
             for (int step = 0; step <= 1000; step++) {
@@ -50,7 +50,7 @@ class SimplySwordsMobRulesTest {
     }
 
     @Test void ordinaryAndBloodFallbacksShareEveryMaterialProbabilityAtCalendarBoundaries() {
-        for (long day : new long[]{16, 31, 32, 47, 48, 63, 64, 95, 96, 111, 112, 127, 128, 143, 144, 160, 255, 256, Long.MAX_VALUE}) {
+        for (long day : new long[]{24, 47, 48, 71, 72, 95, 96, 143, 144, 167, 168, 191, 192, 215, 216, 224, 255, 256, Long.MAX_VALUE}) {
             assertEquals(SimplySwordsMobRules.available(day, true), SimplySwordsMobRules.available(day, false),
                     "Optional weapon materials share the same calendar stage at day " + day);
             for (double draw : new double[]{0D, .001D, .15D, .3D, .5D, .85D, Math.nextDown(1D)})
@@ -61,13 +61,13 @@ class SimplySwordsMobRulesTest {
 
     @Test void lateWorldVibraniumRemainsReachableAndGrowsWithTheOrdinaryCurve() {
         double previous = 0D;
-        for (long day = 16; day <= 1280; day++) {
+        for (long day = 24; day <= 1280; day++) {
             double probability = chance(day, "vibranium");
             assertTrue(probability > 0D);
             assertTrue(probability + 1E-12 >= previous, "Vibranium chance cannot fall as the highest calendar day advances: " + day);
             previous = probability;
         }
-        for (long day : new long[]{32, 48, 64, 96, 112, 128, 144}) {
+        for (long day : new long[]{48, 72, 96, 144, 168, 192, 216}) {
             assertTrue(chance(day, "vibranium") > chance(day - 1, "vibranium"));
         }
         assertTrue(chance(1280, "vibranium") > chance(1280, "adamantium"));

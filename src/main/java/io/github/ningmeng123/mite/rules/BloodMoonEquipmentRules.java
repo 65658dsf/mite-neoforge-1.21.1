@@ -7,11 +7,11 @@ public final class BloodMoonEquipmentRules {
     public static final List<String> PREFIXES = List.of("minecraft:leather_", "minecraft:chainmail_", "minecraft:golden_",
             "mite:copper_", "mite:silver_", "minecraft:iron_", "mite:ancient_metal_", "mite:mithril_", "mite:adamantium_", "mite:vibranium_");
     public static final int HIGHEST_TIER = PREFIXES.size() - 1;
-    /** @deprecated The adamantium stage starts on a blue moon. Use {@link #stageForDay(long)}. */
+    /** @deprecated Numbered blood moons refer to the default calendar. Use {@link #stageForDay(long)}. */
     @Deprecated
-    public static final long ADAMANTIUM_BLOOD_MOON = 4L;
-    public static final long VIBRANIUM_BLOOD_MOON = 4L;
-    public static final long ORDINARY_START_DAY = 16L;
+    public static final long ADAMANTIUM_BLOOD_MOON = 5L;
+    public static final long VIBRANIUM_BLOOD_MOON = 6L;
+    public static final long ORDINARY_START_DAY = 24L;
     public static final double ORDINARY_EQUIPMENT_FACTOR = .5D;
     public static final double FIRST_BLOOD_ARMOR_CHANCE = .6D;
     public static final double EARLY_ORDINARY_ARMOR_CHANCE = FIRST_BLOOD_ARMOR_CHANCE * ORDINARY_EQUIPMENT_FACTOR;
@@ -27,7 +27,8 @@ public final class BloodMoonEquipmentRules {
     public static int stage(long bloodMoons) {
         if (bloodMoons < 1L) return -1;
         if (bloodMoons >= VIBRANIUM_BLOOD_MOON) return HIGHEST_TIER;
-        return stageForDay(bloodMoons * 32L);
+        // Every fourth 32-day date is a blue moon and does not count.
+        return stageForDay((bloodMoons + (bloodMoons - 1L) / 3L) * 32L);
     }
 
     /** Default highest-day material stage. -1 uses the early source equipment path. */

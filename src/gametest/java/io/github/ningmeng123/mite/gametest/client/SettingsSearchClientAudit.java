@@ -335,18 +335,18 @@ public final class SettingsSearchClientAudit {
         press(armor, "mite.config.reset");
         check(editBoxes(armor).size() < MonsterArmorRules.MATERIALS.size() * 3 && button(armor, ">").active,
                 "The monster armor table paginates at 320x240");
-        check(armorInput(armor, "leather", "days").getValue().equals("[16,31]")
+        check(armorInput(armor, "leather", "days").getValue().equals("[24,47]")
                         && armorInput(armor, "leather", "ordinary").getValue().equals("40%")
                         && armorInput(armor, "leather", "blood").getValue().equals("80%"),
                 "The real leather row starts with its default inclusive range and both chances");
         bounds(armor); noOverlap(armor); capture(mc, armor, 320, 240, "settings-monster-armor-zh-cn");
 
-        armorInput(armor, "leather", "days").setValue("[16,32]");
+        armorInput(armor, "leather", "days").setValue("[24,48]");
         check(!button(armor, "mite.config.save").active, "Overlapping leather and chainmail ranges disable Save");
         press(armor, ">");
         check(!button(armor, "mite.config.save").active, "A hidden overlapping draft blocks Save on the next page");
         press(armor, "<");
-        check(armorInput(armor, "leather", "days").getValue().equals("[16,32]"), "Paging keeps the pending day range");
+        check(armorInput(armor, "leather", "days").getValue().equals("[24,48]"), "Paging keeps the pending day range");
         armorInput(armor, "leather", "days").setValue("[18,30]");
         armorInput(armor, "leather", "ordinary").setValue("101%");
         check(!button(armor, "mite.config.save").active, "Over 100% disables Save");
@@ -355,7 +355,7 @@ public final class SettingsSearchClientAudit {
 
         armor.init(mc, 854, 480);
         check(editBoxes(armor).size() == MonsterArmorRules.MATERIALS.size() * 3
-                        && armorInput(armor, "vibranium", "days").getValue().equals("[144,∞]"),
+                        && armorInput(armor, "vibranium", "days").getValue().equals("[216,∞]"),
                 "The large table fits every material including the open-ended vibranium row");
         check(armorInput(armor, "leather", "days").getValue().equals("[18,30]")
                         && armorInput(armor, "leather", "ordinary").getValue().equals("44%")

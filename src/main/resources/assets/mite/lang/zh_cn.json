@@ -1475,7 +1475,7 @@
   "mite.config.monster_armor.days": "穿戴该装备时间",
   "mite.config.monster_armor.ordinary": "普通日穿甲率",
   "mite.config.monster_armor.blood": "血月穿甲率",
-  "mite.config.monster_armor.days.tooltip": "输入包含首尾的天数范围，例如 [16,31]。结束天数可留空或填 ∞，表示此后一直生效。",
+  "mite.config.monster_armor.days.tooltip": "输入包含首尾的天数范围，例如 [24,47]。结束天数可留空或填 ∞，表示此后一直生效。",
   "mite.config.monster_armor.rate.tooltip": "每个空护甲槽独立抽穿戴和材质，穿甲率可填 0%～100%。",
   "mite.config.monster_armor.rate.hint": "每个空护甲槽独立抽穿戴和材质。",
   "mite.config.monster_armor.invalid": "请检查天数范围是否重叠，以及概率是否在 0%～100%。",

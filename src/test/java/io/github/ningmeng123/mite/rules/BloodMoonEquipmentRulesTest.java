@@ -24,7 +24,7 @@ class BloodMoonEquipmentRulesTest {
 
     @Test void numberedBloodMoonsUseTheirDefaultCalendarStages() {
         assertEquals(-1, BloodMoonEquipmentRules.stage(0));
-        int[] expected = {1, 5, 6, 9, 9, 9, 9, 9, 9};
+        int[] expected = {0, 1, 5, 6, 8, 9, 9, 9, 9};
         for (int index = 0; index < expected.length; index++)
             assertEquals(expected[index], BloodMoonEquipmentRules.stage(1L + index));
         assertEquals(9, BloodMoonEquipmentRules.stage(Long.MAX_VALUE));
@@ -33,13 +33,13 @@ class BloodMoonEquipmentRulesTest {
         assertEquals("mite:vibranium_", BloodMoonEquipmentRules.PREFIXES.get(9));
     }
 
-    @Test void day64FavorsIronAndTheThirdBloodMoonFavorsAncientMetal() {
-        double ironStage = BloodMoonEquipmentRules.ordinaryProgress(64);
+    @Test void day96FavorsIronAndTheFourthBloodMoonFavorsAncientMetal() {
+        double ironStage = BloodMoonEquipmentRules.ordinaryProgress(96);
         double ironSlotChance = BloodMoonEquipmentRules.ordinaryArmorChance(ironStage)
                 * BloodMoonEquipmentRules.ordinaryTierChance(ironStage, 5);
         assertEquals(72000D / 348797D, ironSlotChance, 1E-15);
 
-        int stage = BloodMoonEquipmentRules.stageForDay(96);
+        int stage = BloodMoonEquipmentRules.stageForDay(160);
         double ancientMetal = BloodMoonEquipmentRules.tierChance(stage, 6, true);
         for (int tier = 0; tier <= BloodMoonEquipmentRules.HIGHEST_TIER; tier++) {
             if (tier != 6) assertTrue(ancientMetal > BloodMoonEquipmentRules.tierChance(stage, tier, true));
@@ -70,17 +70,17 @@ class BloodMoonEquipmentRulesTest {
         assertThrows(IllegalArgumentException.class, () -> new MonsterArmorRules.Row(17, 20, 70, Double.NaN));
     }
 
-    @Test void preDay16UsesLegacyArmorAndFirstBloodUsesTheChainmailStage() throws Exception {
+    @Test void preDay24UsesLegacyArmorAndFirstBloodUsesTheLeatherStage() throws Exception {
         assertEquals(.3D, BloodMoonEquipmentRules.EARLY_ORDINARY_ARMOR_CHANCE);
         assertEquals(.6D, BloodMoonEquipmentRules.FIRST_BLOOD_ARMOR_CHANCE);
         assertEquals(BloodMoonEquipmentRules.FIRST_BLOOD_ARMOR_CHANCE / 2D, BloodMoonEquipmentRules.EARLY_ORDINARY_ARMOR_CHANCE);
-        for (long day : new long[]{Long.MIN_VALUE, 0, 1, 15}) {
+        for (long day : new long[]{Long.MIN_VALUE, 0, 1, 16, 23}) {
             assertFalse(BloodMoonEquipmentRules.ordinaryActive(day));
             assertEquals(0D, BloodMoonEquipmentRules.ordinaryProgress(day));
         }
-        assertTrue(BloodMoonEquipmentRules.ordinaryActive(16));
+        assertTrue(BloodMoonEquipmentRules.ordinaryActive(24));
         assertTrue(BloodMoonEquipmentRules.ordinaryActive(Long.MAX_VALUE));
-        assertEquals(.82D, BloodMoonEquipmentRules.armorChance(BloodMoonEquipmentRules.stageForDay(32), true));
+        assertEquals(.8D, BloodMoonEquipmentRules.armorChance(BloodMoonEquipmentRules.stageForDay(32), true));
         var spec = specification();
         assertEquals(.3D, spec.get("early_ordinary_legacy_armor_chance").getAsDouble());
         assertEquals(.6D, spec.get("first_blood_date_legacy_armor_chance").getAsDouble());
@@ -147,8 +147,8 @@ class BloodMoonEquipmentRulesTest {
 
     @Test void highestDateAnchorsMatchIndependentStagesAndRationalHalfProbabilityTables() throws Exception {
         var calendar = specification().getAsJsonObject("ordinary_calendar_progression");
-        assertEquals(16L, calendar.get("introduced_from_day").getAsLong());
-        assertEquals(144L, calendar.get("maximum_day").getAsLong());
+        assertEquals(24L, calendar.get("introduced_from_day").getAsLong());
+        assertEquals(216L, calendar.get("maximum_day").getAsLong());
         assertEquals(36, calendar.getAsJsonArray("anchors").size());
         for (var element : calendar.getAsJsonArray("anchors")) {
             var row = element.getAsJsonObject(); long day = row.get("day").getAsLong();
@@ -171,7 +171,7 @@ class BloodMoonEquipmentRulesTest {
     }
 
     @Test void calendarThresholdsAdvanceTheSharedStageIncludingTheDay128BlueMoon() {
-        for (long day = 16; day <= 1281; day++) {
+        for (long day = 24; day <= 1281; day++) {
             double progress = BloodMoonEquipmentRules.ordinaryProgress(day);
             assertEquals(BloodMoonEquipmentRules.stageForDay(day), progress, "Same highest-date material stage at day " + day);
             double previous = BloodMoonEquipmentRules.ordinaryProgress(day - 1);
@@ -185,7 +185,7 @@ class BloodMoonEquipmentRulesTest {
                 assertTrue(currentTail + 1E-14 >= previousTail, "High-material tail regressed at day " + day);
             }
         }
-        long[] days = {15, 16, 31, 32, 47, 48, 63, 64, 80, 95, 96, 111, 112, 127, 128, 143, 144, 160};
+        long[] days = {23, 24, 47, 48, 71, 72, 95, 96, 128, 143, 144, 167, 168, 191, 192, 215, 216, 224};
         int[] stages = {-1, 0, 0, 1, 1, 3, 3, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9};
         for (int index = 0; index < days.length; index++)
             assertEquals(stages[index], BloodMoonEquipmentRules.stageForDay(days[index]), "Day " + days[index]);
@@ -204,8 +204,8 @@ class BloodMoonEquipmentRulesTest {
         assertEquals(100000D / 435043D, BloodMoonEquipmentRules.ordinaryTierChance(4D, 3), 1E-15);
     }
 
-    @Test void day48GivesGoldCopperAndSilverEqualLeadingChances() {
-        int stage = BloodMoonEquipmentRules.stageForDay(48);
+    @Test void day72GivesGoldCopperAndSilverEqualLeadingChances() {
+        int stage = BloodMoonEquipmentRules.stageForDay(72);
         double mixedMetal = BloodMoonEquipmentRules.ordinaryTierChance(stage, 2);
         assertEquals(90000D / 435043D, mixedMetal, 1E-15);
         for (int tier = 0; tier <= BloodMoonEquipmentRules.HIGHEST_TIER; tier++) {

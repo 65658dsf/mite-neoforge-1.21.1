@@ -10,8 +10,8 @@ public final class MonsterArmorRules {
             "ancient_metal", "mithril", "adamantium", "vibranium");
     private static final List<Integer> STAGES = List.of(0, 1, 3, 5, 6, 7, 8, 9);
     public static final Settings DEFAULTS = new Settings(List.of(
-            new Row(16, 31, 40, 80), new Row(32, 47, 41, 82), new Row(48, 63, 43, 86), new Row(64, 95, 45, 90),
-            new Row(96, 111, 46, 92), new Row(112, 127, 47, 94), new Row(128, 143, 48, 96), new Row(144, OPEN_END, 49, 98)));
+            new Row(24, 47, 40, 80), new Row(48, 71, 41, 82), new Row(72, 95, 43, 86), new Row(96, 143, 45, 90),
+            new Row(144, 167, 46, 92), new Row(168, 191, 47, 94), new Row(192, 215, 48, 96), new Row(216, OPEN_END, 49, 98)));
 
     private MonsterArmorRules() {}
 

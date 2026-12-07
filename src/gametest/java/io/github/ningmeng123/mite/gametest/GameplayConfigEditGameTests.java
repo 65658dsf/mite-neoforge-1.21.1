@@ -126,7 +126,7 @@ public final class GameplayConfigEditGameTests {
                     row -> row.addProperty("startDay", "19"),
                     row -> row.addProperty("endDay", new BigInteger("9223372036854775808")),
                     row -> row.addProperty("endDay", 18),
-                    row -> row.addProperty("endDay", 32),
+                    row -> row.addProperty("endDay", 48),
                     row -> row.addProperty("ordinaryPercent", 100.01D),
                     row -> row.remove("bloodPercent"))) {
                 var invalid = GSON.toJsonTree(draft).getAsJsonObject();
@@ -279,6 +279,54 @@ public final class GameplayConfigEditGameTests {
                 helper.assertValueEqual(GameplayConfigPayload.CODEC.decode(bytes).snapshot().betterCombatDamageMultiplier(), .8D,
                         "Older snapshots without the multiplier use the factory value");
             } finally { bytes.release(); }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void legacyArmorWindowsMigrateOnceAndKeepEachProbability(GameTestHelper helper) throws Exception {
+        try (var ignored = new Settings()) {
+            ModConfigSpec.BooleanValue migrated = MiteConfig.SPEC.getValues().get("monsters.armor_dates_migrated");
+            ModConfigSpec.ConfigValue<List<? extends String>> table = MiteConfig.SPEC.getValues().get("monsters.armor_progression");
+            var legacy = List.of("chainmail=32,47,0,100", "leather=16,31,13.25,75.5", "mixed_metals=48,63,2,3",
+                    "iron=64,95,4,5", "ancient_metal=96,111,6,7", "mithril=112,127,8,9",
+                    "adamantium=128,143,10,11", "vibranium=144,*,100,0");
+            var expected = List.of("leather=24,47,13.25,75.5", "chainmail=48,71,0.0,100.0", "mixed_metals=72,95,2.0,3.0",
+                    "iron=96,143,4.0,5.0", "ancient_metal=144,167,6.0,7.0", "mithril=168,191,8.0,9.0",
+                    "adamantium=192,215,10.0,11.0", "vibranium=216,*,100.0,0.0");
+            migrated.set(false);
+            table.set(legacy);
+            MiteConfig.SPEC.save();
+            var disk = new TomlParser().parse(Files.readString(configPath()));
+            helper.assertValueEqual(disk.get("monsters.armor_progression"), expected, "Each material keeps its rates on disk");
+            helper.assertValueEqual(MonsterArmorSettings.localSettings().rows().getFirst(),
+                    new MonsterArmorRules.Row(24, 47, 13.25, 75.5), "Migrated rates and dates apply immediately");
+            table.set(legacy);
+            MiteConfig.SPEC.save();
+            helper.assertValueEqual(table.get(), legacy, "A deliberate date edit after migration survives reload");
+
+            var defaults = new ArrayList<String>();
+            var starts = List.of(16, 32, 48, 64, 96, 112, 128, 144);
+            for (int i = 0; i < starts.size(); i++) {
+                var row = MonsterArmorRules.DEFAULTS.rows().get(i);
+                String end = i + 1 == starts.size() ? "*" : Integer.toString(starts.get(i + 1) - 1);
+                defaults.add(MonsterArmorRules.MATERIALS.get(i) + "=" + starts.get(i) + "," + end
+                        + "," + row.ordinaryPercent() + "," + row.bloodPercent());
+            }
+            migrated.set(false);
+            table.set(defaults);
+            MiteConfig.SPEC.save();
+            helper.assertTrue(table.get().contains("leather=24,47,40.0,80.0"), "An explicit old default table stays explicit");
+
+            var mixed = new ArrayList<>(legacy);
+            mixed.set(0, "chainmail=32,41,0,100");
+            migrated.set(false);
+            table.set(mixed);
+            MiteConfig.SPEC.save();
+            var rows = MonsterArmorSettings.localSettings().rows();
+            helper.assertValueEqual(rows.get(1), new MonsterArmorRules.Row(32, 41, 0, 100), "Custom dates take priority");
+            helper.assertValueEqual(rows.getFirst(), new MonsterArmorRules.Row(16, 31, 13.25, 75.5), "A conflicting move is skipped");
+            helper.assertValueEqual(rows.get(2), new MonsterArmorRules.Row(72, 95, 2, 3), "Independent old dates still migrate");
         }
         helper.succeed();
     }

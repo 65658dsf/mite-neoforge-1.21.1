@@ -12,6 +12,7 @@ import java.util.Set;
 
 /** Common configuration and wire validation for monster armor progression. @author NingMeng123 */
 public final class MonsterArmorSettings {
+    private static final long[] LEGACY_START_DAYS = {16, 32, 48, 64, 96, 112, 128, 144};
     private static final Set<String> ROW_FIELDS = Set.of("startDay", "endDay", "ordinaryPercent", "bloodPercent");
     private static volatile Settings local = MonsterArmorRules.DEFAULTS;
     private record Entry(int index, Row row) {}
@@ -38,11 +39,11 @@ public final class MonsterArmorSettings {
         return true;
     }
 
-    static void reload() {
+    static boolean reload(boolean upgradeDates) {
         var entries = MiteConfig.MONSTER_ARMOR_PROGRESSION.get();
         if (entries.isEmpty()) {
             local = MonsterArmorRules.DEFAULTS;
-            return;
+            return true;
         }
         try {
             var rows = new Row[MonsterArmorRules.MATERIALS.size()];
@@ -52,10 +53,29 @@ public final class MonsterArmorSettings {
                 if (rows[entry.index()] != null) throw new IllegalArgumentException("Repeated armor material");
                 rows[entry.index()] = entry.row();
             }
-            local = new Settings(List.of(rows));
+            var stored = new Settings(List.of(rows));
+            local = upgradeDates ? migrateDates(stored) : stored;
+            if (!local.equals(stored)) MiteConfig.MONSTER_ARMOR_PROGRESSION.set(encodeRows(local));
+            return true;
         } catch (IllegalArgumentException exception) {
             Mite.LOGGER.warn("Invalid monster armor progression, retaining the last valid settings: {}", exception.getMessage());
+            return false;
         }
+    }
+
+    private static Settings migrateDates(Settings stored) {
+        var rows = new ArrayList<>(stored.rows());
+        // Move the later windows first to free space. Custom windows always keep their dates.
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            var old = rows.get(i);
+            long oldEnd = i + 1 == rows.size() ? MonsterArmorRules.OPEN_END : LEGACY_START_DAYS[i + 1] - 1;
+            if (old.startDay() != LEGACY_START_DAYS[i] || old.endDay() != oldEnd) continue;
+            var target = MonsterArmorRules.DEFAULTS.rows().get(i);
+            boolean overlaps = rows.stream().anyMatch(other -> other != old
+                    && other.startDay() <= target.endDay() && target.startDay() <= other.endDay());
+            if (!overlaps) rows.set(i, new Row(target.startDay(), target.endDay(), old.ordinaryPercent(), old.bloodPercent()));
+        }
+        return new Settings(rows);
     }
 
     static boolean validEntry(Object input) {
@@ -83,7 +103,10 @@ public final class MonsterArmorSettings {
     }
 
     private static List<String> encode(Settings settings) {
-        if (settings.equals(MonsterArmorRules.DEFAULTS)) return List.of();
+        return settings.equals(MonsterArmorRules.DEFAULTS) ? List.of() : encodeRows(settings);
+    }
+
+    private static List<String> encodeRows(Settings settings) {
         var entries = new ArrayList<String>();
         for (int i = 0; i < settings.rows().size(); i++) {
             var row = settings.rows().get(i);

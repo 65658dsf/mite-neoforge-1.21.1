@@ -83,20 +83,20 @@ public final class BloodMoonEquipmentGameTests {
         throw new AssertionError("No independent fractional progression fixture");
     }
     private record SlotFixture(long seed, long nextRandom) {}
-    /** Independent first blood moon weights for chainmail and the unenchanted source-item RNG path. */
-    private static SlotFixture firstBloodFixture(float tension, int... expectedTiers) {
+    /** Independent second blood moon weights for chainmail and the unenchanted source-item RNG path. */
+    private static SlotFixture chainmailBloodFixture(float tension, int... expectedTiers) {
         long[] materialWeights = {109375L, 312500L, 125000L, 25000L, 25000L, 20000L, 8000L, 3200L, 1280L, 512L};
-        return slotFixture(tension, 32L, .82D, materialWeights, 629867D, expectedTiers);
+        return slotFixture(tension, 64L, .82D, materialWeights, 629867D, expectedTiers);
     }
     /** Independent nine-grade rational weights, with the copper/silver grade divided in half. */
     private static SlotFixture adamantiumBloodFixture(float tension, int... expectedTiers) {
         long[] materialWeights = {823543L, 2352980L, 6722800L, 9604000L, 9604000L,
                 54880000L, 156800000L, 448000000L, 1280000000L, 512000000L};
-        return slotFixture(tension, 128L, .96D, materialWeights, 2480787323D, expectedTiers);
+        return slotFixture(tension, 192L, .96D, materialWeights, 2480787323D, expectedTiers);
     }
-    private static SlotFixture thirdBloodFixture(float tension, int... expectedTiers) {
+    private static SlotFixture ancientMetalBloodFixture(float tension, int... expectedTiers) {
         long[] materialWeights = {16807L, 48020L, 137200L, 196000L, 196000L, 1120000L, 3200000L, 1280000L, 512000L, 204800L};
-        return slotFixture(tension, 96L, .92D, materialWeights, 6910827D, expectedTiers);
+        return slotFixture(tension, 160L, .92D, materialWeights, 6910827D, expectedTiers);
     }
     private static SlotFixture slotFixture(float tension, long highestDay, double acceptance, long[] materialWeights, double denominator, int... expectedTiers) {
         candidates: for (long value = 0; value < 1_000_000; value++) {
@@ -145,13 +145,13 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void ordinaryArmorUsesIndependentWornPiecesAndPreservesExplicitEquipment(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 16, 6000);
+            set(h, 24, 6000);
             Mob mob = create(h, EntityType.ZOMBIE);
             ItemStack helmet = new ItemStack(Items.IRON_HELMET); helmet.setDamageValue(1);
             ItemStack weapon = new ItemStack(Items.IRON_SWORD);
             mob.setItemSlot(EquipmentSlot.HEAD, helmet); mob.setItemSlot(EquipmentSlot.MAINHAND, weapon);
             long[] weights = {390625L, 156250L, 62500L, 12500L, 12500L, 10000L, 4000L, 1600L, 640L, 256L};
-            SlotFixture fixture = slotFixture(R196MobEquipment.tension(mob), 16L, .4D, weights, 650871D, -2, 0, -1, 1);
+            SlotFixture fixture = slotFixture(R196MobEquipment.tension(mob), 24L, .4D, weights, 650871D, -2, 0, -1, 1);
             mob.getRandom().setSeed(fixture.seed());
             h.assertTrue(BloodMoonEquipment.populate(mob), "The shared source armor hook owns the progressive roll");
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
@@ -181,7 +181,7 @@ public final class BloodMoonEquipmentGameTests {
     public static void acceptedAndEmptyRollsSurviveNativeNbtAndCannotUpgradeAfterTimeAdvances(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
             for (boolean success : new boolean[]{false, true}) {
-                set(h, 16, 6000); Mob mob = create(h, EntityType.ZOMBIE);
+                set(h, 24, 6000); Mob mob = create(h, EntityType.ZOMBIE);
                 mob.getRandom().setSeed(success ? seed(.4, true) : emptyArmorSeed(.4));
                 BloodMoonEquipment.populate(mob); var before = equipment(mob);
                 h.assertTrue(SLOTS.stream().anyMatch(slot -> !mob.getItemBySlot(slot).isEmpty()) == success, "The independent acceptance fixture matches actual armor");
@@ -200,7 +200,7 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void realSpawnAndJoinPathsCoverModernAndSourceHumanoidsAtTheHighestStage(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 160, 159L * 24000L + 6000L);
+            set(h, 224, 223L * 24000L + 6000L);
             List<EntityType<?>> types = new ArrayList<>(List.of(EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIFIED_PIGLIN,
                     EntityType.HUSK, EntityType.DROWNED, EntityType.SKELETON, EntityType.WITHER_SKELETON, EntityType.STRAY, EntityType.BOGGED));
             for (MobKind kind : List.of(MobKind.GHOUL, MobKind.WIGHT, MobKind.SHADOW, MobKind.INVISIBLE_STALKER)) types.add(MiteMobs.type(kind));
@@ -212,7 +212,7 @@ public final class BloodMoonEquipmentGameTests {
                         EventHooks.finalizeMobSpawn(mob, h.getLevel(), h.getLevel().getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.SPAWN_EGG, null);
                         h.getLevel().addFreshEntity(mob);
                         var decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
-                        h.assertValueEqual(decision.getInt("stage"), 9, "Every eligible actual spawn path uses the Vibranium stage at the first blood moon after day 144: " + type);
+                        h.assertValueEqual(decision.getInt("stage"), 9, "Every eligible actual spawn path uses the Vibranium stage at the first blood moon after day 216: " + type);
                         int[] tiers = decision.getIntArray("armor_tiers");
                         h.assertValueEqual(tiers.length, 4, "A blood-date native spawn records all four independent slots");
                         if (decision.getInt("filled_slots") == 0) continue;
@@ -300,13 +300,13 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void earlyOrdinaryDaysUseThirtyPercentLegacyArmorAndKeepTheOriginalPartialMaterials(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            for (long day : new long[]{1L, 8L, 14L, 15L}) {
+            for (long day : new long[]{1L, 8L, 16L, 23L}) {
                 set(h, day, 6000L);
                 Mob accepted = create(h, EntityType.ZOMBIE);
                 float enchantChance = Math.max(.1F * R196MobEquipment.tension(accepted), (day - 1L) / 400F);
                 accepted.getRandom().setSeed(legacyArmorSeed(.2D, .3D, true, enchantChance));
                 h.assertTrue(BloodMoonEquipment.legacyChance(accepted, .01D) == .3D,
-                        "Ordinary dates before day 16 use a 30-percent legacy entrance");
+                        "Ordinary dates before day 24 use a 30-percent legacy entrance");
                 R196MobEquipment.randomArmor(accepted);
                 String helmet = BuiltInRegistries.ITEM.getKey(accepted.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString();
                 h.assertTrue(List.of("minecraft:leather_helmet", "mite:rusted_iron_chain_helmet", "mite:copper_chain_helmet",
@@ -320,7 +320,7 @@ public final class BloodMoonEquipmentGameTests {
                 rejected.getRandom().setSeed(legacyArmorSeed(.3D, .4D, false, 0F));
                 R196MobEquipment.randomArmor(rejected);
                 h.assertTrue(SLOTS.stream().allMatch(slot -> rejected.getItemBySlot(slot).isEmpty()),
-                        "An entrance draw above 30 percent remains rejected before day 16");
+                        "An entrance draw above 30 percent remains rejected before day 24");
             }
         }
         h.succeed();
@@ -329,16 +329,16 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void ordinaryMaterialThresholdsFollowTheHighestCalendarDate(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            long[] days = {15, 16, 31, 32, 47, 48, 63, 64, 79, 80, 95, 96, 111, 112, 127, 128, 129, 143, 144, 159, 255, 256};
+            long[] days = {23, 24, 47, 48, 71, 72, 95, 96, 127, 128, 143, 144, 167, 168, 191, 192, 193, 215, 216, 223, 255, 256};
             int[] expected = {-1, 0, 0, 1, 1, 3, 3, 5, 5, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 9, 9};
             for (int index = 0; index < days.length; index++) {
                 long day = days[index];
                 // Rewind the clock for blood dates while retaining the unlocked calendar stage.
-                long clockDay = day == 32L || day == 64L || day == 96L ? day - 1L : day;
+                long clockDay = day == 96L || day == 192L ? day - 1L : day;
                 set(h, day, (clockDay - 1L) * 24000L + 6000L);
                 Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
                 boolean handled = BloodMoonEquipment.populate(mob);
-                h.assertTrue(handled == (expected[index] >= 0), "The ordinary modern-material roll starts on day 16");
+                h.assertTrue(handled == (expected[index] >= 0), "The ordinary modern-material roll starts on day 24");
                 if (!handled) continue;
                 CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
                 h.assertValueEqual(decision.getInt("stage"), expected[index], "The actual ordinary spawn follows its material stage at highest day " + day);
@@ -368,16 +368,16 @@ public final class BloodMoonEquipmentGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void firstBloodUsesChainmailAndEarlyTroopReinitializationStillWorks(GameTestHelper h) {
+    public static void firstBloodUsesLeatherAndEarlyTroopReinitializationStillWorks(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
             set(h, 32, 31L * 24000L + 6000L); Mob zombie = create(h, EntityType.ZOMBIE);
-            zombie.getRandom().setSeed(fractionalSeed(.8D, .82D, .2D, .65D));
+            zombie.getRandom().setSeed(fractionalSeed(.75D, .8D, 0D, .5D));
             h.assertTrue(BloodMoonEquipment.populate(zombie), "The first blood moon uses the progressive armor roll");
             CompoundTag decision = zombie.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
-            h.assertTrue(decision.getBoolean("blood_date") && decision.getInt("stage") == 1,
-                    "The first blood moon starts the chainmail stage on day 32");
-            h.assertTrue(zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.CHAINMAIL_HELMET),
-                    "A roll between 80 and 82 percent can generate real chainmail on the first blood moon");
+            h.assertTrue(decision.getBoolean("blood_date") && decision.getInt("stage") == 0,
+                    "The first blood moon uses the leather stage on day 32");
+            h.assertTrue(zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.LEATHER_HELMET),
+                    "An accepted leather draw generates a leather helmet on the first blood moon");
             set(h, 8, 7L * 24000L + 18000L);
             var chunk = h.getLevel().getChunkAt(zombie.blockPosition()); long inhabited = chunk.getInhabitedTime();
             try {
@@ -390,7 +390,7 @@ public final class BloodMoonEquipmentGameTests {
                     troop.getRandom().setSeed(seed); R196Skeleton.initializeOrdinaryTroop(troop, 0);
                     armor = !troop.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
                 }
-                h.assertTrue(armor, "The real finalize then initializeOrdinaryTroop sequence can still produce legacy armor before day 16");
+                h.assertTrue(armor, "The real finalize then initializeOrdinaryTroop sequence can still produce legacy armor before day 24");
                 MobEquipmentEnchantments.populate(troop);
                 var before = equipment(troop);
                 NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(troop, h.getLevel(), false));
@@ -410,7 +410,7 @@ public final class BloodMoonEquipmentGameTests {
             Mob mob = create(h, EntityType.ZOMBIE); h.assertTrue(BloodMoonEquipment.bloodDate(mob), "Actual main-world blood date enables the boost");
             Mob other = EntityType.ZOMBIE.create(h.getLevel().getServer().getLevel(Level.NETHER));
             h.assertTrue(!BloodMoonEquipment.bloodDate(other), "A shared historical stage does not create a Nether blood-date boost");
-            mob.getRandom().setSeed(seed(.82, true)); BloodMoonEquipment.populate(mob);
+            mob.getRandom().setSeed(seed(.8, true)); BloodMoonEquipment.populate(mob);
             var before = equipment(mob);
             Method armorEnchant = Mob.class.getDeclaredMethod("enchantSpawnedArmor", net.minecraft.world.level.ServerLevelAccessor.class,
                     RandomSource.class, EquipmentSlot.class, net.minecraft.world.DifficultyInstance.class);
@@ -566,7 +566,7 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void ordinaryCalendarProgressReachesRealNativeSpawnWithTheSameBloodStage(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 97, 96L * 24000L + 6000L);
+            set(h, 161, 160L * 24000L + 6000L);
             for (var type : List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK, MiteMobs.type(MobKind.GHOUL))) {
                 Mob mob = create(h, type);
                 try {
@@ -574,10 +574,10 @@ public final class BloodMoonEquipmentGameTests {
                     h.assertTrue(h.getLevel().addFreshEntity(mob), "An ordinary-day actual native spawn joins the world");
                     CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
                     h.assertValueEqual(decision.getInt("version"), 3, "New spawns use versioned daily progression");
-                    h.assertValueEqual(decision.getLong("highest_day"), 97L, "The spawn records the shared calendar maximum");
+                    h.assertValueEqual(decision.getLong("highest_day"), 161L, "The spawn records the shared calendar maximum");
                     h.assertValueEqual(decision.getInt("stage"), 6, "An ordinary spawn uses the same highest-date Ancient Metal stage");
                     h.assertTrue(!decision.getBoolean("blood_date") && decision.getDouble("progress") == 6D,
-                            "The first ordinary date after the third blood moon uses the Ancient Metal stage unlocked on day 96");
+                            "The first ordinary date after the fourth blood moon uses the Ancient Metal stage unlocked on day 144");
                     h.assertTrue(decision.contains("held"), "The real join finalizes a held decision after native weapons have been supplied");
                     if (mob instanceof AbstractSkeleton) h.assertTrue(!mob.getMainHandItem().isEmpty(), "Native skeleton weapons survive the daily armor hook");
                 } finally { mob.discard(); }
@@ -589,11 +589,11 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void ordinaryArmorAndHeldRollsUseTheirDefaultAcceptanceAndSharedMaterials(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 65, 64L * 24000L + 6000L);
+            set(h, 97, 96L * 24000L + 6000L);
             // The iron stage has 45% armor acceptance per slot and 42.5% held acceptance on ordinary dates.
             Mob armored = create(h, MiteMobs.type(MobKind.GHOUL));
             long[] weights = {2401L, 6860L, 19600L, 28000L, 28000L, 160000L, 64000L, 25600L, 10240L, 4096L};
-            SlotFixture fixture = slotFixture(R196MobEquipment.tension(armored), 65L, .45D, weights, 348797D, 5, -1, 6, -1);
+            SlotFixture fixture = slotFixture(R196MobEquipment.tension(armored), 97L, .45D, weights, 348797D, 5, -1, 6, -1);
             armored.getRandom().setSeed(fixture.seed());
             BloodMoonEquipment.populate(armored);
             CompoundTag decision = armored.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
@@ -621,18 +621,18 @@ public final class BloodMoonEquipmentGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void day48CanMixActualGoldCopperAndSilverInOneSpawn(GameTestHelper h) {
+    public static void day72CanMixActualGoldCopperAndSilverInOneSpawn(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 48, 47L * 24000L + 6000L);
+            set(h, 72, 71L * 24000L + 6000L);
             Mob mob = create(h, EntityType.ZOMBIE);
             long[] weights = {8575L, 24500L, 90000L, 90000L, 90000L, 80000L, 32000L, 12800L, 5120L, 2048L};
             int[] expected = {2, 3, -1, 4};
-            SlotFixture fixture = slotFixture(R196MobEquipment.tension(mob), 48L, .43D, weights, 435043D, expected);
+            SlotFixture fixture = slotFixture(R196MobEquipment.tension(mob), 72L, .43D, weights, 435043D, expected);
             mob.getRandom().setSeed(fixture.seed());
             BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(decision.getInt("stage") == 3 && Arrays.equals(expected, decision.getIntArray("armor_tiers")),
-                    "Day 48's shared stage rolls three different metals and leaves a slot empty");
+                    "Day 72's shared stage rolls three different metals and leaves a slot empty");
             h.assertTrue(mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET)
                             && mob.getItemBySlot(EquipmentSlot.CHEST).is(R196MobEquipment.item("mite:copper_chestplate"))
                             && mob.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
@@ -704,7 +704,7 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void ordinaryAndBloodSpawnsShareAStageButTheRecordedHandRetainsHalfAcceptance(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 96, 6000L);
+            set(h, 160, 6000L);
             Mob ordinary = create(h, MiteMobs.type(MobKind.GHOUL)); emptyArmorRoll(ordinary, .46D);
             CompoundTag ordinaryDecision = ordinary.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(ordinaryDecision.getDouble("progress") == 6D && !ordinaryDecision.getBoolean("blood_date"),
@@ -713,7 +713,7 @@ public final class BloodMoonEquipmentGameTests {
             Mob blood = create(h, EntityType.ZOMBIE); BloodMoonEquipment.populate(blood);
             CompoundTag bloodDecision = blood.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(bloodDecision.getDouble("progress") == 6D && bloodDecision.getBoolean("blood_date"),
-                    "The third blood moon uses the same Ancient Metal stage at the same highest date");
+                    "The rewound blood moon uses the same Ancient Metal stage at the same highest date");
             ordinary.getRandom().setSeed(fractionalSeed(.44D, .88D, 0D, 1D));
             BloodMoonEquipment.join(new EntityJoinLevelEvent(ordinary, h.getLevel(), false));
             h.assertTrue(ordinary.getMainHandItem().isEmpty() && !held(ordinary).getBoolean("generated"),
@@ -728,7 +728,7 @@ public final class BloodMoonEquipmentGameTests {
     public static void actualBloodDatesUseTheMaterialStageUnlockedByTheirCalendarDate(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
             long[] days = {32L, 64L, 96L, 160L, 192L, 224L, 288L};
-            int[] stages = {1, 5, 6, 9, 9, 9, 9};
+            int[] stages = {0, 1, 5, 6, 8, 9, 9};
             for (int index = 0; index < days.length; index++) {
                 int stage = stages[index];
                 set(h, days[index], (days[index] - 1L) * 24000L + 6000L);
@@ -746,10 +746,10 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void bloodSlotsIndependentlyAcceptRejectAndMixActualArmorMaterials(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 32, 31L * 24000L + 6000L);
+            set(h, 64, 63L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
             int[] expected = {0, 1, -1, 2};
-            SlotFixture fixture = firstBloodFixture(R196MobEquipment.tension(mob), expected);
+            SlotFixture fixture = chainmailBloodFixture(R196MobEquipment.tension(mob), expected);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(Arrays.equals(expected, decision.getIntArray("armor_tiers")), "One real blood spawn independently gets leather, chain, no leggings and gold");
@@ -771,17 +771,17 @@ public final class BloodMoonEquipmentGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void day128UnlocksAdamantiumForBlueMoonSpawnsAndRewoundBloodDates(GameTestHelper h) {
+    public static void day192AdamantiumAppliesOnRewoundBlueAndBloodDates(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 128, 127L * 24000L + 6000L);
+            set(h, 192, 127L * 24000L + 6000L);
             Mob ordinary = create(h, EntityType.ZOMBIE);
             ordinary.getRandom().setSeed(fractionalSeed(0D, .48D, .5D, .55D));
             BloodMoonEquipment.populate(ordinary);
             CompoundTag ordinaryDecision = ordinary.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(ordinaryDecision.getInt("stage") == 8 && ordinaryDecision.getInt("tier") == 8 && !ordinaryDecision.getBoolean("blood_date"),
-                    "The blue moon on day 128 equips a spawn using the Adamantium stage and ordinary chances");
+                    "A blue moon uses the saved day 192 Adamantium stage and ordinary chances");
             h.assertValueEqual(BuiltInRegistries.ITEM.getKey(ordinary.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString(),
-                    "mite:adamantium_helmet", "An actual Adamantium helmet can generate on day 128");
+                    "mite:adamantium_helmet", "An actual Adamantium helmet can generate at highest day 192");
 
             h.getLevel().getServer().overworld().setDayTime(95L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
@@ -789,8 +789,8 @@ public final class BloodMoonEquipmentGameTests {
             SlotFixture fixture = adamantiumBloodFixture(R196MobEquipment.tension(mob), expected);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
-            h.assertTrue(decision.getInt("stage") == 8 && decision.getLong("highest_day") == 128L && decision.getBoolean("blood_date"),
-                    "Rewinding to the third blood moon retains the Adamantium stage unlocked on day 128");
+            h.assertTrue(decision.getInt("stage") == 8 && decision.getLong("highest_day") == 192L && decision.getBoolean("blood_date"),
+                    "Rewinding to the third blood moon retains the Adamantium stage unlocked at highest day 192");
             h.assertTrue(Arrays.equals(expected, decision.getIntArray("armor_tiers")) && decision.getInt("filled_slots") == 11,
                     "Independent 96-percent slots produce Adamantium, Mithril, empty leggings and Adamantium boots");
             String[] ids = {"mite:adamantium_helmet", "mite:mithril_chestplate", "minecraft:air", "mite:adamantium_boots"};
@@ -804,22 +804,22 @@ public final class BloodMoonEquipmentGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void thirdBloodDateCanGenerateAncientMetalAlongsideCopperAndSilver(GameTestHelper h) {
+    public static void fourthBloodDateCanGenerateAncientMetalAlongsideCopperAndSilver(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 96, 95L * 24000L + 6000L);
+            set(h, 160, 159L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
             int[] expected = {6, 3, 4, 6};
-            SlotFixture fixture = thirdBloodFixture(R196MobEquipment.tension(mob), expected);
+            SlotFixture fixture = ancientMetalBloodFixture(R196MobEquipment.tension(mob), expected);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
-            h.assertTrue(decision.getInt("stage") == 6 && decision.getLong("highest_day") == 96L && decision.getBoolean("blood_date"),
-                    "The actual third blood moon records the Ancient Metal stage");
+            h.assertTrue(decision.getInt("stage") == 6 && decision.getLong("highest_day") == 160L && decision.getBoolean("blood_date"),
+                    "The actual fourth blood moon records the Ancient Metal stage");
             h.assertTrue(Arrays.equals(expected, decision.getIntArray("armor_tiers")) && decision.getInt("filled_slots") == 15,
                     "The Ancient Metal stage can generate Ancient Metal in two slots alongside both shared-grade materials");
             String[] ids = {"mite:ancient_metal_helmet", "mite:copper_chestplate", "mite:silver_leggings", "mite:ancient_metal_boots"};
             for (int index = 0; index < SLOTS.size(); index++) h.assertValueEqual(
                     BuiltInRegistries.ITEM.getKey(mob.getItemBySlot(SLOTS.get(index)).getItem()).toString(), ids[index],
-                    "The third-blood material draws resolve actual registered mixed armor");
+                    "The fourth-blood material draws resolve actual registered mixed armor");
             h.assertValueEqual(mob.getRandom().nextLong(), fixture.nextRandom(), "Grouped weights do not add a hidden second random draw for copper versus silver");
         }
         h.succeed();
@@ -828,10 +828,10 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void bloodExplicitArmorSkipsItsDrawAndTheHandMatchesTheFirstNewMixedSlot(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 32, 31L * 24000L + 6000L);
+            set(h, 64, 63L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
             ItemStack helmet = new ItemStack(Items.IRON_HELMET); helmet.setDamageValue(1); mob.setItemSlot(EquipmentSlot.HEAD, helmet);
-            SlotFixture fixture = firstBloodFixture(R196MobEquipment.tension(mob), -2, 1, -1, 0);
+            SlotFixture fixture = chainmailBloodFixture(R196MobEquipment.tension(mob), -2, 1, -1, 0);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(mob.getItemBySlot(EquipmentSlot.HEAD) == helmet, "An explicit blood-date helmet retains its exact stack");
@@ -850,15 +850,15 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void bloodMixedSlotsAndEmptyDecisionsPersistThroughNativeSaveAndRepeatedJoins(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 32, 31L * 24000L + 6000L);
+            set(h, 64, 63L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
-            SlotFixture fixture = firstBloodFixture(R196MobEquipment.tension(mob), 0, 1, -1, 2);
+            SlotFixture fixture = chainmailBloodFixture(R196MobEquipment.tension(mob), 0, 1, -1, 2);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             BloodMoonEquipment.join(new EntityJoinLevelEvent(mob, h.getLevel(), false));
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY).copy();
             var armor = equipment(mob); ItemStack hand = mob.getMainHandItem().copy();
             CompoundTag serialized = new CompoundTag(); mob.saveWithoutId(serialized);
-            set(h, 160, 159L * 24000L + 6000L);
+            set(h, 224, 223L * 24000L + 6000L);
             Mob restored = create(h, MiteMobs.type(MobKind.GHOUL)); restored.load(serialized);
             for (boolean loaded : new boolean[]{true, false, false}) {
                 restored.getRandom().setSeed(196L); BloodMoonEquipment.join(new EntityJoinLevelEvent(restored, h.getLevel(), loaded));
@@ -875,9 +875,9 @@ public final class BloodMoonEquipmentGameTests {
     @GameTest(template = "empty")
     public static void fourRejectedBloodSlotsStillAllowAnIndependentUnarmoredMaterialTool(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
-            set(h, 32, 31L * 24000L + 6000L);
+            set(h, 64, 63L * 24000L + 6000L);
             Mob mob = create(h, MiteMobs.type(MobKind.GHOUL));
-            SlotFixture fixture = firstBloodFixture(R196MobEquipment.tension(mob), -1, -1, -1, -1);
+            SlotFixture fixture = chainmailBloodFixture(R196MobEquipment.tension(mob), -1, -1, -1, -1);
             mob.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(mob);
             CompoundTag decision = mob.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(Arrays.equals(new int[]{-1, -1, -1, -1}, decision.getIntArray("armor_tiers"))
@@ -894,30 +894,30 @@ public final class BloodMoonEquipmentGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void day144AndTheNextBloodDateGenerateActualVibraniumAndPreserveOldIndices(GameTestHelper h) {
+    public static void day216AndTheNextBloodDateGenerateActualVibraniumAndPreserveOldIndices(GameTestHelper h) {
         try (Progress saved = new Progress(h)) {
             long[] weights = {5764801L, 16470860L, 47059600L, 67228000L, 67228000L,
                     384160000L, 1097600000L, 3136000000L, 8960000000L, 25600000000L};
-            set(h, 160L, 159L * 24000L + 6000L);
+            set(h, 224L, 223L * 24000L + 6000L);
             Mob blood = create(h, MiteMobs.type(MobKind.GHOUL));
             int[] expected = {9, 8, -1, 9};
-            SlotFixture fixture = slotFixture(R196MobEquipment.tension(blood), 160L, .98D, weights, 39381511261D, expected);
+            SlotFixture fixture = slotFixture(R196MobEquipment.tension(blood), 224L, .98D, weights, 39381511261D, expected);
             blood.getRandom().setSeed(fixture.seed()); BloodMoonEquipment.populate(blood);
             CompoundTag decision = blood.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
-            h.assertValueEqual(decision.getInt("stage"), 9, "The fourth blood moon uses the Vibranium stage unlocked on day 144");
+            h.assertValueEqual(decision.getInt("stage"), 9, "The sixth blood moon uses the Vibranium stage unlocked on day 216");
             h.assertTrue(Arrays.equals(expected, decision.getIntArray("armor_tiers")), "Vibranium is appended at9; Adamantium stays8; rejected slots remain empty");
             h.assertValueEqual(BuiltInRegistries.ITEM.getKey(blood.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString(),
                     "mite:vibranium_helmet", "Highest material resolves to actual registered Vibranium armor");
-            set(h, 144L, 143L * 24000L + 6000L);
+            set(h, 216L, 215L * 24000L + 6000L);
             Mob ordinary = create(h, EntityType.ZOMBIE);
             ordinary.getRandom().setSeed(fractionalSeed(0D, .49D, .75D, .95D));
             BloodMoonEquipment.populate(ordinary);
             CompoundTag ordinaryDecision = ordinary.getPersistentData().getCompound(BloodMoonEquipment.DATA_KEY);
             h.assertTrue(ordinaryDecision.getDouble("progress") == 9D && !ordinaryDecision.getBoolean("blood_date"),
-                    "On day 144 an ordinary spawn reaches the Vibranium stage");
+                    "On day 216 an ordinary spawn reaches the Vibranium stage");
             h.assertValueEqual(ordinaryDecision.getInt("tier"), 9, "Independent upper interval chooses Vibranium at the ordinary cap");
             h.assertValueEqual(BuiltInRegistries.ITEM.getKey(ordinary.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString(),
-                    "mite:vibranium_helmet", "An actual Vibranium helmet can generate on day 144");
+                    "mite:vibranium_helmet", "An actual Vibranium helmet can generate on day 216");
             var before = equipment(ordinary); CompoundTag tag = new CompoundTag(); ordinary.saveWithoutId(tag);
             Mob restored = create(h, EntityType.ZOMBIE); restored.load(tag);
             restored.getRandom().setSeed(196L); BloodMoonEquipment.populate(restored); unchanged(h, restored, before);

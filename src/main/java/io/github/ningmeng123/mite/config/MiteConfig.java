@@ -50,7 +50,7 @@ public final class MiteConfig {
     public static final ModConfigSpec.DoubleValue MONSTER_HEALTH_BASE, MONSTER_DAMAGE_BASE, MONSTER_SKELETON_REFERENCE;
     public static final ModConfigSpec.DoubleValue MONSTER_MINIMUM_HEALTH_REFERENCE;
     public static final ModConfigSpec.DoubleValue MONSTER_HEALTH_DAILY_PERCENT, MONSTER_DAMAGE_DAILY_PERCENT;
-    private static final ModConfigSpec.BooleanValue DAMAGE_RATE_MIGRATED;
+    private static final ModConfigSpec.BooleanValue DAMAGE_RATE_MIGRATED, ARMOR_DATES_MIGRATED;
     public static final ModConfigSpec.ConfigValue<String> MONSTER_HEALTH_FORMULA, MONSTER_DAMAGE_FORMULA;
     public static final ModConfigSpec.ConfigValue<String> MONSTER_HEALTH_BLOOD_MOON_FORMULA, MONSTER_DAMAGE_BLOOD_MOON_FORMULA;
     public static final ModConfigSpec.DoubleValue WEAPON_REACH_MULTIPLIER, WEAPON_REACH_REDUCTION;
@@ -165,7 +165,9 @@ public final class MiteConfig {
                 .define("damage_blood_moon_formula", BundledGameplayDefaults.text("monsters.damage_blood_moon_formula", ""), MiteConfig::validOptionalFormulaSyntax);
         MONSTER_ARMOR_PROGRESSION = builder.translation("mite.config.monster_armor")
                 .comment("Monster armor progression: material=start_day,end_day,ordinary_percent,blood_moon_percent. Day ranges are inclusive and must not overlap. Use * for an open-ended range. Both probabilities apply per empty slot. Supply all eight material rows or leave the list empty for defaults.")
-                .defineListAllowEmpty(List.of("armor_progression"), List::of, () -> "leather=16,31,40,80", MonsterArmorSettings::validEntry);
+                .defineListAllowEmpty(List.of("armor_progression"), List::of, () -> "leather=24,47,40,80", MonsterArmorSettings::validEntry);
+        ARMOR_DATES_MIGRATED = builder.comment("Set automatically after updating legacy default armor date windows.")
+                .define("armor_dates_migrated", false);
         builder.pop();
         builder.translation("mite.config.monster_spawning").push("monster_spawning");
         NATURAL_SPAWN_RATES = builder.translation("mite.config.natural_spawn_rates")
@@ -1004,7 +1006,7 @@ public final class MiteConfig {
             if (entry instanceof UnmodifiableConfig child) {
                 if (!matchesDefaults(child)) return false;
             } else if (entry instanceof ModConfigSpec.ConfigValue<?> value
-                    && value != DAMAGE_RATE_MIGRATED && value != BETTER_COMBAT_BALANCE_MIGRATED
+                    && value != DAMAGE_RATE_MIGRATED && value != ARMOR_DATES_MIGRATED && value != BETTER_COMBAT_BALANCE_MIGRATED
                     && !Objects.equals(value.get(), value.getDefault())) return false;
         }
         return true;
@@ -1049,11 +1051,13 @@ public final class MiteConfig {
                 BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault());
             BETTER_COMBAT_BALANCE_MIGRATED.set(true);
         }
-        if (upgradeAttackGrowth || upgradeBetterCombatBalance) SPEC.save();
+        boolean upgradeArmorDates = !ARMOR_DATES_MIGRATED.get();
+        boolean armorLoaded = MonsterArmorSettings.reload(upgradeArmorDates);
+        if (upgradeArmorDates && armorLoaded) ARMOR_DATES_MIGRATED.set(true);
+        if (upgradeAttackGrowth || upgradeBetterCombatBalance || (upgradeArmorDates && armorLoaded)) SPEC.save();
         EnchantmentCatalog.entries();
         refreshEnchantmentRules();
         GravelDropSettings.reload();
-        MonsterArmorSettings.reload();
         GameplayConfigSync.broadcast();
     }
 }

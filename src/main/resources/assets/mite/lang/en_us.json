@@ -1475,7 +1475,7 @@
   "mite.config.monster_armor.days": "World days",
   "mite.config.monster_armor.ordinary": "Ordinary day",
   "mite.config.monster_armor.blood": "Blood moon",
-  "mite.config.monster_armor.days.tooltip": "Enter an inclusive day range, such as [16,31]. Leave the end blank or enter ∞ for no end date.",
+  "mite.config.monster_armor.days.tooltip": "Enter an inclusive day range, such as [24,47]. Leave the end blank or enter ∞ for no end date.",
   "mite.config.monster_armor.rate.tooltip": "Each empty armor slot rolls equip chance and material independently. Enter 0% to 100%.",
   "mite.config.monster_armor.rate.hint": "Roll equip chance and material for each empty slot.",
   "mite.config.monster_armor.invalid": "Check for overlapping or invalid day ranges and enter chances from 0% to 100%.",

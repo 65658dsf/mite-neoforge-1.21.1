@@ -84,6 +84,7 @@ public final class ConfigSearchIndex {
                 List<String> target = List.copyOf(path);
                 if (config.getModId().equals(Mite.MOD_ID)) {
                     if (target.equals(List.of("monsters", "damage_rate_migrated"))
+                            || target.equals(List.of("monsters", "armor_dates_migrated"))
                             || target.equals(List.of("combat", "better_combat_balance_migrated"))) continue;
                     if (target.getFirst().equals("gravel_drops")) continue;
                     Dimension dimension = oreDimension(target.getFirst());
