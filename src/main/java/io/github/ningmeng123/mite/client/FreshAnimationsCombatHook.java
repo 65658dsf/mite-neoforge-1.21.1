@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.client;
 
+import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -7,6 +8,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.player.Player;
 import traben.entity_model_features.EMFAnimationApi;
 import traben.entity_model_features.models.parts.EMFModelPartRoot;
 
@@ -14,6 +16,7 @@ import traben.entity_model_features.models.parts.EMFModelPartRoot;
 final class FreshAnimationsCombatHook extends EMFAnimationApi.EMFAnimationHook {
     private static final Set<String> BONES = Set.of("root", "head", "hat", "body", "right_arm", "left_arm",
             "right_leg", "left_leg", "jacket", "right_sleeve", "left_sleeve", "right_pants", "left_pants", "arms");
+    private static final Set<String> ARMS = Set.of("right_arm", "left_arm", "right_sleeve", "left_sleeve");
     private final Map<EMFModelPartRoot, Map<ModelPart, Pose>> pending = new IdentityHashMap<>();
 
     static void install() throws Exception {
@@ -28,10 +31,18 @@ final class FreshAnimationsCombatHook extends EMFAnimationApi.EMFAnimationHook {
         var parts = root.getAllVanillaPartsByNameEMF();
         // Exclude cape, elytra, skull and other feature models with their own local coordinate system.
         if (!parts.containsKey("body") || !parts.containsKey("right_arm") || !parts.containsKey("left_arm")) return true;
+        // Standing weapon clips put the shoulders at standing height. Keep the crouched skeleton
+        // and its shoulder pivots together, then turn the arms to follow the weapon keyframes.
+        boolean crouched = entity instanceof Player player && player.isCrouching() && !player.isPassenger()
+                && !FirstPersonMode.isFirstPersonPass() && !context.activeState().isFirstPersonHand();
+        Set<String> protectedBones = crouched ? ARMS : BONES;
         Map<ModelPart, Pose> poses = new IdentityHashMap<>();
         parts.forEach((name, part) -> {
-            if (BONES.contains(name)) poses.put(part, new Pose(part, entity instanceof AbstractIllager
-                    && (name.equals("arms") || name.equals("right_arm") || name.equals("left_arm"))));
+            if (protectedBones.contains(name)) {
+                boolean keepVisibility = entity instanceof AbstractIllager
+                        && (name.equals("arms") || name.equals("right_arm") || name.equals("left_arm"));
+                poses.put(part, new Pose(part, crouched, keepVisibility));
+            }
         });
         pending.put(root, poses);
         return true;
@@ -43,11 +54,15 @@ final class FreshAnimationsCombatHook extends EMFAnimationApi.EMFAnimationHook {
     }
 
     // Preserve skin/first-person visibility. Illager melee explicitly unfolds the arms during its attack.
-    private record Pose(PartPose pose, float scaleX, float scaleY, float scaleZ, Boolean visible) {
-        Pose(ModelPart part, boolean keepVisibility) {
-            this(part.storePose(), part.xScale, part.yScale, part.zScale, keepVisibility ? part.visible : null);
+    private record Pose(PartPose pose, boolean rotationOnly, float scaleX, float scaleY, float scaleZ, Boolean visible) {
+        Pose(ModelPart part, boolean rotationOnly, boolean keepVisibility) {
+            this(part.storePose(), rotationOnly, part.xScale, part.yScale, part.zScale, keepVisibility ? part.visible : null);
         }
         void restore(ModelPart part) {
+            if (rotationOnly) {
+                part.setRotation(pose.xRot, pose.yRot, pose.zRot);
+                return;
+            }
             part.loadPose(pose);
             part.xScale = scaleX;
             part.yScale = scaleY;
