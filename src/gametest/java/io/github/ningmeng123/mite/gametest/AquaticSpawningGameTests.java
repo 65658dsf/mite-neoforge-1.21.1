@@ -30,6 +30,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.AbstractFish;
+import net.minecraft.world.entity.animal.AbstractSchoolingFish;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LocalMobCapCalculator;
@@ -46,6 +47,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.SpawnClusterSizeEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -80,10 +82,15 @@ public final class AquaticSpawningGameTests {
             pool.clock.setGameTime(401L);
             pool.level.setDayTime(18000L);
             pool.level.getRandom().setSeed(59473812L);
+            for (int attempt = 0; attempt < 512; attempt++)
+                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
+            helper.assertTrue(pool.joined.isEmpty(), "This chunk skips fish replenishment on its off tick");
+            pool.clock.setGameTime(402L);
+            pool.level.getRandom().setSeed(59473812L);
             for (int attempt = 0; attempt < 512 && pool.fishJoins() == 0; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, state, true, false, false);
-            helper.assertTrue(pool.fishJoins() > 0,
-                    "Fish replenish on an ordinary night, between periodic ticks and despite five squid");
+            helper.assertTrue(pool.fishJoins() > 0 && pool.fishJoins() <= 3,
+                    "On the next tick a river can replenish at most half of its native five-salmon cluster, rounded up");
             helper.assertValueEqual(state.getMobCategoryCounts().getInt(MobCategory.WATER_AMBIENT), pool.fishJoins(),
                     "Native after-spawn callbacks debit the fish category for the actual new entities");
             helper.assertTrue(pool.joined.stream().allMatch(mob -> mob.getType().getCategory() == MobCategory.WATER_AMBIENT),
@@ -93,22 +100,61 @@ public final class AquaticSpawningGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void nativeTropicalSchoolsRollFourEvenWhenTheClusterHasRoomForEight(GameTestHelper helper) {
+        try (FishPool pool = new FishPool(helper);
+             var ocean = new BiomeChange(pool.level, pool.chunk, 56, Biomes.WARM_OCEAN)) {
+            Consumer<SpawnClusterSizeEvent> allowSeveralSchools = event -> {
+                if (event.getEntity().getType() == EntityType.TROPICAL_FISH) event.setSize(64);
+            };
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, SpawnClusterSizeEvent.class, allowSeveralSchools);
+            try {
+                pool.level.getRandom().setSeed(65319L);
+                BlockPos center = pool.chunk.getPos().getBlockAt(8, 56, 8);
+                int largestSchool = 0;
+                for (int attempt = 0; attempt < 64; attempt++) {
+                    NaturalSpawner.spawnCategoryForPosition(MobCategory.WATER_AMBIENT, pool.level, center);
+                    int schoolSize = 0;
+                    for (var mob : pool.joined) {
+                        if (mob.getType() != EntityType.TROPICAL_FISH) continue;
+                        if (!((AbstractSchoolingFish)mob).isFollower()) schoolSize = 0;
+                        largestSchool = Math.max(largestSchool, ++schoolSize);
+                    }
+                    pool.joined.forEach(Mob::discard);
+                    pool.joined.clear();
+                }
+                helper.assertValueEqual(largestSchool, 4, "The ocean's fixed eight-fish roll produces schools of four");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(allowSeveralSchools);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void nativeFishCapAndFriendlySpawnFlagStillStopTheWholeChunkPass(GameTestHelper helper) {
         try (FishPool pool = new FishPool(helper)) {
             pool.level.setDayTime(127L * 24000 + 18000);
+            pool.clock.setGameTime(400L);
             pool.level.getRandom().setSeed(85764321L);
             var empty = pool.state();
             for (int attempt = 0; attempt < 64; attempt++)
                 NaturalSpawner.spawnForChunk(pool.level, pool.chunk, empty, false, false, false);
             helper.assertTrue(pool.joined.isEmpty(), "Disabling friendly natural spawns also disables fish");
             for (int index = 0; index < 5; index++) pool.occupant(EntityType.SQUID);
-            for (int index = 0; index < 20; index++) pool.occupant(EntityType.SALMON);
-            var full = pool.state();
-            helper.assertValueEqual(full.getMobCategoryCounts().getInt(MobCategory.WATER_AMBIENT), 20,
-                    "The native fish allowance retains its independent twenty-entity baseline");
+            for (int index = 0; index < 9; index++) pool.occupant(EntityType.SALMON);
+            var nearlyFull = pool.state();
+            helper.assertValueEqual(MobCategory.WATER_AMBIENT.getMaxInstancesPerChunk(), 10,
+                    "The full single-player fish allowance is ten");
+            for (var category : List.of(MobCategory.WATER_CREATURE, MobCategory.UNDERGROUND_WATER_CREATURE, MobCategory.AXOLOTLS))
+                helper.assertValueEqual(category.getMaxInstancesPerChunk(), 5, "Other aquatic allowances stay at five");
+            for (int attempt = 0; attempt < 512 && pool.fishJoins() == 0; attempt++)
+                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, nearlyFull, true, false, false);
+            helper.assertValueEqual(pool.fishJoins(), 1, "Only the last free slot can be filled, even mid-school");
+            helper.assertValueEqual(nearlyFull.getMobCategoryCounts().getInt(MobCategory.WATER_AMBIENT), 10,
+                    "The native spawn callback fills the fish allowance");
             for (int attempt = 0; attempt < 64; attempt++)
-                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, full, true, false, false);
-            helper.assertTrue(pool.joined.isEmpty(), "The native fish and squid caps prevent any further river population");
+                NaturalSpawner.spawnForChunk(pool.level, pool.chunk, nearlyFull, true, false, false);
+            helper.assertValueEqual(pool.joined.size(), 1, "Full fish and squid categories prevent further river spawns");
         }
         helper.succeed();
     }

@@ -16,6 +16,10 @@ public final class R196SpawnRules {
     public record RateStep(RateState state, float modifier) {}
     public static final int VANILLA_MONSTER_CAP = 70;
     public static final int VANILLA_ELIGIBLE_CHUNKS = 17 * 17;
+
+    public static int halfFishGroup(int count, boolean roundUp) {
+        return count / 2 + (roundUp ? count % 2 : 0);
+    }
     private static final Map<String, Integer> DEPTH = Map.ofEntries(
             Map.entry("EntityGhoul", 56), Map.entry("EntityWight", 48), Map.entry("EntityVampireBat", 48),
             Map.entry("EntityRevenant", 44), Map.entry("EntityInvisibleStalker", 40), Map.entry("EntityEarthElemental", 40),

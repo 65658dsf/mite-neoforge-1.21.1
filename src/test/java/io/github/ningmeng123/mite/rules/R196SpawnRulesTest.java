@@ -10,6 +10,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Literal aci/js/tm arithmetic and independent guarded table evidence. @author NingMeng123 */
 class R196SpawnRulesTest {
+    @Test void fishSchoolsAverageHalfForOddAndEvenRollsIncludingSingletons() {
+        for (int rolled = 1; rolled <= 16; rolled++) {
+            assertEquals(rolled / 2, R196SpawnRules.halfFishGroup(rolled, false));
+            assertEquals((rolled + 1) / 2, R196SpawnRules.halfFishGroup(rolled, true));
+        }
+    }
+
     @Test void onlyUnderworldHostilePassesReceiveTwentyPercentMoreChance() {
         for (boolean deep : List.of(false, true)) {
             float original = R196SpawnRules.referenceHostilePassProbability(deep, .25F);

@@ -909,6 +909,9 @@ public final class R196MobSpawning {
                 Entry selected = weighted(entries, selectionRandom);
                 if (selected.type() == EntityType.HORSE && random.nextFloat() < .8F || selected.type() == EntityType.WOLF && random.nextFloat() < .5F) continue;
                 int size = selected.minimum() + random.nextInt(1 + selected.maximum() - selected.minimum());
+                if (selected.type().getCategory() == MobCategory.WATER_AMBIENT) {
+                    size = R196SpawnRules.halfFishGroup(size, random.nextBoolean());
+                }
                 int x = chunkPos.getMinBlockX() + random.nextInt(16), z = chunkPos.getMinBlockZ() + random.nextInt(16), initialX = x, initialZ = z;
                 SpawnGroupData group = null;
                 for (int member = 0; member < size; member++) {
