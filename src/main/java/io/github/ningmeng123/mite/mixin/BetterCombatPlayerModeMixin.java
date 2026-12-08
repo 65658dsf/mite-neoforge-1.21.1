@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerMode;
+import io.github.ningmeng123.mite.item.SpearItem;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -13,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class BetterCombatPlayerModeMixin {
     @ModifyReturnValue(method = "isAttackDisabled", at = @At("RETURN"))
     private static boolean mite$vanillaMode(boolean disabled, Player player) {
-        return disabled || BetterCombatPlayerMode.isVanilla(player);
+        return disabled || BetterCombatPlayerMode.isVanilla(player) || player.getMainHandItem().getItem() instanceof SpearItem;
     }
 }

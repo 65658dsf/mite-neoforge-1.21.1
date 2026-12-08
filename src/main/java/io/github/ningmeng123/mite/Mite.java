@@ -64,6 +64,7 @@ public final class Mite {
         io.github.ningmeng123.mite.registry.MiteFunctionalBlocks.register(modBus);
         io.github.ningmeng123.mite.registry.MiteDecorativeContent.register(modBus);
         io.github.ningmeng123.mite.registry.MiteWeaponContent.register(modBus);
+        io.github.ningmeng123.mite.registry.DesertArms.register(modBus);
         MiteTools.register(modBus);
         io.github.ningmeng123.mite.registry.MitePhantomBlades.register(modBus);
         io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat.register(modBus);

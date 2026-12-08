@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "mite:lunge",
     "mite:arrow_recovery",
     "mite:stun",
     "mite:fishing_fortune",

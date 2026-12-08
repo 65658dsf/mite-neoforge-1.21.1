@@ -1,0 +1,19 @@
+{
+  "type": "mite:vibranium_upgrade",
+  "category": "equipment",
+  "pattern": [
+    "I",
+    "A"
+  ],
+  "key": {
+    "I": {
+      "item": "mite:vibranium_ingot"
+    },
+    "A": {
+      "item": "mite:adamantium_spear"
+    }
+  },
+  "result": {
+    "id": "mite:vibranium_spear"
+  }
+}

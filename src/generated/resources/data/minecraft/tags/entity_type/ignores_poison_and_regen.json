@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
+    "mite:camel_husk",
+    "mite:parched",
     "mite:wight",
     "mite:shadow",
     "mite:revenant",

@@ -45,6 +45,11 @@ public final class CraftingQuality {
         return io.github.ningmeng123.mite.api.MiteExtensions.policy().craftingDifficulty(stack, nativeLowestDifficulty(stack));
     }
     private static float nativeLowestDifficulty(ItemStack stack) {
+        if (stack.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear) {
+            // One head and two wooden sticks. The final upgrade also consumes the adamantium head.
+            float difficulty = 100F * spear.material.profile.materialDurability() + 50F;
+            return spear.material == io.github.ningmeng123.mite.item.SpearMaterial.VIBRANIUM ? difficulty + 25600F : difficulty;
+        }
         float vibranium = VibraniumCrafting.lowestDifficulty(stack);
         if (vibranium >= 0F) return vibranium;
         var simply = io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat.definition(stack);
@@ -141,6 +146,8 @@ public final class CraftingQuality {
         }
         TimedCraftingRecipes.Rule known = TimedCraftingRecipes.get(recipe.id());
         if (known != null) return known;
+        if (output.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear)
+            return new TimedCraftingRecipes.Rule(lowestDifficulty(output), spear.material.material, -1);
         if (output.getItem() instanceof net.minecraft.world.item.ArrowItem) {
             var material = io.github.ningmeng123.mite.registry.MiteRangedItems.arrowMaterial(output);
             return new TimedCraftingRecipes.Rule(75F, material == null ? null : material.id, -1);

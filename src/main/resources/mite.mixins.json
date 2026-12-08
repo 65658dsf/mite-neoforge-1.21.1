@@ -409,6 +409,10 @@
     "AchievementBonemealMixin"
   ],
   "client": [
+    "client.SpearSprintMixin",
+    "client.SpearArmPoseMixin",
+    "client.SpearHeldItemMixin",
+    "client.SpearZombiePoseMixin",
     "client.LoginTerrainPlayerMixin",
     "client.LoginTerrainScreenMixin",
     "client.PortalParticleMixin",
@@ -419,6 +423,7 @@
     "client.BetterCombatFirstPersonModelMixin",
     "client.PunchyBetterCombatCompatMixin",
     "client.PunchyBetterCombatHandsMixin",
+    "client.PunchySpearItemMixin",
     "client.PunchyClubAnimationMixin",
     "client.PunchyPolarisConfigMixin",
     "client.PunchyPolarisClipsMixin",

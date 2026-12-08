@@ -40,6 +40,8 @@ public final class MobAssetsProvider implements DataProvider {
             save(work, cache, "data/minecraft/tags/damage_type/" + tag + ".json", tag(values));
         }
         JsonArray undead = new JsonArray(), arthropods = new JsonArray(), daylightUndead = new JsonArray();
+        undead.add("mite:camel_husk");
+        undead.add("mite:parched");
         daylightUndead.add("#minecraft:undead");
         for (MobKind kind : MobKind.values()) {
             if (kind.family() == MobKind.Family.UNDEAD) daylightUndead.add("mite:" + kind.path());

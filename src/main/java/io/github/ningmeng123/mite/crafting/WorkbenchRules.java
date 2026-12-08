@@ -63,6 +63,8 @@ public final class WorkbenchRules {
     }
     public static float required(ItemStack result) {
         if (result.isEmpty()) return 0;
+        if (result.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear)
+            return materialCapacity(spear.material.material);
         var arrow = MiteRangedItems.arrowMaterial(result);
         if (arrow != null) return materialCapacity(arrow.id);
         if (result.is(Items.NETHERITE_INGOT)) return materialCapacity("mithril");

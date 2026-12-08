@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "mite:wooden_spear",
+    "mite:flint_spear",
+    "mite:copper_spear",
+    "mite:silver_spear",
+    "mite:golden_spear",
+    "mite:iron_spear",
+    "mite:ancient_metal_spear",
+    "mite:mithril_spear",
+    "mite:adamantium_spear",
+    "mite:vibranium_spear"
+  ]
+}

@@ -32,6 +32,9 @@ public final class MiteItemTagsProvider extends ItemTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider lookup) {
+        for (var spearTag : List.of(ItemTags.FIRE_ASPECT_ENCHANTABLE, ItemTags.SHARP_WEAPON_ENCHANTABLE,
+                ItemTags.WEAPON_ENCHANTABLE, ItemTags.DURABILITY_ENCHANTABLE, ItemTags.VANISHING_ENCHANTABLE))
+            tag(spearTag).addTag(TagKey.create(Registries.ITEM, ResourceLocation.parse("mite:spears")));
         for (var weaponTag : List.of(ItemTags.SWORDS, ItemTags.SWORD_ENCHANTABLE, ItemTags.FIRE_ASPECT_ENCHANTABLE,
                 ItemTags.SHARP_WEAPON_ENCHANTABLE, ItemTags.WEAPON_ENCHANTABLE,
                 ItemTags.DURABILITY_ENCHANTABLE, ItemTags.VANISHING_ENCHANTABLE))

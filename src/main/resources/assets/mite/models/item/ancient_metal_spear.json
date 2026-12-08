@@ -1,0 +1,33 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": {
+    "particle": "mite:item/ancient_metal_spear"
+  },
+  "base": {
+    "parent": "mite:item/spear_in_hand",
+    "textures": {
+      "layer0": "mite:item/ancient_metal_spear_in_hand"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "mite:item/ancient_metal_spear"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "mite:item/ancient_metal_spear"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "mite:item/ancient_metal_spear"
+      }
+    }
+  }
+}

@@ -85,6 +85,8 @@ public final class SourcePlayerReach {
         return BetterCombatBridge.enabled() && (player == null || !BetterCombatPlayerMode.isVanilla(player));
     }
     private static double baseMeleeReach(ItemStack weapon, double itemRange, boolean betterCombat) {
+        if (weapon.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem)
+            return SpearCombat.SURVIVAL_REACH + itemRange - 3D;
         var simplySwords = SimplySwordsCompat.definition(weapon);
         if (simplySwords != null) {
             Double metadata = betterCombat ? BetterCombatBridge.weaponBaseReach(weapon, itemRange)
