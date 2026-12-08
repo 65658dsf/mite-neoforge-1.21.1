@@ -189,6 +189,9 @@ public final class GameplayConfigEdits {
         values.put("monsters.damage_growth_multiplier", MiteConfig.MONSTER_DAMAGE_GROWTH);
         values.put("combat.weapon_reach_multiplier", MiteConfig.WEAPON_REACH_MULTIPLIER);
         values.put("combat.weapon_reach_reduction", MiteConfig.WEAPON_REACH_REDUCTION);
+        values.put("combat.melee_reach_level_interval", MiteConfig.MELEE_REACH_LEVEL_INTERVAL);
+        values.put("combat.melee_reach_bonus_per_step", MiteConfig.MELEE_REACH_BONUS_PER_STEP);
+        values.put("combat.melee_reach_bonus_cap", MiteConfig.MELEE_REACH_BONUS_CAP);
         values.put("combat.better_combat_damage_multiplier", MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER);
         values.put("combat.better_combat_attack_speed_multiplier", MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER);
         values.put("combat.better_combat_mobs", MiteConfig.BETTER_COMBAT_MOBS);
@@ -222,8 +225,8 @@ public final class GameplayConfigEdits {
                 checked.put(entry.getKey(), primitive.getAsBoolean());
             } else {
                 if (!primitive.isNumber()) return false;
-                double number = primitive.getAsDouble();
-                if (!Double.isFinite(number) || !setting.getSpec().test(number)) return false;
+                Number number = parseGameplayNumber(setting.getSpec(), primitive.getAsString());
+                if (number == null) return false;
                 checked.put(entry.getKey(), number);
             }
         }
@@ -236,11 +239,24 @@ public final class GameplayConfigEdits {
         checked.forEach((key, value) -> {
             var setting = settings.get(key);
             if (setting instanceof ModConfigSpec.BooleanValue bool) bool.set((Boolean)value);
+            else if (setting instanceof ModConfigSpec.IntValue integer) integer.set((Integer)value);
             else ((ModConfigSpec.DoubleValue)setting).set((Double)value);
         });
         MiteConfig.refreshEnchantmentRules();
         MiteConfig.SPEC.save();
         return true;
+    }
+
+    /** Parse the same numeric type in the remote editor and on the server before validating its range. */
+    public static Number parseGameplayNumber(ModConfigSpec.ValueSpec spec, String text) {
+        try {
+            Number value;
+            if (spec.getDefault() instanceof Integer) value = new java.math.BigDecimal(text).intValueExact();
+            else value = Double.parseDouble(text);
+            return Double.isFinite(value.doubleValue()) && spec.test(value) ? value : null;
+        } catch (NumberFormatException | ArithmeticException invalid) {
+            return null;
+        }
     }
 
     private static boolean finiteRange(double value, double minimum, double maximum) {

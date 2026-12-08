@@ -6,6 +6,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.api.MiteExtensions;
+import io.github.ningmeng123.mite.combat.SourcePlayerReach;
+import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import io.github.ningmeng123.mite.config.GameplayConfigEdits;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.config.MonsterArmorSettings;
@@ -204,6 +206,11 @@ public final class GameplayConfigEditGameTests {
                     Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":2,\"missing.option\":true}"),
                     Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":2,\"structures.underworld_trials\":0}"),
                     Map.entry("gameplay", "{\"combat.weapon_reach_multiplier\":1e400}"),
+                    Map.entry("gameplay", "{\"combat.melee_reach_level_interval\":0}"),
+                    Map.entry("gameplay", "{\"combat.melee_reach_level_interval\":2.5}"),
+                    Map.entry("gameplay", "{\"combat.melee_reach_level_interval\":2147483648}"),
+                    Map.entry("gameplay", "{\"combat.melee_reach_bonus_per_step\":-1}"),
+                    Map.entry("gameplay", "{\"combat.melee_reach_bonus_cap\":-1}"),
                     Map.entry("gameplay", "{\"combat.better_combat_damage_multiplier\":-0.1}"),
                     Map.entry("gameplay", "{\"combat.better_combat_attack_speed_multiplier\":0}"),
                     Map.entry("gameplay", "{\"combat.better_combat_attack_speed_multiplier\":10.1}"),
@@ -234,11 +241,23 @@ public final class GameplayConfigEditGameTests {
                     "The bundled Better Combat attack speed multiplier defaults to 100 percent");
             helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(
                     "combat.weapon_reach_multiplier", 2.25D, "structures.underworld_trials", false,
+                    "combat.melee_reach_level_interval", 4, "combat.melee_reach_bonus_per_step", .75D,
+                    "combat.melee_reach_bonus_cap", 2D,
                     "combat.better_combat_damage_multiplier", .65D,
                     "combat.better_combat_attack_speed_multiplier", 1.2D,
                     "monsters.damage_growth_multiplier", 1.5D))) == null,
                     "A general gameplay patch is accepted through the server authority boundary");
             helper.assertValueEqual(MiteConfig.weaponReachMultiplier(), 2.25D, "The live reach rule receives the server edit");
+            var player = operator.player;
+            player.experienceLevel = 3;
+            double baseReach = SourcePlayerReach.sourceMeleeReach(player, player);
+            double baseBetterCombat = BetterCombatPlayerReach.configure(player, 3D);
+            player.experienceLevel = 4;
+            helper.assertValueEqual(SourcePlayerReach.sourceMeleeReach(player, player), baseReach + .75D,
+                    "Crossing the configured interval adds one step to actual melee reach");
+            player.experienceLevel = 12;
+            helper.assertValueEqual(BetterCombatPlayerReach.configure(player, 3D), baseBetterCombat + 2D,
+                    "Better Combat applies the configured cap to the extra distance");
             helper.assertValueEqual(MiteConfig.betterCombatDamageMultiplier(), .65D, "The live Better Combat damage uses the server edit");
             helper.assertValueEqual(GameplayConfigEdits.gameplayValues().get("combat.better_combat_damage_multiplier"), .65D,
                     "The remote editor receives the live damage multiplier");
@@ -250,6 +269,9 @@ public final class GameplayConfigEditGameTests {
             helper.assertFalse(MiteConfig.underworldTrialsEnabled(), "The live boolean rule receives the server edit");
             helper.assertValueEqual(MiteConfig.localSnapshot().spawningSettings(), oldSpawning, "A gameplay patch preserves unrelated dedicated settings");
             var disk = new TomlParser().parse(Files.readString(configPath()));
+            helper.assertValueEqual(disk.get("combat.melee_reach_level_interval"), 4, "Level interval persists as an integer");
+            helper.assertValueEqual(disk.get("combat.melee_reach_bonus_per_step"), .75D, "Reach per step persists");
+            helper.assertValueEqual(disk.get("combat.melee_reach_bonus_cap"), 2D, "Bonus cap persists");
             helper.assertValueEqual(((Number)disk.get(List.of("combat", "weapon_reach_multiplier"))).doubleValue(), 2.25D,
                     "General gameplay saves target the loaded server config");
             helper.assertValueEqual(((Number)disk.get(List.of("combat", "better_combat_damage_multiplier"))).doubleValue(), .65D,
@@ -262,14 +284,19 @@ public final class GameplayConfigEditGameTests {
                 var snapshot = MiteConfig.localSnapshot();
                 GameplayConfigPayload.CODEC.encode(bytes, new GameplayConfigPayload(snapshot));
                 var synchronizedSnapshot = GameplayConfigPayload.CODEC.decode(bytes).snapshot();
+                helper.assertValueEqual(synchronizedSnapshot.meleeReach(), snapshot.meleeReach(),
+                        "The client receives the server's level interval, increment and cap");
                 helper.assertValueEqual(synchronizedSnapshot.betterCombatDamageMultiplier(), .65D,
                         "Server synchronization includes the damage multiplier");
                 helper.assertValueEqual(synchronizedSnapshot.betterCombatAttackSpeedMultiplier(), 1.2D,
                         "Server synchronization includes the attack speed multiplier");
                 var legacy = GSON.toJsonTree(snapshot).getAsJsonObject();
                 legacy.remove("betterCombatAttackSpeedMultiplier");
+                legacy.remove("meleeReach");
                 bytes.writeUtf(legacy.toString(), 262144);
                 var legacyAttackSpeed = GameplayConfigPayload.CODEC.decode(bytes).snapshot();
+                helper.assertValueEqual(legacyAttackSpeed.meleeReach().bonusForLevel(100), 1D,
+                        "An older server snapshot retains the original level reach bonus");
                 helper.assertValueEqual(legacyAttackSpeed.betterCombatAttackSpeedMultiplier(), 1D,
                         "Older snapshots without the attack speed multiplier use the factory value");
                 helper.assertValueEqual(legacyAttackSpeed.betterCombatDamageMultiplier(), .65D,

@@ -7,6 +7,7 @@ import io.github.ningmeng123.mite.rules.OreHeightRange;
 import io.github.ningmeng123.mite.rules.GrowthFormula;
 import io.github.ningmeng123.mite.rules.MonsterGrowthRules;
 import io.github.ningmeng123.mite.rules.MonsterSpawningSettings;
+import io.github.ningmeng123.mite.rules.ProgressionRules.MeleeReach;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -54,6 +55,8 @@ public final class MiteConfig {
     public static final ModConfigSpec.ConfigValue<String> MONSTER_HEALTH_FORMULA, MONSTER_DAMAGE_FORMULA;
     public static final ModConfigSpec.ConfigValue<String> MONSTER_HEALTH_BLOOD_MOON_FORMULA, MONSTER_DAMAGE_BLOOD_MOON_FORMULA;
     public static final ModConfigSpec.DoubleValue WEAPON_REACH_MULTIPLIER, WEAPON_REACH_REDUCTION;
+    static final ModConfigSpec.IntValue MELEE_REACH_LEVEL_INTERVAL;
+    static final ModConfigSpec.DoubleValue MELEE_REACH_BONUS_PER_STEP, MELEE_REACH_BONUS_CAP;
     public static final ModConfigSpec.DoubleValue BETTER_COMBAT_DAMAGE_MULTIPLIER, BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER;
     private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
     public static final ModConfigSpec.BooleanValue UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
@@ -204,6 +207,13 @@ public final class MiteConfig {
         builder.translation("mite.config.combat").push("combat");
         WEAPON_REACH_MULTIPLIER = number(builder, "weapon_reach_multiplier", 1D, 10D, "Multiplier of balanced melee reach before the fixed reduction. MITE and Simply Swords select separate family ranges according to Better Combat availability.");
         WEAPON_REACH_REDUCTION = number(builder, "weapon_reach_reduction", 0D, 16D, "Subtract this many blocks after multiplying survival melee reach. Minimum resulting reach is 0.");
+        MELEE_REACH_LEVEL_INTERVAL = builder.translation("mite.config.melee_reach_level_interval")
+                .comment("Current experience levels required for each step of the player's melee reach bonus.")
+                .defineInRange("melee_reach_level_interval", MeleeReach.DEFAULT.levelInterval(), 1, Integer.MAX_VALUE);
+        MELEE_REACH_BONUS_PER_STEP = number(builder, "melee_reach_bonus_per_step", MeleeReach.DEFAULT.bonusPerStep(), 64D,
+                "Blocks of extra player melee reach per completed level interval. Set to 0 to disable the bonus.");
+        MELEE_REACH_BONUS_CAP = number(builder, "melee_reach_bonus_cap", MeleeReach.DEFAULT.bonusCap(), 64D,
+                "Maximum extra player melee reach from experience levels, in blocks. Set to 0 to disable the bonus.");
         BETTER_COMBAT_DAMAGE_MULTIPLIER = number(builder, "better_combat_damage_multiplier",
                 BundledGameplayDefaults.number("combat.better_combat_damage_multiplier", .8D), 10D,
                 "Damage multiplier for player melee attacks performed through Better Combat.");
@@ -546,6 +556,7 @@ public final class MiteConfig {
     public static double monsterDamageGrowthMultiplier() { return effectiveSnapshot().damageGrowth(); }
     public static double weaponReachMultiplier() { return effectiveSnapshot().reachMultiplier(); }
     public static double weaponReachReduction() { return effectiveSnapshot().reachReduction(); }
+    public static double meleeReachBonusForLevel(int level) { return effectiveSnapshot().meleeReach().bonusForLevel(level); }
     public static double betterCombatDamageMultiplier() { return effectiveSnapshot().betterCombatDamageMultiplier(); }
     public static double betterCombatAttackSpeedMultiplier() { return effectiveSnapshot().betterCombatAttackSpeedMultiplier(); }
     public static boolean betterCombatMobsEnabled() { return effectiveSnapshot().betterCombatMobs(); }
@@ -573,8 +584,9 @@ public final class MiteConfig {
             Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
             MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
             boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights,
-            Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier) {
+            Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier, MeleeReach meleeReach) {
         public Snapshot {
+            if (meleeReach == null) meleeReach = MeleeReach.DEFAULT;
             ores = Map.copyOf(ores);
             caps = Map.copyOf(caps);
             disabled = java.util.stream.Stream.concat(disabled.stream(), java.util.stream.Stream.of("minecraft:mending"))
@@ -599,6 +611,22 @@ public final class MiteConfig {
             if (betterCombatAttackSpeedMultiplier == null || !Double.isFinite(betterCombatAttackSpeedMultiplier)
                     || !BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getSpec().test(betterCombatAttackSpeedMultiplier))
                 betterCombatAttackSpeedMultiplier = BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault();
+        }
+        public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
+                boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
+                MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
+                Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
+                Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
+                Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
+                MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
+                boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights,
+                Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier) {
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
+                    underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
+                    overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
+                    oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, betterCombatMobs, netherOres,
+                    netherOreHeights, betterCombatDamageMultiplier, betterCombatAttackSpeedMultiplier, MeleeReach.DEFAULT);
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
                 double reachMultiplier, double reachReduction, boolean underworldTrials,
@@ -799,7 +827,8 @@ public final class MiteConfig {
                 readHeights(UNDERWORLD_ORE_HEIGHTS, UNDERWORLD_DEEPSLATE_ORE_HEIGHTS),
                 readHeights(OVERWORLD_ORE_HEIGHTS, OVERWORLD_DEEPSLATE_ORE_HEIGHTS), readSpawningSettings(), spawnWeights,
                 value(BETTER_COMBAT_MOBS), netherMultipliers, readHeights(NETHER_ORE_HEIGHTS, Map.of()),
-                value(BETTER_COMBAT_DAMAGE_MULTIPLIER), value(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER));
+                value(BETTER_COMBAT_DAMAGE_MULTIPLIER), value(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER),
+                new MeleeReach(value(MELEE_REACH_LEVEL_INTERVAL), value(MELEE_REACH_BONUS_PER_STEP), value(MELEE_REACH_BONUS_CAP)));
     }
 
     private static MonsterSpawningSettings.Settings readSpawningSettings() {

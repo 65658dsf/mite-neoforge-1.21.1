@@ -26,9 +26,18 @@ public final class ProgressionRules {
         return foodLimitForLevel(level);
     }
 
-    /** Modern melee reach gains 0.1 blocks per ten current experience levels, up to 1.0 block. */
+    public record MeleeReach(int levelInterval, double bonusPerStep, double bonusCap) {
+        public static final MeleeReach DEFAULT = new MeleeReach(10, 0.1D, 1D);
+
+        public double bonusForLevel(int level) {
+            int steps = Math.max(0, level) / levelInterval;
+            return Math.min(bonusCap, steps * bonusPerStep);
+        }
+    }
+
+    /** Default progression for callers without a gameplay configuration. */
     public static double meleeReachBonusForLevel(int level) {
-        return Math.clamp(level / 10, 0, 10) / 10D;
+        return MeleeReach.DEFAULT.bonusForLevel(level);
     }
 
     /** R196 food capacity uses the same level curve as base maximum health. */

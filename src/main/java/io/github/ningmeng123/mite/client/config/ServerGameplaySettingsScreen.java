@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.client.config;
 
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.config.GameplayConfigEdits;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -92,13 +93,12 @@ public final class ServerGameplaySettingsScreen extends Screen {
                 field.setResponder(text -> {
                     drafts.put(path, text);
                     failure = null;
-                    try {
-                        double value = Double.parseDouble(text.trim());
-                        if (!Double.isFinite(value) || !spec.test(value)) throw new NumberFormatException();
+                    Number value = GameplayConfigEdits.parseGameplayNumber(spec, text.trim());
+                    if (value != null) {
                         values.put(path, value);
                         invalid.remove(path);
                         field.setTextColor(EditBox.DEFAULT_TEXT_COLOR);
-                    } catch (NumberFormatException exception) {
+                    } else {
                         invalid.add(path);
                         field.setTextColor(0xFFFF5555);
                     }

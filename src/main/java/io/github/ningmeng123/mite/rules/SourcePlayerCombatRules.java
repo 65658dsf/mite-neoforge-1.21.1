@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.rules;
 
 /** R196 uf melee/reach and og hand-injury arithmetic, independent of engine state. @author NingMeng123 */
 public final class SourcePlayerCombatRules {
+    public static final double CREATIVE_MELEE_REACH = 5D;
     private SourcePlayerCombatRules() {}
 
     public static float meleeLevelModifier(int level) {
@@ -32,7 +33,7 @@ public final class SourcePlayerCombatRules {
     }
     public static double meleeReach(boolean creative, double weaponReach, boolean fireball,
             double multiplier, double reduction) {
-        return creative ? 5D : configuredWeaponReach(weaponReach + (fireball ? 2D : 0D), multiplier, reduction);
+        return creative ? CREATIVE_MELEE_REACH : configuredWeaponReach(weaponReach + (fireball ? 2D : 0D), multiplier, reduction);
     }
     public static double configuredWeaponReach(double reach, double multiplier, double reduction) {
         if (!Double.isFinite(multiplier) || multiplier < 0D || !Double.isFinite(reduction) || reduction < 0D)

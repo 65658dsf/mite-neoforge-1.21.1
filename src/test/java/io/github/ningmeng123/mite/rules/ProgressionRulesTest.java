@@ -93,6 +93,13 @@ class ProgressionRulesTest {
             "2147483647, 1.0"
     })
     void meleeReachUsesCurrentLevelAtEveryTransition(int level, double expectedReachBonus) {
-        assertEquals(expectedReachBonus, ProgressionRules.meleeReachBonusForLevel(level));
+        assertEquals(expectedReachBonus, ProgressionRules.meleeReachBonusForLevel(level), 1e-12);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-5, .75, 2, 0", "3, .75, 2, 0", "4, .75, 2, .75", "11, .75, 2, 1.5",
+            "12, .75, 2, 2", "2147483647, .75, 2, 2", "12, 0, 2, 0", "12, .75, 0, 0"})
+    void customMeleeReachUsesCompleteStepsAndCapsExtraBlocks(int level, double increment, double cap, double expected) {
+        assertEquals(expected, new ProgressionRules.MeleeReach(4, increment, cap).bonusForLevel(level));
     }
 }

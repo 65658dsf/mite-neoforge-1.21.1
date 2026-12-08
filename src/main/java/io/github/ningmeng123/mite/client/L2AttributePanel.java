@@ -3,7 +3,7 @@ package io.github.ningmeng123.mite.client;
 import com.mojang.datafixers.util.Pair;
 import io.github.ningmeng123.mite.combat.SourcePlayerReach;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
-import io.github.ningmeng123.mite.rules.ProgressionRules;
+import io.github.ningmeng123.mite.config.MiteConfig;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -66,7 +66,7 @@ public final class L2AttributePanel {
                 .withStyle(ChatFormatting.GRAY));
         if (shift) {
             if (melee) {
-                result.add(line("level_bonus", ProgressionRules.meleeReachBonusForLevel(player.experienceLevel)));
+                result.add(line("level_bonus", MiteConfig.meleeReachBonusForLevel(player.experienceLevel)));
                 result.add(line("source_limit", SourcePlayerReach.sourceMeleeReach(player, player)));
                 Double attackLimit = BetterCombatPlayerReach.reach(player);
                 if (attackLimit != null) result.add(line("attack_limit", attackLimit));

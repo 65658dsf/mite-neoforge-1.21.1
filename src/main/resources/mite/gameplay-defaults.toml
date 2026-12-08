@@ -208,6 +208,9 @@
 [combat]
 	weapon_reach_multiplier = 1.0
 	weapon_reach_reduction = 0.0
+	melee_reach_level_interval = 10
+	melee_reach_bonus_per_step = 0.1
+	melee_reach_bonus_cap = 1.0
 	better_combat_damage_multiplier = 0.8
 	better_combat_attack_speed_multiplier = 1.0
 	better_combat_mobs = false

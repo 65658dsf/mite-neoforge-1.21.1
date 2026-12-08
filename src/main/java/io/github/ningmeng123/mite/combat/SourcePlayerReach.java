@@ -10,7 +10,6 @@ import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.mining.SourceMiningRequirements;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.rules.SourcePlayerCombatRules;
-import io.github.ningmeng123.mite.rules.ProgressionRules;
 import io.github.ningmeng123.mite.rules.NativeWeaponBalanceRules;
 import io.github.ningmeng123.mite.rules.SimplySwordsBalanceRules;
 import net.minecraft.core.BlockPos;
@@ -128,7 +127,7 @@ public final class SourcePlayerReach {
         double base = baseMeleeReach(weapon, modifiers.build().compute(3D, EquipmentSlot.MAINHAND), usesBetterCombat(player));
         return base <= 0D || !Double.isFinite(base) ? 0D : SourcePlayerCombatRules.configuredWeaponReach(base,
                 MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction())
-                + ProgressionRules.meleeReachBonusForLevel(player == null ? 0 : player.experienceLevel);
+                + MiteConfig.meleeReachBonusForLevel(player == null ? 0 : player.experienceLevel);
     }
     /** Preserve MITE's weapon and attribute limits for either attack system. */
     public static double sourceMeleeReach(Player player, Entity target) {
@@ -139,18 +138,20 @@ public final class SourcePlayerReach {
                 || base <= 0D && SimplySwordsCompat.definition(weapon) != null)) return 0D;
         return SourcePlayerCombatRules.meleeReach(player.getAbilities().instabuild,
                 base, target instanceof AbstractHurtingProjectile,
-                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction()) + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel);
+                MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction()) + MiteConfig.meleeReachBonusForLevel(player.experienceLevel);
     }
     /** Keep the historical ray while allowing configured long weapons to be selected on the client. */
     public static double selectionRange(Player player) {
         Double weaponReach = BetterCombatPlayerReach.reach(player);
         if (weaponReach != null) return Math.max(16D, weaponReach * Math.sqrt(2D));
-        if (player.getAbilities().instabuild) return 16D;
+        double bonus = MiteConfig.meleeReachBonusForLevel(player.experienceLevel);
+        if (player.getAbilities().instabuild)
+            return Math.max(16D, (SourcePlayerCombatRules.CREATIVE_MELEE_REACH + bonus) * Math.sqrt(2D));
         double base = baseMeleeReach(player.getMainHandItem(), BetterCombatPlayerReach.rangeAttribute(player, LEGACY_TOOL_REACH),
                 usesBetterCombat(player));
         double reach = SourcePlayerCombatRules.meleeReach(false, base, true,
                 MiteConfig.weaponReachMultiplier(), MiteConfig.weaponReachReduction())
-                + ProgressionRules.meleeReachBonusForLevel(player.experienceLevel);
+                + bonus;
         // A ray to the cylindrical boundary can span a full reach along both axes.
         return Math.max(16D, reach * Math.sqrt(2D));
     }
