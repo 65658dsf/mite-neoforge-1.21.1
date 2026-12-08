@@ -18,10 +18,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.embeddedt.modernfix.duck.suspend_integrated_server_during_load.IDeferrableIntegratedServer;
 
 /** A connection can receive terrain without registering a living entity or a full player view. @author NingMeng123 */
 @EventBusSubscriber(modid = Mite.MOD_ID)
@@ -36,7 +38,7 @@ public final class LoginTerrain {
     private final List<ChunkPos> unsent;
     private final Runnable admit;
     private final Runnable abandon;
-    private final int started;
+    private int connectionTicks;
     private boolean challenged;
 
     private LoginTerrain(ServerPlayer player, Runnable admit, Runnable abandon) {
@@ -44,7 +46,6 @@ public final class LoginTerrain {
         level = player.serverLevel();
         this.admit = admit;
         this.abandon = abandon;
-        started = player.server.getTickCount();
         center = player.chunkPosition();
         landing = player.blockPosition();
         unsent = new ArrayList<>(ChunkPos.rangeClosed(center, 1).sorted(Comparator.comparingInt(center::distanceSquared)).toList());
@@ -57,6 +58,13 @@ public final class LoginTerrain {
         if (!player.connection.hasChannel(TerrainReadyPayload.TYPE)) {
             player.connection.disconnect(Component.translatable("multiplayer.disconnect.incompatible", Mite.MOD_ID));
             return;
+        }
+        // Deferred placement skips ModernFix's placeNewPlayer RETURN notification. Once the
+        // local client has a play connection, its paused server can stop ticking connections
+        // altogether. Resume here so the landing chunks and challenge can be sent.
+        if (player.connection.getConnection().isMemoryConnection() && ModList.get().isLoaded("modernfix")
+                && player.server instanceof IDeferrableIntegratedServer integrated) {
+            integrated.mfix$markClientLoadFinished();
         }
         player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
         player.connection.send(new ClientboundSetChunkCacheCenterPacket(join.center.x, join.center.z));
@@ -78,7 +86,8 @@ public final class LoginTerrain {
     public static void tick(ServerPlayer player) {
         var join = WAITING.get(player);
         if (join == null) return;
-        if (player.server.getTickCount() - join.started >= 20 * 120) {
+        // Count opportunities to process this connection independently of world ticks.
+        if (++join.connectionTicks >= 20 * 120) {
             player.connection.disconnect(Component.translatable("disconnect.timeout"));
             return;
         }
