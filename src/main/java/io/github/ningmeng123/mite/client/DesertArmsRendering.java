@@ -9,9 +9,12 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.entity.CamelRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.UndeadHorseRenderer;
 import net.minecraft.client.renderer.entity.SkeletonRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,6 +31,8 @@ public final class DesertArmsRendering {
     private DesertArmsRendering() {}
 
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(DesertArms.SKELETON_HORSE_JOCKEY.get(), horse(ModelLayers.SKELETON_HORSE, "horse_skeleton"));
+        event.registerEntityRenderer(DesertArms.ZOMBIE_HORSE_JOCKEY.get(), horse(ModelLayers.ZOMBIE_HORSE, "horse_zombie"));
         event.registerEntityRenderer(DesertArms.CAMEL_HUSK.get(), context -> new CamelRenderer(context, ModelLayers.CAMEL) {
             @Override public ResourceLocation getTextureLocation(Camel camel) { return CAMEL_SKIN; }
         });
@@ -35,6 +40,13 @@ public final class DesertArmsRendering {
                 PARCHED, ModelLayers.SKELETON_INNER_ARMOR, ModelLayers.SKELETON_OUTER_ARMOR) {
             @Override public ResourceLocation getTextureLocation(Parched parched) { return PARCHED_SKIN; }
         });
+    }
+
+    private static EntityRendererProvider<AbstractHorse> horse(ModelLayerLocation layer, String name) {
+        var texture = ResourceLocation.withDefaultNamespace("textures/entity/horse/" + name + ".png");
+        return context -> new UndeadHorseRenderer(context, layer) {
+            @Override public ResourceLocation getTextureLocation(AbstractHorse horse) { return texture; }
+        };
     }
 
     @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {

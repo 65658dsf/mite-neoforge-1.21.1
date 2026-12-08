@@ -41,6 +41,8 @@ public final class MobAssetsProvider implements DataProvider {
         }
         JsonArray undead = new JsonArray(), arthropods = new JsonArray(), daylightUndead = new JsonArray();
         undead.add("mite:camel_husk");
+        undead.add("mite:skeleton_horse_jockey");
+        undead.add("mite:zombie_horse_jockey");
         undead.add("mite:parched");
         daylightUndead.add("#minecraft:undead");
         for (MobKind kind : MobKind.values()) {

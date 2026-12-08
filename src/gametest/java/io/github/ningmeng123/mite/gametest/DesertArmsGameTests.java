@@ -8,6 +8,7 @@ import io.github.ningmeng123.mite.entity.CamelHusk;
 import io.github.ningmeng123.mite.entity.Parched;
 import io.github.ningmeng123.mite.item.SpearMaterial;
 import io.github.ningmeng123.mite.registry.DesertArms;
+import io.github.ningmeng123.mite.worldgen.R196MobSpawning;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.UUID;
@@ -40,6 +41,56 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class DesertArmsGameTests {
     private DesertArmsGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void horsePartiesUseCamelWeightAndCommitWithTheirRider(GameTestHelper h) {
+        var level = h.getLevel();
+        var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        var desert = biomes.getOrThrow(Biomes.DESERT).getMobSettings().getMobs(MobCategory.MONSTER).unwrap();
+        var camel = desert.stream().filter(e -> e.type == DesertArms.CAMEL_HUSK.get()).findFirst().orElseThrow();
+        long time = level.getDayTime();
+        try {
+            level.setDayTime(18000);
+            for (boolean skeleton : new boolean[]{true, false}) {
+                var type = skeleton ? DesertArms.SKELETON_HORSE_JOCKEY.get() : DesertArms.ZOMBIE_HORSE_JOCKEY.get();
+                var riderType = skeleton ? EntityType.SKELETON : EntityType.ZOMBIE;
+                for (var biome : biomes.holders().toList()) {
+                    var monsters = biome.value().getMobSettings().getMobs(MobCategory.MONSTER).unwrap();
+                    var entries = monsters.stream().filter(e -> e.type == type).toList();
+                    boolean nativeHabitat = biome.is(net.minecraft.tags.BiomeTags.IS_OVERWORLD) && monsters.stream().anyMatch(e -> e.type == riderType);
+                    h.assertTrue(entries.size() == (nativeHabitat ? 1 : 0), "Native rider habitat for " + type + " in " + biome.key());
+                    for (var entry : entries)
+                        h.assertTrue(entry.getWeight().asInt() == camel.getWeight().asInt() && entry.minCount == camel.minCount
+                                && entry.maxCount == camel.maxCount, "Rider weight and group size match the camel");
+                }
+                var mount = type.create(level);
+                var pos = h.absolutePos(new BlockPos(2, 2, skeleton ? 2 : 5));
+                mount.moveTo(new BlockPos(pos.getX(), level.getMinBuildHeight() + 1, pos.getZ()).getCenter());
+                h.assertTrue(mount.checkSpawnRules(level, MobSpawnType.NATURAL), "Hostile horses accept dark ground without grass");
+                mount.moveTo(pos.getBottomCenter());
+                var result = R196MobSpawning.finalizeNaturalMonster(level, mount, null, 2);
+                h.assertTrue(result.monsters() == 2 && mount.isAddedToLevel() && mount.getType().is(EntityTypeTags.UNDEAD),
+                        "One natural roll admits the undead mount and rider together");
+                var rider = mount.getControllingPassenger();
+                h.assertTrue(rider != null && rider.isAddedToLevel() && rider.getType() == riderType
+                        && rider.getMainHandItem().is(skeleton ? Items.BOW : DesertArms.spear(SpearMaterial.IRON)), "Adult rider controls its horse with its own weapon");
+                CompoundTag saved = new CompoundTag();
+                mount.save(saved);
+                var loaded = EntityType.loadEntityRecursive(saved, level, e -> e);
+                h.assertTrue(loaded != null && loaded.getPassengers().size() == 1 && loaded.getFirstPassenger().getType() == riderType,
+                        "Save and load preserves exactly one rider");
+                var refused = type.create(level);
+                refused.moveTo(mount.position());
+                h.assertTrue(R196MobSpawning.finalizeNaturalMonster(level, refused, null, 1).monsters() == 0
+                        && !refused.isAddedToLevel(), "An insufficient monster budget rejects the whole party");
+                rider.discard();
+                mount.discard();
+            }
+        } finally {
+            level.setDayTime(time);
+        }
+        h.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void desertPartySurvivesSaveAndReload(GameTestHelper h) {
@@ -200,6 +251,25 @@ public final class DesertArmsGameTests {
                     + driver.distanceTo(dummy) + ", braced " + driver.getTicksUsingItem() + ", mount " + camel.position());
             h.assertTrue(dummy.hasEffect(MobEffects.WEAKNESS), "Rear archer must hit the same target with Weakness");
         });
+    }
+
+    @GameTest(template = "empty", batch = "zombie_horse_charge", timeoutTicks = 220)
+    public static void zombieHorseRiderLandsAMountedSpearHit(GameTestHelper h) {
+        var level = h.getLevel();
+        var origin = h.absolutePos(new BlockPos(8, 3, 6));
+        for (BlockPos floor : BlockPos.betweenClosed(origin.offset(-5, -1, -5), origin.offset(5, -1, 16)))
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        var horse = DesertArms.ZOMBIE_HORSE_JOCKEY.get().spawn(level, origin, MobSpawnType.SPAWN_EGG);
+        var rider = (Zombie) horse.getFirstPassenger();
+        rider.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        var dummy = EntityType.VILLAGER.create(level);
+        dummy.moveTo(origin.offset(0, 0, 9).getBottomCenter());
+        dummy.setNoAi(true);
+        level.addFreshEntity(dummy);
+        rider.setTarget(dummy);
+        var weapon = rider.getMainHandItem();
+        int wear = weapon.getDamageValue();
+        h.succeedWhen(() -> h.assertTrue(rider.getVehicle() == horse && weapon.getDamageValue() > wear, "Mounted zombie must land a spear hit"));
     }
 
     private static Zombie target(GameTestHelper h, Vec3 position) {

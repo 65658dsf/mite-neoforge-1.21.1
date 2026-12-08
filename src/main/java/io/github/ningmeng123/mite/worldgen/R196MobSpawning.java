@@ -377,7 +377,7 @@ public final class R196MobSpawning {
             for (var value : nativePool.unwrap()) if (usesNativeSpawnEntries(value.type)
                     || (warpedNetherForest && value.type == EntityType.ENDERMAN)) {
                 @SuppressWarnings("unchecked") EntityType<? extends Mob> type = (EntityType<? extends Mob>) value.type;
-                int pack = type == EntityType.PIGLIN_BRUTE || type == io.github.ningmeng123.mite.registry.DesertArms.CAMEL_HUSK.get()
+                int pack = type == EntityType.PIGLIN_BRUTE || io.github.ningmeng123.mite.registry.DesertArms.isRidingParty(type)
                         ? value.maxCount : 4;
                 entries.add(new Entry(type, null, category, value.getWeight().asInt(), value.minCount, value.maxCount, pack, true));
             }

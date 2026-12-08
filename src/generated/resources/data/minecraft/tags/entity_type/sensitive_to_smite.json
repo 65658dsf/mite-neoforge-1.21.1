@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "mite:camel_husk",
+    "mite:skeleton_horse_jockey",
+    "mite:zombie_horse_jockey",
     "mite:parched",
     "mite:wight",
     "mite:shadow",
