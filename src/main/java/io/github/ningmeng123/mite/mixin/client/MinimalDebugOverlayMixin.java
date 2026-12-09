@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import io.github.ningmeng123.mite.client.DebugWorldInfo;
 import io.github.ningmeng123.mite.rules.LunarCalendar;
 import io.github.ningmeng123.mite.rules.WorldClock;
 import java.util.ArrayList;
@@ -40,7 +41,7 @@ public abstract class MinimalDebugOverlayMixin {
             graphics.drawManaged(() -> {
                 List<String> performance = new ArrayList<>(collectSystemInformationText());
                 // Optional extensions can supply direct-buffer and off-heap memory information.
-                // Never render its left list: listeners cannot restore coordinates or world details.
+                // Only the hardware summary is taken from extension-provided debug text.
                 NeoForge.EVENT_BUS.post(new CustomizeGuiOverlayEvent.DebugText(
                         minecraft.getWindow(), graphics, minecraft.getTimer(), new ArrayList<>(), performance));
                 renderLines(graphics, mite$hardwareSummary(performance), false);
@@ -53,6 +54,7 @@ public abstract class MinimalDebugOverlayMixin {
                     graphics.drawString(minecraft.font, Component.translatable("gui.mite.world_time",
                             mite$displayTime(dayTime), Component.translatable(mite$displayTimePeriod(dayTime))),
                             2, 22, 0xE0E0E0, true);
+                    DebugWorldInfo.draw(minecraft, graphics);
                 }
                 if (minecraft.player != null) {
                     graphics.drawString(minecraft.font, Component.translatable("gui.mite.total_experience",

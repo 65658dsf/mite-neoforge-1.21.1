@@ -153,7 +153,9 @@ public final class MinimalDebugDisplayAudit implements DataProvider {
         report.addProperty("requested_hardware_fields_and_right_side_layout_preserved", true);
         report.addProperty("right_side_debug_text_extension_event_preserved", true);
         report.addProperty("post_event_hardware_filter_directly_controls_final_right_side_output", true);
-        report.addProperty("native_coordinate_biome_chunk_and_full_debug_information_not_collected_or_drawn", true);
+        check(calls(parts, "io/github/ningmeng123/mite/client/DebugWorldInfo", "draw") == 1,
+                "The compact overlay includes coordinates");
+        report.addProperty("compact_coordinates_drawn_without_full_debug_information", true);
     }
 
     private static void auditWorldDay(ClassNode debug, JsonObject report) throws Exception {
