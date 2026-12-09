@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.registry;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.worldgen.CaveMushroomFeature;
 import io.github.ningmeng123.mite.worldgen.NetherBoundaryFeature;
+import io.github.ningmeng123.mite.worldgen.PumpkinPatchFeature;
 import io.github.ningmeng123.mite.worldgen.R196OreFeature;
 import io.github.ningmeng123.mite.worldgen.SurfaceCaveConnectionFeature;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,8 @@ public final class MiteWorldFeatures {
             "surface_cave_connections", SurfaceCaveConnectionFeature::new);
     public static final DeferredHolder<Feature<?>, CaveMushroomFeature> CAVE_MUSHROOMS = FEATURES.register(
             "cave_mushrooms", CaveMushroomFeature::new);
+    public static final DeferredHolder<Feature<?>, PumpkinPatchFeature> PUMPKIN_PATCH = FEATURES.register(
+            "pumpkin_patch", PumpkinPatchFeature::new);
     private MiteWorldFeatures() {}
     public static void register(IEventBus bus) { FEATURES.register(bus); }
 }

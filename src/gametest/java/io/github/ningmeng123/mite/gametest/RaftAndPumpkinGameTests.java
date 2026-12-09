@@ -5,9 +5,12 @@ import io.github.ningmeng123.mite.registry.MiteItems;
 import java.util.HashSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
@@ -15,11 +18,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Exercise the actual registry entries, seats and recipe. @author NingMeng123 */
+/** Exercise the actual registry entries, seats, recipe and patch placement. @author NingMeng123 */
 @GameTestHolder("mite_feedback")
 @PrefixGameTestTemplate(false)
 public final class RaftAndPumpkinGameTests {
@@ -60,4 +64,34 @@ public final class RaftAndPumpkinGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void pumpkinPatchRetainsTheOriginalRollsAndRoundsTheActualYield(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(1, 20, 1));
+        var feature = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE)
+                .get(ResourceLocation.withDefaultNamespace("patch_pumpkin"));
+        BlockPos singleGround = origin.below();
+        for (boolean single : List.of(false, true)) {
+            for (var ground : BlockPos.betweenClosed(origin.offset(-7, -1, -7), origin.offset(7, -1, 7))) {
+                level.setBlock(ground, (!single || ground.equals(singleGround) ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2);
+                level.setBlock(ground.above(), Blocks.AIR.defaultBlockState(), 2);
+            }
+            var expected = RandomSource.create(42);
+            var eligible = new HashSet<BlockPos>();
+            for (int i = 0; i < 96; i++) {
+                var p = origin.offset(expected.nextInt(8) - expected.nextInt(8), expected.nextInt(4) - expected.nextInt(4),
+                        expected.nextInt(8) - expected.nextInt(8));
+                if (level.getBlockState(p).is(Blocks.AIR) && level.getBlockState(p.below()).is(Blocks.GRASS_BLOCK)) eligible.add(p);
+            }
+            if (single) helper.assertValueEqual(eligible.size(), 1, "Fixture has exactly one valid pumpkin");
+            else singleGround = eligible.iterator().next().below();
+            var actual = RandomSource.create(42);
+            boolean present = feature.place(level, level.getChunkSource().getGenerator(), actual, origin);
+            helper.assertTrue(present == !eligible.isEmpty(), "The same sites still generate patches");
+            long count = eligible.stream().filter(p -> level.getBlockState(p).is(Blocks.PUMPKIN)).count();
+            helper.assertValueEqual(count, (long)Math.round(eligible.size() * 0.7F), "Round seven tenths of the actual yield");
+            helper.assertValueEqual(actual.nextInt(), expected.nextInt(), "Following generation consumes the original random sequence");
+        }
+        helper.succeed();
+    }
 }
