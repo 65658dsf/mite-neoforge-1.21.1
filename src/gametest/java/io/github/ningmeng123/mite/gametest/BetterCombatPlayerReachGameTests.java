@@ -64,6 +64,15 @@ public final class BetterCombatPlayerReachGameTests {
     }
 
     @GameTest(template = "empty", batch = "bettercombat_player_reach")
+    public static void multiTargetRequestRequiresSweepingEdgeOnTheAttackingWeapon(GameTestHelper h) {
+        if (absent(h)) return;
+        try (ReachSettings ignored = new ReachSettings(1D, 0D); Session session = session(h)) {
+            for (boolean enchanted : List.of(false, true)) Loaded.multiTargetRequest(h, session.player(), enchanted);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "bettercombat_player_reach")
     public static void configuredDamageMultiplierAppliesOnlyToBetterCombatRequests(GameTestHelper h)
             throws ReflectiveOperationException {
         if (absent(h)) return;
@@ -640,6 +649,12 @@ public final class BetterCombatPlayerReachGameTests {
             for (var item : BuiltInRegistries.ITEM) {
                 var stack = new ItemStack(item);
                 if (!SourcePlayerReach.ordinarySwordOrClub(stack)) continue;
+                // Spears share the sword durability profile and have their own reach and animations.
+                if (item instanceof io.github.ningmeng123.mite.item.SpearItem) {
+                    h.assertValueEqual(SourcePlayerReach.baseMeleeReach(stack, 3D), 4.5D, "Spear reach: " + item);
+                    h.assertValueEqual(SourcePlayerReach.baseMeleeReach(stack, 3.5D), 5D, "Spear reach with bonus: " + item);
+                    continue;
+                }
                 double expected = ordinaryFamilyReach(stack);
                 h.assertValueEqual(SourcePlayerReach.baseMeleeReach(stack, 3D), expected,
                         "Every native/addon ordinary sword or club has its balanced family baseline: " + item);
@@ -1159,6 +1174,22 @@ public final class BetterCombatPlayerReachGameTests {
                 if (betterCombat) request(player, zombie, 0);
                 else vanillaAttack(player, zombie);
                 return 200F - zombie.getHealth();
+            }
+        }
+
+        private static void multiTargetRequest(GameTestHelper h, ServerPlayer player, boolean enchanted) {
+            var sword = new ItemStack(Items.IRON_SWORD);
+            if (enchanted) sword.enchant(player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE), 1);
+            equip(player, sword, ItemStack.EMPTY);
+            try (Target primary = target(h, player, 1.0, 0D); Target secondary = target(h, player, 1.2, 0D)) {
+                int direct = primary.entity().getId();
+                var packet = new net.bettercombat.network.Packets.C2S_AttackRequest(0, false, player.getInventory().selected,
+                        direct, new int[]{secondary.entity().getId(), direct});
+                net.bettercombat.network.ServerNetwork.handleAttackRequest(packet, player.server, player, player.connection);
+                completeQueuedPackets(player);
+                h.assertTrue(primary.entity().getHealth() < 200F, "Direct target is hit even when listed second");
+                h.assertTrue((secondary.entity().getHealth() < 200F) == enchanted, "Only an enchanted swing hits the secondary target");
             }
         }
 

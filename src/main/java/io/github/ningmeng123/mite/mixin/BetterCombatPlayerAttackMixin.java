@@ -7,6 +7,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerMode;
 import io.github.ningmeng123.mite.combat.SourcePlayerReach;
+import io.github.ningmeng123.mite.combat.SourcePlayerCombat;
 import net.bettercombat.api.AttackHand;
 import net.bettercombat.network.Packets;
 import net.minecraft.server.MinecraftServer;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Carry the actual selected move into the queued vanilla attack transaction. @author NingMeng123 */
@@ -38,6 +40,19 @@ public abstract class BetterCombatPlayerAttackMixin {
             ServerPlayer player, CallbackInfo ci) {
         if (BetterCombatPlayerMode.isVanilla(player) && !Packets.AttackAnimation.StopSymbol.equals(packet.animationName()))
             ci.cancel();
+    }
+
+    @ModifyVariable(method = "lambda$handleAttackRequest$3", at = @At("HEAD"), argsOnly = true, require = 1)
+    private static Packets.C2S_AttackRequest mite$singleUnenchantedTarget(Packets.C2S_AttackRequest request,
+            @Local(argsOnly = true) ServerPlayer player, @Local(argsOnly = true) AttackHand hand) {
+        int[] targets = request.entityIds();
+        if (targets.length < 2 || SourcePlayerCombat.hasSweepingEdge(player, hand.itemStack())) return request;
+        int primary = targets[0];
+        for (int id : targets) {
+            if (id == request.cursorTarget()) { primary = id; break; }
+        }
+        return new Packets.C2S_AttackRequest(request.comboCount(), request.isSneaking(), request.selectedSlot(),
+                request.cursorTarget(), new int[]{primary});
     }
 
     /** The optional non-vanilla/dragon-part gate must also admit configured longer moves. */

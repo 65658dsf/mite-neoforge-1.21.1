@@ -35,6 +35,18 @@ public final class SweepHitFeedbackGameTests {
     private SweepHitFeedbackGameTests() {}
 
     @GameTest(template = "empty")
+    public static void unenchantedSwordOnlyHitsPrimary(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            fixture.player.getMainHandItem().remove(DataComponents.ENCHANTMENTS);
+            Cow secondary = fixture.secondary(.4D, 1.7D);
+            fixture.attack();
+            close(helper, secondary.getHealth(), secondary.getMaxHealth(), "A plain sword only hits the primary target");
+            helper.assertTrue(secondary.getDeltaMovement().equals(EXISTING_MOTION), "No incidental knockback");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void successfulSweepKeepsOneNativeAndOneExtraKnockbackAfterDamage(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper)) {
             Cow secondary = fixture.secondary(.4D, 1.7D);
@@ -185,6 +197,8 @@ public final class SweepHitFeedbackGameTests {
             player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1024D);
             player.getAttribute(Attributes.SWEEPING_DAMAGE_RATIO).setBaseValue(0D);
             ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.enchant(player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE), 1);
             sword.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
             player.setItemInHand(InteractionHand.MAIN_HAND, sword);
             helper.assertTrue(sword.canPerformAction(ItemAbilities.SWORD_SWEEP),

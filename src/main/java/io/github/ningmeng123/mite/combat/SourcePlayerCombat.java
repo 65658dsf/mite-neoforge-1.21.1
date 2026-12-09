@@ -1,5 +1,7 @@
 package io.github.ningmeng123.mite.combat;
 
+import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.progression.EnchantmentSources;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.enchantment.SourceEnchantmentCombat;
@@ -27,12 +29,29 @@ import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.SweepAttackEvent;
 
 /** Primary player melee pipeline, including source knockback-only blows and hand injury. @author NingMeng123 */
+@EventBusSubscriber(modid = Mite.MOD_ID)
 public final class SourcePlayerCombat {
     public static final ResourceKey<DamageType> HAND_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath("mite", "hand_damage"));
     private SourcePlayerCombat() {}
+
+    public static boolean hasSweepingEdge(Player player, ItemStack weapon) {
+        var enchantment = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SWEEPING_EDGE);
+        return EnchantmentSources.levels(weapon, enchantment).normal() > 0;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void requireSweepingEdge(SweepAttackEvent event) {
+        var player = event.getEntity();
+        if (event.isSweeping() && !hasSweepingEdge(player, player.getMainHandItem())) event.setSweeping(false);
+    }
 
     public static boolean handProtected(ItemStack stack) {
         // xj (source tools), stick and bone. Bows, blocks and arbitrary held items are not gloves.

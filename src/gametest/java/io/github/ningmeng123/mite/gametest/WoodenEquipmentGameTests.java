@@ -188,11 +188,13 @@ public final class WoodenEquipmentGameTests {
             Cow swordTarget = helper.spawn(EntityType.COW, new BlockPos(1, 2, 0));
             try {
                 prepareTarget(swordTarget);
-                player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                ItemStack sweepingSword = new ItemStack(Items.IRON_SWORD);
+                sweepingSword.enchant(enchantment(helper, Enchantments.SWEEPING_EDGE), 1);
+                player.setItemSlot(EquipmentSlot.MAINHAND, sweepingSword);
                 neighbor.invulnerableTime = 0;
                 assertAttackDamage(helper, player, swordTarget, 9F, "Source iron sword damage retains the ordinary sword sweep path");
                 helper.assertTrue(neighbor.getHealth() < neighbor.getMaxHealth(),
-                        "The same fixture permits an ordinary sword to sweep, proving the club's negative check is meaningful");
+                        "The same fixture permits an enchanted sword to sweep, proving the club's negative check is meaningful");
                 helper.assertValueEqual(player.getMainHandItem().getDamageValue(), 50, "R196 sword attack wear is 100 times the source rate 0.5, applied once");
             } finally {
                 swordTarget.discard();
@@ -277,7 +279,8 @@ public final class WoodenEquipmentGameTests {
         for (ResourceKey<Enchantment> key : List.of(Enchantments.KNOCKBACK, Enchantments.LOOTING, Enchantments.UNBREAKING,
                 Enchantments.MENDING, Enchantments.VANISHING_CURSE)) {
             Holder<Enchantment> enchantment = enchantment(helper, key);
-            helper.assertTrue(club.supportsEnchantment(enchantment), "The club supports its explicit enchantment: " + key.location());
+            boolean enabled = io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments.enabled(enchantment);
+            helper.assertValueEqual(club.supportsEnchantment(enchantment), enabled, "Club enchantments respect the global rule: " + key.location());
             helper.assertTrue(club.isPrimaryItemFor(enchantment), "The primary-item decision accepts its explicit enchantment: " + key.location());
         }
         for (ResourceKey<Enchantment> key : List.of(Enchantments.SHARPNESS, Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS,

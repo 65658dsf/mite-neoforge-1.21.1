@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import io.github.ningmeng123.mite.combat.SourcePlayerCombat;
 import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import net.bettercombat.client.collision.TargetFinder;
 import net.minecraft.world.entity.Entity;
@@ -47,5 +48,10 @@ public abstract class BetterCombatTargetRangeMixin {
         result.entities = result.entities.stream()
                 .filter(target -> !Boolean.FALSE.equals(BetterCombatPlayerReach.canMelee(player, target)))
                 .collect(java.util.stream.Collectors.toList());
+        if (result.entities.size() > 1 && !SourcePlayerCombat.hasSweepingEdge(player, BetterCombatPlayerReach.attackingWeapon(player))) {
+            Entity primary = result.entities.contains(cursorTarget) ? cursorTarget : result.entities.getFirst();
+            result.entities.clear();
+            result.entities.add(primary);
+        }
     }
 }
