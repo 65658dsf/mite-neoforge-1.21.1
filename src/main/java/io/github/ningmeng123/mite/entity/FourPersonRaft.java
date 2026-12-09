@@ -11,6 +11,7 @@ import net.neoforged.fml.common.asm.enumextension.EnumProxy;
 
 /** Native boat variant shared by placement, dispensing, save data and rendering. @author NingMeng123 */
 public final class FourPersonRaft {
+    public static final int SEATS = 4;
     public static final int DECK_WIDTH_PIXELS = 44;
     public static final float WIDTH = DECK_WIDTH_PIXELS / 16F;
 
@@ -20,4 +21,16 @@ public final class FourPersonRaft {
             (Supplier<Item>) () -> Items.STICK, true);
 
     private FourPersonRaft() {}
+
+    public static int seatSide(int seat) {
+        return seat % 2 == 0 ? 1 : -1;
+    }
+
+    public static int seatX(int seat) {
+        return seatSide(seat) * 12;
+    }
+
+    public static int seatZ(int seat) {
+        return seat < 2 ? 8 : -8;
+    }
 }

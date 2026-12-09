@@ -36,15 +36,14 @@ public abstract class FourPersonRaftMixin extends VehicleEntity {
 
     @ModifyReturnValue(method = "getMaxPassengers", at = @At("RETURN"))
     private int mite$raftCapacity(int original) {
-        return getVariant() == FourPersonRaft.TYPE.getValue() ? 4 : original;
+        return getVariant() == FourPersonRaft.TYPE.getValue() ? FourPersonRaft.SEATS : original;
     }
 
     @ModifyReturnValue(method = "getPassengerAttachmentPoint", at = @At("RETURN"))
     private Vec3 mite$raftSeat(Vec3 original, Entity passenger, EntityDimensions dimensions, float scale) {
         if (getVariant() != FourPersonRaft.TYPE.getValue()) return original;
         int seat = getPassengers().indexOf(passenger);
-        double side = seat % 2 == 0 ? 0.75 : -0.75;
-        double forward = seat < 2 ? 0.5 : -0.5;
-        return new Vec3(side, original.y, forward).yRot(-getYRot() * (float)(Math.PI / 180.0));
+        return new Vec3(FourPersonRaft.seatX(seat) / 16.0, original.y, FourPersonRaft.seatZ(seat) / 16.0)
+                .yRot(-getYRot() * (float)(Math.PI / 180.0));
     }
 }

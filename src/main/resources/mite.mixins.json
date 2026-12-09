@@ -422,6 +422,8 @@
     "client.MiteLoadingOverlayMixin",
     "client.BoatWaterMaskMixin",
     "client.WideRaftModelMixin",
+    "client.RaftRowerRendererMixin",
+    "client.RaftRowerHeldItemMixin",
     "client.BoatPassengerRendererMixin",
     "client.BetterCombatFirstPersonModelMixin",
     "client.PunchyBetterCombatCompatMixin",
