@@ -43,7 +43,7 @@ public abstract class FourPersonRaftMixin extends VehicleEntity {
     private Vec3 mite$raftSeat(Vec3 original, Entity passenger, EntityDimensions dimensions, float scale) {
         if (getVariant() != FourPersonRaft.TYPE.getValue()) return original;
         int seat = getPassengers().indexOf(passenger);
-        double side = (seat % 2 == 0 ? 1 : -1) * FourPersonRaft.HULL_CENTER / 16.0;
+        double side = seat % 2 == 0 ? 0.75 : -0.75;
         double forward = seat < 2 ? 0.5 : -0.5;
         return new Vec3(side, original.y, forward).yRot(-getYRot() * (float)(Math.PI / 180.0));
     }

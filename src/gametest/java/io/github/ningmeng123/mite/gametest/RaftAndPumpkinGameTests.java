@@ -61,7 +61,7 @@ public final class RaftAndPumpkinGameTests {
             for (var rider : restored.getPassengers()) {
                 var pos = restored.getPassengerRidingPosition(rider);
                 var offset = pos.subtract(restored.position());
-                helper.assertTrue(Math.abs(Math.abs(offset.z) - .75D) < .001, "Each rider sits in the center of a hull");
+                helper.assertTrue(Math.abs(Math.abs(offset.z) - .75D) < .001, "Seats are three quarters of a block from the deck center");
                 helper.assertTrue(Math.abs(Math.abs(offset.x) - .5D) < .001, "Two seat rows are one block apart");
                 seats.add(pos);
             }
