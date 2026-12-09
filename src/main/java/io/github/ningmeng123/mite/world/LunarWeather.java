@@ -2,6 +2,8 @@ package io.github.ningmeng123.mite.world;
 
 import io.github.ningmeng123.mite.rules.LunarCalendar;
 import io.github.ningmeng123.mite.rules.LunarWeatherRules;
+import io.github.ningmeng123.mite.network.WeatherForecastPayload;
+import io.github.ningmeng123.mite.rules.WeatherForecast;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -55,13 +57,23 @@ public final class LunarWeather {
                 cache.day = day;
                 cache.events = LunarWeatherRules.schedule(level.getSeed(), day);
             }
-            for (var event : cache.events) {
-                if (event.rainingAt(time)) { cache.current = event; break; }
-            }
+            cache.current = LunarWeatherRules.activeAt(time, null, cache.events);
         }
         boolean rain = cache.current != null;
         boolean thunder = rain && cache.current.thunderingAt(time);
         weatherFlags(data, rain, thunder);
+    }
+
+    public static void syncForecast(ServerLevel level) {
+        if (level.dimension() != Level.OVERWORLD || level.players().isEmpty() || level.getGameTime() % 20 != 0) return;
+        ServerLevelData data = (ServerLevelData)level.getLevelData();
+        LunarWeatherState override = LunarWeatherState.get(level);
+        Cache cache = CACHE.get(level);
+        WeatherForecast forecast = WeatherForecast.project(level.getSeed(), level.getDayTime(),
+                cache == null ? null : cache.current, level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE),
+                override.ordinaryRain(data), override.ordinaryThunder(data));
+        var packet = new WeatherForecastPayload(forecast, level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT));
+        for (var player : level.players()) packet.sendIfChanged(player);
     }
 
     private static void weatherFlags(ServerLevelData data, boolean rain, boolean thunder) {

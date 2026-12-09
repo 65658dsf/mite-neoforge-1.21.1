@@ -26,6 +26,9 @@ public abstract class LunarServerLevelMixin {
     @Inject(method = "advanceWeatherCycle", at = @At("HEAD"))
     private void mite$lunarWeather(CallbackInfo ci) { LunarWeather.updateNaturalWeather((ServerLevel)(Object)this); }
 
+    @Inject(method = "advanceWeatherCycle", at = @At("RETURN"))
+    private void mite$syncWeatherForecast(CallbackInfo ci) { LunarWeather.syncForecast((ServerLevel)(Object)this); }
+
     @ModifyConstant(method = "tickChunk", constant = @Constant(intValue = 100000))
     private int mite$bloodMoonLightning(int original) {
         return LunarWeatherRules.lightningRarity(LunarWeather.bloodPeriod((ServerLevel)(Object)this));

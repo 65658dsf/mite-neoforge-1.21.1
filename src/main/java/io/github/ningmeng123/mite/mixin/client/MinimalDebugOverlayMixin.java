@@ -54,7 +54,7 @@ public abstract class MinimalDebugOverlayMixin {
                     graphics.drawString(minecraft.font, Component.translatable("gui.mite.world_time",
                             mite$displayTime(dayTime), Component.translatable(mite$displayTimePeriod(dayTime))),
                             2, 22, 0xE0E0E0, true);
-                    DebugWorldInfo.draw(minecraft, graphics);
+                    DebugWorldInfo.draw(minecraft, graphics, dayTime);
                 }
                 if (minecraft.player != null) {
                     graphics.drawString(minecraft.font, Component.translatable("gui.mite.total_experience",

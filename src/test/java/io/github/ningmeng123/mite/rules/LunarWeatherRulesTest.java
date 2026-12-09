@@ -22,6 +22,33 @@ class LunarWeatherRulesTest {
         assertEquals(List.of(new LunarWeatherRules.Weather(32221, 41422, 33386, 36879, 3)), LunarWeatherRules.schedule(27, 2));
     }
 
+    @Test void forecastSeparatesRainAndThunderAndUsesTheDisplayedMidnight() {
+        var today = WeatherForecast.project(27, 34000, null, true, false, false);
+        assertEquals(41422, today.rainEnd());
+        assertEquals(36879, today.thunderEnd());
+        assertEquals(WeatherForecast.Outlook.RAIN, WeatherForecast.project(3, 17999, null, true, false, false).tomorrow());
+        assertEquals(WeatherForecast.Outlook.THUNDER, WeatherForecast.project(27, 17999, null, true, false, false).tomorrow());
+        var retained = new LunarWeatherRules.Weather(40000, 43000, 41900, 42200, 3);
+        var acrossMidnight = WeatherForecast.project(0, 41999, retained, true, false, false);
+        assertEquals(43000, acrossMidnight.rainEnd());
+        assertEquals(42200, acrossMidnight.thunderEnd());
+        assertEquals(WeatherForecast.Outlook.THUNDER, acrossMidnight.tomorrow());
+    }
+
+    @Test void forecastIncludesDryBloodThunderAndFrozenWeather() {
+        long blood = 31L * 24000L;
+        var daylight = WeatherForecast.project(0, blood + 12000, null, false, false, false);
+        assertEquals(blood + 13000, daylight.rainEnd());
+        assertEquals(blood + 24000, daylight.thunderEnd());
+        var night = WeatherForecast.project(0, blood + 15000, null, false, false, false);
+        assertEquals(0, night.rainEnd());
+        assertEquals(blood + 24000, night.thunderEnd());
+        var frozen = WeatherForecast.project(3, 18000, null, false, true, false);
+        assertEquals(-1, frozen.rainEnd());
+        assertEquals(WeatherForecast.Outlook.RAIN, frozen.tomorrow());
+        assertEquals(WeatherForecast.Outlook.CLEAR, WeatherForecast.project(3, 18000, null, false, false, false).tomorrow());
+    }
+
     @Test void bloodStormIsDaytimeThirteenThousandTicksAndTheFourthBloodDateIsBlue() {
         long start = 31L * 24000L;
         var weather = LunarWeatherRules.schedule(0, 32);

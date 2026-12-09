@@ -32,6 +32,12 @@ public final class LunarWeatherRules {
                 && !LunarCalendar.state(end, true).bluePeriod();
     }
 
+    public static Weather activeAt(long time, Weather previous, List<Weather> events) {
+        if (previous != null && previous.rainingAt(time)) return previous;
+        for (Weather event : events) if (event.rainingAt(time)) return event;
+        return null;
+    }
+
     /** Only the previous and current source weather day are consulted by abw.getWeatherEventsForToday. */
     public static List<Weather> schedule(long seed, long day) {
         List<MutableWeather> events = new ArrayList<>();

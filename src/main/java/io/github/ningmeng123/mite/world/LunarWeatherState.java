@@ -17,6 +17,9 @@ public final class LunarWeatherState extends SavedData {
         return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
     }
 
+    boolean ordinaryRain(ServerLevelData data) { return active ? raining : data.isRaining(); }
+    boolean ordinaryThunder(ServerLevelData data) { return active ? thundering : data.isThundering(); }
+
     public void enter(ServerLevelData data) {
         if (active) return;
         active = true; raining = data.isRaining(); thundering = data.isThundering();
