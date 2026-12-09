@@ -37,6 +37,11 @@ public final class RaftAndPumpkinGameTests {
         helper.assertTrue(recipe.value().assemble(input, level.registryAccess()).is(MiteItems.FOUR_PERSON_RAFT), "U-shaped boat upgrade");
         var origin = helper.absolutePos(new BlockPos(1, 2, 1));
         var raft = new Boat(level, origin.getX(), origin.getY(), origin.getZ());
+        helper.assertValueEqual(raft.getBbWidth(), 1.375F, "An ordinary boat uses its native width");
+        raft.setVariant(FourPersonRaft.TYPE.getValue());
+        helper.assertValueEqual(raft.getBbWidth(), 2.75F, "Selecting the raft updates its collision width immediately");
+        raft.setVariant(Boat.Type.OAK);
+        helper.assertValueEqual(raft.getBbWidth(), 1.375F, "Switching back restores the ordinary hull");
         raft.setVariant(FourPersonRaft.TYPE.getValue());
         var saved = new CompoundTag();
         raft.saveWithoutId(saved);
@@ -44,6 +49,7 @@ public final class RaftAndPumpkinGameTests {
         restored.load(saved);
         level.addFreshEntity(restored);
         try {
+            helper.assertValueEqual(restored.getBoundingBox().getXsize(), 2.75D, "The saved hull width is restored on load");
             helper.assertTrue(restored.getPickResult().is(MiteItems.FOUR_PERSON_RAFT), "Reloaded raft keeps its item and type");
             for (int i = 0; i < 4; i++) {
                 var rider = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -52,7 +58,13 @@ public final class RaftAndPumpkinGameTests {
             }
             restored.setYRot(90F);
             var seats = new HashSet<Vec3>();
-            for (var rider : restored.getPassengers()) seats.add(restored.getPassengerRidingPosition(rider));
+            for (var rider : restored.getPassengers()) {
+                var pos = restored.getPassengerRidingPosition(rider);
+                var offset = pos.subtract(restored.position());
+                helper.assertTrue(Math.abs(Math.abs(offset.z) - .75D) < .001, "Each rider sits in the center of a hull");
+                helper.assertTrue(Math.abs(Math.abs(offset.x) - .5D) < .001, "Two seat rows are one block apart");
+                seats.add(pos);
+            }
             helper.assertValueEqual(seats.size(), 4, "Four distinct rotated seat positions");
             var fifth = helper.makeMockPlayer(GameType.SURVIVAL);
             restored.interact(fifth, InteractionHand.MAIN_HAND);
