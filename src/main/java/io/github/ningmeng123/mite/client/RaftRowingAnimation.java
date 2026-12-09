@@ -8,6 +8,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import traben.entity_model_features.models.parts.EMFModelPartVanilla;
 
 /** Both palms and the shaft use the same two grip points in player-model pixels. @author NingMeng123 */
 public final class RaftRowingAnimation {
@@ -54,12 +56,27 @@ public final class RaftRowingAnimation {
     public static void poseArms(PlayerModel<?> model, LivingEntity player, Boat raft, float partial) {
         int seat = raft.getPassengers().indexOf(player);
         if (seat < 0 || seat >= FourPersonRaft.SEATS) return;
+        if (OptionalMods.EMF) EmfRig.animate(model);
         Grips grips = grips(raft, seat, partial);
         boolean leftSeat = FourPersonRaft.seatSide(seat) > 0;
         aimArm(model.leftArm, 5, leftSeat ? grips.outer : grips.inner);
         aimArm(model.rightArm, -5, leftSeat ? grips.inner : grips.outer);
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightSleeve.copyFrom(model.rightArm);
+    }
+
+    private static final class OptionalMods {
+        static final boolean EMF = ModList.get().isLoaded("entity_model_features");
+    }
+
+    private static final class EmfRig {
+        static void animate(PlayerModel<?> model) {
+            if (model.leftArm instanceof EMFModelPartVanilla arm) {
+                // EMF normally runs the pack and its animation hooks on the first part draw.
+                // Evaluate them in this render pass before setting the final grips. EMF caches that evaluation.
+                arm.getRoot().animate();
+            }
+        }
     }
 
     private static void aimArm(ModelPart arm, int shoulderX, Vec3 palm) {
