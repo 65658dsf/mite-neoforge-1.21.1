@@ -424,6 +424,7 @@
     "client.WideRaftModelMixin",
     "client.RaftRowerRendererMixin",
     "client.RaftRowerHeldItemMixin",
+    "client.NeaRaftRowingMixin",
     "client.BoatPassengerRendererMixin",
     "client.BetterCombatFirstPersonModelMixin",
     "client.PunchyBetterCombatCompatMixin",

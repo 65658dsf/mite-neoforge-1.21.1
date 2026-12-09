@@ -25,6 +25,9 @@ public final class MiteLoadingMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.NeaRaftRowingMixin")) {
+            return FMLLoader.getLoadingModList().getModFileById("notenoughanimations") != null;
+        }
         if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.BetterCombatLastAttackAccess")
                 || mixinClassName.equals("io.github.ningmeng123.mite.mixin.BetterCombatVanillaPlayerMixin")) {
             return FMLLoader.getLoadingModList().getModFileById("bettercombat") != null;
