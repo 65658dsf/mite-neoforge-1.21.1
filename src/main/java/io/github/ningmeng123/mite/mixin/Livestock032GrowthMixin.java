@@ -45,7 +45,7 @@ public abstract class Livestock032GrowthMixin implements Livestock032View {
     @ModifyVariable(method="setAge",at=@At("HEAD"),argsOnly=true)
     private int mite$growthGate(int age) {
         AgeableMob mob=(AgeableMob)(Object)this;
-        if(!mite$loadingAge032 && age==6000 && mob.getAge()==0 && mob instanceof net.minecraft.world.entity.animal.Animal) age=LivestockRules032.BREEDING_COOLDOWN;
+        if(!mite$loadingAge032 && age==6000 && mob.getAge()==0 && mob instanceof net.minecraft.world.entity.animal.Animal) age=Livestock032.breedingCooldown(mob);
         if(mob.level().isClientSide || !R196AnimalAi032.managed(mob) || !mob.isBaby()) return age;
         if(age>mob.getAge() && Livestock032.sourceLivestock(mob) && (Livestock032.isDesperateForFood(mob)||Livestock032.isDesperateForWater(mob))) return mob.getAge();
         var block=mob.level().getBlockState(mob.blockPosition());

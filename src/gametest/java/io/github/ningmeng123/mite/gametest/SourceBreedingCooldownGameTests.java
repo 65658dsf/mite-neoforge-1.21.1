@@ -23,6 +23,7 @@ public final class SourceBreedingCooldownGameTests {
     @GameTest(template = "empty")
     public static void actualBreedingSetsBothParentCooldownsAndReloadingNeverRestartsTheSixThousandBoundary(GameTestHelper h) {
         for (var type : ANIMALS) {
+            int cooldown = type == EntityType.CHICKEN ? 24000 : 16000;
             Animal first = adult(h, type), second = adult(h, type);
             try (var capture = new SpawnedEntityCapture(h.getLevel(), entity -> entity instanceof Animal || entity instanceof ExperienceOrb)) {
                 h.getLevel().addFreshEntity(first); h.getLevel().addFreshEntity(second);
@@ -32,20 +33,20 @@ public final class SourceBreedingCooldownGameTests {
                 var babies = capture.live(Animal.class).stream().filter(Animal::isBaby).toList();
                 h.assertValueEqual(babies.size(), 1, "A real successful breeding transaction inserts one actual newborn: " + type);
                 h.assertTrue(babies.getFirst().isAddedToLevel(), "The newborn actually entered the server level");
-                h.assertValueEqual(first.getAge(), 16000, "First parent receives R196's13m20s cooldown");
-                h.assertValueEqual(second.getAge(), 16000, "Second parent receives the same cooldown");
+                h.assertValueEqual(first.getAge(), cooldown, "First parent receives its species cooldown");
+                h.assertValueEqual(second.getAge(), cooldown, "Second parent receives the same cooldown");
                 h.assertTrue(!first.isInLove() && !second.isInLove(), "Successful breeding consumes both love states");
                 h.assertValueEqual(babies.getFirst().getAge(), type == EntityType.RABBIT ? -24000 : -64000,
                         "Newborn growth is a separate negative timer; source livestock use64000 ticks, modern rabbits retain native growth");
                 for (Animal parent : List.of(first, second)) {
                     Animal restored = reload(h, type, parent);
-                    h.assertValueEqual(restored.getAge(), 16000, "Saving immediately after the birth preserves the full source cooldown");
+                    h.assertValueEqual(restored.getAge(), cooldown, "Saving immediately after the birth preserves the full source cooldown");
                     restored.aiStep();
-                    h.assertValueEqual(restored.getAge(), 15999, "Actual server age logic spends exactly one cooldown tick");
+                    h.assertValueEqual(restored.getAge(), cooldown - 1, "Actual server age logic spends exactly one cooldown tick");
                     Animal ongoing = reload(h, type, restored);
                     restored.discard();
-                    h.assertValueEqual(ongoing.getAge(), 15999, "A partially elapsed cooldown stays partially elapsed after reload");
-                    for (int tick = 0; tick < 9998; tick++) ongoing.aiStep();
+                    h.assertValueEqual(ongoing.getAge(), cooldown - 1, "A partially elapsed cooldown stays partially elapsed after reload");
+                    for (int tick = 0; tick < cooldown - 6002; tick++) ongoing.aiStep();
                     h.assertValueEqual(ongoing.getAge(), 6001, "The same real countdown approaches the old vanilla boundary");
                     ongoing.aiStep();
                     h.assertValueEqual(ongoing.getAge(), 6000, "Crossing6001→6000 cannot restart the source cooldown");
@@ -53,7 +54,7 @@ public final class SourceBreedingCooldownGameTests {
                     ongoing.discard();
                     h.assertValueEqual(boundary.getAge(), 6000, "Loading saved Age6000 is not a new breeding operation");
                     for (int tick = 0; tick < 6000; tick++) boundary.aiStep();
-                    h.assertValueEqual(boundary.getAge(), 0, "The complete original16000 ticks eventually unlock breeding again");
+                    h.assertValueEqual(boundary.getAge(), 0, "The complete cooldown eventually unlock breeding again");
                     boundary.setInLove(null);
                     h.assertTrue(boundary.isInLove(), "The recovered adult may enter a new native mating state");
                     boundary.discard();

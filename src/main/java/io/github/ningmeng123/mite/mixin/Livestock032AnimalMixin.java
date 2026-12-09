@@ -53,7 +53,7 @@ public abstract class Livestock032AnimalMixin {
         cir.setReturnValue(accept?InteractionResult.sidedSuccess(animal.level().isClientSide):InteractionResult.PASS);
     }
     @ModifyConstant(method={"spawnChildFromBreeding","finalizeSpawnChildFromBreeding"},constant=@Constant(intValue=6000))
-    private int mite$sourceCooldown(int original) { return LivestockRules032.BREEDING_COOLDOWN; }
+    private int mite$sourceCooldown(int original) { return Livestock032.breedingCooldown((Animal)(Object)this); }
     @ModifyArg(method="finalizeSpawnChildFromBreeding",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/ExperienceOrb;<init>(Lnet/minecraft/world/level/Level;DDDI)V"),index=4)
     private int mite$extensionBreedingExperience(int original) { return Math.max(0,MiteExtensions.policy().breedingExperience((Animal)(Object)this,original)); }
     @Inject(method="finalizeSpawnChildFromBreeding",at=@At("TAIL"))

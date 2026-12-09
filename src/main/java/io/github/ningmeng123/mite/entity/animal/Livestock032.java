@@ -51,6 +51,10 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 /** Actual EntityLivestock default metabolism and species production using the existing source loot state. @author NingMeng123 */
 @EventBusSubscriber(modid = Mite.MOD_ID)
 public final class Livestock032 {
+    public static int breedingCooldown(AgeableMob mob) {
+        return mob instanceof Chicken ? 20 * 60 * 20 : LivestockRules032.BREEDING_COOLDOWN;
+    }
+
     private Livestock032() {}
     public static boolean sourceLivestock(Mob mob) { return SourceVanillaMobLoot.livestock(mob.getType()); }
     public static CompoundTag state(Mob mob) {
