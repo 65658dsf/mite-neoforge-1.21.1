@@ -21,8 +21,9 @@ public final class DebugWorldInfo {
         int y = 42;
         var camera = client.getCameraEntity();
         if (camera != null && !client.showOnlyReducedInfo()) {
-            graphics.drawString(client.font, String.format(Locale.ROOT, "XYZ: %.3f / %.5f / %.3f",
-                    camera.getX(), camera.getY(), camera.getZ()), 2, y, 0xE0E0E0, true);
+            var pos = camera.blockPosition();
+            graphics.drawString(client.font, "X: " + pos.getX() + " Y: " + pos.getY() + " Z: " + pos.getZ(),
+                    2, y, 0xE0E0E0, true);
             y += 10;
         }
         var packet = WeatherForecastPayload.latest();
