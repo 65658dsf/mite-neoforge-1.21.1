@@ -51,21 +51,19 @@ public final class RaftAndPumpkinGameTests {
         try {
             helper.assertValueEqual(restored.getBoundingBox().getXsize(), 2.75D, "The saved hull width is restored on load");
             helper.assertTrue(restored.getPickResult().is(MiteItems.FOUR_PERSON_RAFT), "Reloaded raft keeps its item and type");
+            restored.setYRot(90F);
             for (int i = 0; i < 4; i++) {
                 var rider = helper.makeMockPlayer(GameType.SURVIVAL);
                 restored.interact(rider, InteractionHand.MAIN_HAND);
                 helper.assertTrue(rider.getVehicle() == restored, "Seat " + i + " admits a player");
+                for (int seat = 0; seat <= i; seat++) {
+                    var passenger = restored.getPassengers().get(seat);
+                    var offset = restored.getPassengerRidingPosition(passenger).subtract(restored.position());
+                    var expected = new Vec3(seat < 2 ? -.5 : .5, .5, seat % 2 == 0 ? .75 : -.75);
+                    helper.assertTrue(offset.distanceTo(expected) < .001,
+                            "Seat " + seat + " stays at its paddle when passenger " + i + " boards");
+                }
             }
-            restored.setYRot(90F);
-            var seats = new HashSet<Vec3>();
-            for (var rider : restored.getPassengers()) {
-                var pos = restored.getPassengerRidingPosition(rider);
-                var offset = pos.subtract(restored.position());
-                helper.assertTrue(Math.abs(Math.abs(offset.z) - .75D) < .001, "Seats are three quarters of a block from the deck center");
-                helper.assertTrue(Math.abs(Math.abs(offset.x) - .5D) < .001, "Two seat rows are one block apart");
-                seats.add(pos);
-            }
-            helper.assertValueEqual(seats.size(), 4, "Four distinct rotated seat positions");
             var fifth = helper.makeMockPlayer(GameType.SURVIVAL);
             restored.interact(fifth, InteractionHand.MAIN_HAND);
             helper.assertFalse(fifth.isPassenger(), "The fifth passenger stays ashore");

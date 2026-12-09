@@ -25,6 +25,10 @@ public final class MiteLoadingMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.TouchMotionRaftSeatMixin")
+                || mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.TouchMotionRaftRowingMixin")) {
+            return FMLLoader.getLoadingModList().getModFileById("touch_n_motion") != null;
+        }
         if (mixinClassName.equals("io.github.ningmeng123.mite.mixin.client.NeaRaftRowingMixin")) {
             return FMLLoader.getLoadingModList().getModFileById("notenoughanimations") != null;
         }
