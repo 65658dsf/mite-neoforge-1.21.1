@@ -1,12 +1,17 @@
 package io.github.ningmeng123.mite.registry;
 
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.entity.FourPersonRaft;
 import io.github.ningmeng123.mite.crafting.MossyDungeonEyeRecipe;
 import io.github.ningmeng123.mite.item.FlintHatchetItem;
 import io.github.ningmeng123.mite.item.MossyDungeonEyeItem;
 import io.github.ningmeng123.mite.item.RemovedDiamondEquipment;
 import java.util.stream.Stream;
+import net.minecraft.core.dispenser.BoatDispenseItemBehavior;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -25,6 +30,8 @@ public final class MiteItems {
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, Mite.MOD_ID);
 
+    public static final DeferredItem<BoatItem> FOUR_PERSON_RAFT = ITEMS.registerItem("four_person_raft",
+            properties -> new BoatItem(false, FourPersonRaft.TYPE.getValue(), properties), new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> FLINT_CHIP =
             ITEMS.registerSimpleItem("flint_chip", new Item.Properties().stacksTo(64));
     public static final DeferredItem<Item> SINEW =
@@ -42,6 +49,8 @@ public final class MiteItems {
     public static void register(IEventBus modBus) {
         ITEMS.register(modBus);
         RECIPES.register(modBus);
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() ->
+                DispenserBlock.registerBehavior(FOUR_PERSON_RAFT.get(), new BoatDispenseItemBehavior(FourPersonRaft.TYPE.getValue()))));
         modBus.addListener(EventPriority.LOWEST, MiteItems::addCreativeTabContents);
     }
 

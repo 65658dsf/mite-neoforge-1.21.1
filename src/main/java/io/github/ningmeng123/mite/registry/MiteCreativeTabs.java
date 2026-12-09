@@ -104,7 +104,7 @@ public final class MiteCreativeTabs {
         };
         if (item instanceof ArmorItem || item instanceof AnimalArmorItem || item instanceof ArrowItem
                 || item instanceof BowItem || item instanceof ShieldItem || item instanceof GelatinousSphereItem) return Group.COMBAT;
-        if (item instanceof FishingRodItem || item instanceof FoodOnAStickItem<?>
+        if (item == MiteItems.FOUR_PERSON_RAFT.get() || item instanceof FishingRodItem || item instanceof FoodOnAStickItem<?>
                 || item instanceof R196RecordItem || item instanceof R196DisenchantingBottleItem
                 || item instanceof MossyDungeonEyeItem) return Group.TOOLS;
         if (item instanceof BlockItem blockItem) {

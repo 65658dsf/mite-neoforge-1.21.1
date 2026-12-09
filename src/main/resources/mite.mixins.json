@@ -344,6 +344,7 @@
     "NativeHorseVariant032Access",
     "NativeBat032Mixin",
     "NativeBoat032Mixin",
+    "FourPersonRaftMixin",
     "SourceAnimalDespawn032Mixin",
     "SourceWoodenPortalPathMixin",
     "SourceMonsterLivingAccess",

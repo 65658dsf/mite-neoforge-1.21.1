@@ -1,6 +1,11 @@
 {
   "author": "NingMeng123",
   "recipes": {
+    "mite:four_person_raft": {
+      "difficulty": 400.0,
+      "required_bench": null,
+      "source_order": -1
+    },
     "mite:utility_028_523": {
       "difficulty": 25.0,
       "required_bench": null,
