@@ -31,6 +31,7 @@ public abstract class SourceMonsterTargetMixin implements SourceMonsterTargetMem
         LivingEntity previous = mob.getTarget();
         if (R196MonsterAi.monster(mob) && target != null && !target.isAlive()) target = null;
         original.call(mob, target);
+        io.github.ningmeng123.mite.entity.HostileIdleDespawn.changedTarget(mob, previous, target);
         SourceMonsterTargeting.acceptedTargetChange(mob, previous, target);
     }
 

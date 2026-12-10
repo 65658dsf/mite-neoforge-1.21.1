@@ -561,6 +561,92 @@ public final class CavePlayerDiscoveryGameTests {
                 "The mob physically follows the path between pulses while still outside 25")).thenSucceed();
     }
 
+    @GameTest(template = "empty", batch = "hostile_idle_timer", timeoutTicks = 400)
+    public static void playerAggroRestartsPersistedFiveMinuteGrace(GameTestHelper h) {
+        Fixture f = new Fixture(h, false, 1);
+        Zombie mob = f.mobs.getFirst();
+        ServerPlayer player = f.players.getFirst().player;
+        String key = "mite_hostile_idle_deadline";
+        long[] deadline = new long[1];
+        f.whenReady(() -> {
+            long remaining = mob.getPersistentData().getLong(key) - h.getLevel().getGameTime();
+            h.assertTrue(remaining > 5900 && remaining <= 6000, "A new idle monster starts a five-minute deadline");
+            mob.getPersistentData().putLong(key, h.getLevel().getGameTime() + 1);
+            mob.setTarget(player);
+        }).thenIdle(3).thenExecute(() -> {
+            h.assertTrue(mob.isAlive() && !mob.getPersistentData().contains(key), "Player aggro cancelled the old deadline");
+            mob.setTarget(null);
+            deadline[0] = h.getLevel().getGameTime();
+        }).thenIdle(3).thenExecute(() -> {
+            long grace = mob.getPersistentData().getLong(key) - deadline[0];
+            h.assertTrue(grace >= 6000 && grace <= 6002, "Lost aggro starts a new full grace");
+            mob.getPersistentData().putLong(key, h.getLevel().getGameTime() + 6);
+            var saved = mob.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            mob.discard();
+            Zombie reloaded = EntityType.ZOMBIE.create(h.getLevel());
+            reloaded.load(saved);
+            h.getLevel().addFreshEntity(reloaded);
+            f.mobs.add(reloaded);
+            h.assertTrue(reloaded.getPersistentData().getLong(key) - h.getLevel().getGameTime() == 6,
+                    "Reload preserved the original deadline");
+        }).thenIdle(8).thenExecute(() -> h.assertTrue(f.mobs.getLast().isRemoved(), "Idle monster discarded after reload")).thenSucceed();
+    }
+
+    @GameTest(template = "empty", batch = "hostile_jockey_cleanup", timeoutTicks = 200)
+    public static void expiredRidersRemoveWildMountsAndPreserveProtectedEntities(GameTestHelper h) {
+        Fixture f = new Fixture(h, false, 0);
+        f.whenReady(() -> {
+            String key = "mite_hostile_idle_deadline";
+            var bat = f.placeMob(EntityType.BAT, 2, 2);
+            var horse = f.placeMob(io.github.ningmeng123.mite.registry.DesertArms.SKELETON_HORSE_JOCKEY.get(), 3, 2);
+            horse.setTamed(true);
+            var owned = f.placeMob(EntityType.HORSE, 4, 2);
+            owned.setTamed(true);
+            var named = f.placeMob(EntityType.ZOMBIE, 2, 3);
+            named.setCustomName(net.minecraft.network.chat.Component.literal("Keep"));
+            var cow = f.placeMob(EntityType.COW, 3, 3);
+            var boss = f.placeMob(EntityType.WITHER, 4, 3);
+            long deadline = h.getLevel().getGameTime() + 3;
+            var riders = new ArrayList<net.minecraft.world.entity.Mob>();
+            for (var mount : List.of(bat, horse, owned)) {
+                var rider = f.placeMob(EntityType.SKELETON, 2, 2);
+                h.assertTrue(rider.startRiding(mount, true), "Rider attached to the expected mount");
+                rider.getPersistentData().putLong(key, deadline);
+                riders.add(rider);
+            }
+            named.getPersistentData().putLong(key, deadline);
+            boss.getPersistentData().putLong(key, deadline);
+            h.succeedWhen(() -> {
+                h.assertTrue(h.getLevel().getGameTime() >= deadline, "Waiting for the idle deadline");
+                for (var rider : riders) {
+                    h.assertTrue(rider.isRemoved(), "Expired rider still present: vehicle=" + rider.getVehicle()
+                            + ", tick=" + rider.tickCount + ", hp=" + rider.getHealth() + ", target=" + rider.getTarget()
+                            + ", name=" + rider.getCustomName() + ", idleDeadline=" + rider.getPersistentData().getLong(key)
+                            + ", now=" + h.getLevel().getGameTime());
+                }
+                h.assertTrue(bat.isRemoved() && horse.isRemoved(), "Bat and naturally rideable skeleton horse removed with rider");
+                h.assertTrue(owned.isAlive() && named.isAlive() && boss.isAlive(), "Tamed horse, named monster and boss preserved");
+                h.assertTrue(cow.isAlive() && !cow.getPersistentData().contains(key), "Ordinary livestock never acquired a timer");
+            });
+        });
+    }
+
+    @GameTest(template = "empty", batch = "hostile_idle_boss_tag", timeoutTicks = 160)
+    public static void installedBossTypesAreProtectedFromIdleDespawn(GameTestHelper h) {
+        var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                ResourceLocation.fromNamespaceAndPath("mite", "idle_despawn_exempt"));
+        h.assertTrue(EntityType.WITHER.is(tag) && EntityType.ENDER_DRAGON.is(tag), "The common boss tag is included");
+        if (net.neoforged.fml.ModList.get().isLoaded("modern_ite")) {
+            for (String id : List.of("zombie_boss", "zombie_elite_lord", "undying_zombie_emperor",
+                    "skeleton_elite_lord", "witch_lord", "time_lord", "annihilation_skeleton")) {
+                var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(
+                        ResourceLocation.fromNamespaceAndPath("modern_ite", id)).orElseThrow();
+                h.assertTrue(type.is(tag), "Installed boss must be exempt: " + id);
+            }
+        }
+        h.succeed();
+    }
+
     @GameTest(template = "empty", batch = "cave_sliced_detour", timeoutTicks = 700)
     public static void optimisticAirRouteFallsBackToSlicedWalkingAroundAPit(GameTestHelper h) {
         Fixture f = new Fixture(h, false, 1);
