@@ -25,7 +25,6 @@ public final class CavePlayerDiscovery {
     public static final int MAX_PROBES_PER_SERVER_TICK = 2;
     public static final int PROBE_INTERVAL_TICKS = 40;
     public static final int RETRY_STAGGER_TICKS = 10;
-    public static final double MAX_PLAYER_RANGE = 24D;
     private static final double MIN_COVER_DEPTH = 4D;
     private static final int MAX_WAITING_MOBS = 1024;
     private static final Map<PathfinderMob, ProbeState> MOBS = new WeakHashMap<>();
@@ -113,7 +112,7 @@ public final class CavePlayerDiscovery {
                 state.fieldRevision = work.revision;
                 state.nextProbeAt = now + interval(mob);
                 if (work.result != null && work.profile.matches(mob, target, false)
-                        && mob.distanceToSqr(player) <= Math.pow(Math.min(MAX_PLAYER_RANGE, SourceMonsterTargeting.effectiveRange(mob)), 2)
+                        && HostileAiRange.inside(mob, player)
                         && SourceMonsterTargeting.suitable(mob, player) && SourceMonsterTargeting.suitable(mob, target)
                         && underground(level, mob) && underground(level, player)
                         && MeleePursuitPaths.completeRouteClear(mob, work.result, target)) {
@@ -134,10 +133,9 @@ public final class CavePlayerDiscovery {
             cancelWaiting(level.getServer(), mob.getId());
             return null;
         }
-        double range = Math.min(MAX_PLAYER_RANGE, SourceMonsterTargeting.effectiveRange(mob));
         var candidates = new ArrayList<Player>();
         for (Player player : level.players()) {
-            if (mob.distanceToSqr(player) <= range * range && SourceMonsterTargeting.suitable(mob, player)
+            if (HostileAiRange.inside(mob, player) && SourceMonsterTargeting.suitable(mob, player)
                     && underground(level, player)) candidates.add(player);
         }
         if (candidates.isEmpty()) {

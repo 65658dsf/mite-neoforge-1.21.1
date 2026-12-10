@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
@@ -110,15 +111,14 @@ public final class ClientPursuitHints {
                 && (p.server.isDedicatedServer() || p.server.getPlayerCount() >= 2);
     }
 
-    /** false pauses a first pursuit outside the sphere. A previously admitted pair keeps its own extension. */
+    /** New chases qualify inside the player's cube. An established chase keeps its own extension. */
     public static boolean admit(PathfinderMob mob, LivingEntity target) {
         if (!supported(mob, target)) return true;
         ServerPlayer p = (ServerPlayer)target;
         Session session = SESSIONS.get(p);
         if (session.dimension != p.level().dimension()) return true;
         if (chase(mob, p) != null) return true;
-        if (mob.distanceToSqr(p) > PursuitDirections.RADIUS * PursuitDirections.RADIUS
-                && !MeleePursuitPaths.followingKnownRoute(mob, p)) return false;
+        if (!HostileAiRange.inside(mob, p) && !MeleePursuitPaths.followingKnownRoute(mob, p)) return false;
         CHASES.put(mob, new Chase(p, session));
         return true;
     }
@@ -128,8 +128,20 @@ public final class ClientPursuitHints {
                 && supported(mob, target) && chase(mob, target) != null;
     }
 
+    /** The first distant acquisition is now a real pursuit after the server installs a reachable path. */
+    static void followingDistantRoute(PathfinderMob mob, LivingEntity target, Path path) {
+        if (supported(mob, target) && path.canReach() && mob.getNavigation().getPath() == path
+                && !path.isDone() && chase(mob, target) == null) {
+            ServerPlayer player = (ServerPlayer)target;
+            CHASES.put(mob, new Chase(player, SESSIONS.get(player)));
+        }
+    }
+
     /** Used only for keeping an existing target. Acquisition still uses the mob's normal senses. */
     public static double continuingRange(Mob mob, double normalRange) {
+        Player cubeTarget = HostileAiRange.playerOf(mob, mob.getTarget());
+        if (cubeTarget != null && HostileAiRange.hostile(mob) && HostileAiRange.inside(mob, cubeTarget))
+            normalRange = Math.max(normalRange, Math.sqrt(mob.distanceToSqr(mob.getTarget())) + 0.001);
         if (mob instanceof Zombie zombie && zombie.getTarget() instanceof ServerPlayer player
                 && chase(zombie, player) != null && supported(zombie, player))
             return Math.max(normalRange, PursuitDirections.MAX_STEPS);

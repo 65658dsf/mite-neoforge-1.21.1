@@ -63,7 +63,7 @@ public final class CaveSearchScheduler {
         }
         boolean eligible() {
             return group.current() && mob.isAlive() && !mob.isRemoved() && mob.getTarget() == null
-                    && mob.level() == group.player.level() && mob.distanceToSqr(group.player) <= 24 * 24;
+                    && HostileAiRange.inside(mob, group.player);
         }
         void advance(long deadline) {
             CaveReachability field = group.field;

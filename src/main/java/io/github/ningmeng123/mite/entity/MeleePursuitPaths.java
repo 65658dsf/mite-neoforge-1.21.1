@@ -303,7 +303,8 @@ public final class MeleePursuitPaths {
     }
 
     public static boolean inRange(PathfinderMob mob, LivingEntity target) {
-        return mob.blockPosition().distSqr(target.blockPosition()) <= RANGE * RANGE;
+        return mob.blockPosition().distSqr(target.blockPosition()) <= RANGE * RANGE
+                || target instanceof Player player && HostileAiRange.inside(mob, player);
     }
 
     @Nullable public static Path find(PathfinderMob mob, LivingEntity target, @Nullable Path previous) {
@@ -760,12 +761,12 @@ public final class MeleePursuitPaths {
         if (trail != null) {
             AABB area = corridorBounds(mob, trail);
             return walkingGraph(mob, BlockPos.containing(area.minX, area.minY, area.minZ),
-                    BlockPos.containing(area.maxX, area.maxY, area.maxZ), area, RANGE, false, allowMagma, Set.of(), true);
+                    BlockPos.containing(area.maxX, area.maxY, area.maxZ), area, Math.max(RANGE, trail.size()), false, allowMagma, Set.of(), true);
         }
         BlockPos start = mob.blockPosition();
-        int radius = RANGE + 8;
+        int radius = Math.max(RANGE, HostileAiRange.HALF_EXTENT) + 8;
         return walkingGraph(mob, start.offset(-radius, -radius, -radius), start.offset(radius, radius, radius),
-                mob.getBoundingBox().inflate(radius), RANGE, false, allowMagma, Set.of(), true);
+                mob.getBoundingBox().inflate(radius), radius, false, allowMagma, Set.of(), true);
     }
 
     private static AABB corridorBounds(PathfinderMob mob, java.util.List<BlockPos> trail) {
@@ -872,6 +873,18 @@ public final class MeleePursuitPaths {
         return new WalkingGraph(region, nodes, searchEvidence);
     }
 
+    /** Polls a submitted client search without starting a new search between distant AI pulses. */
+    @Nullable static Path takeDistantHint(PathfinderMob mob, Player target) {
+        var hint = ClientPursuitHints.hint(mob, target, 0);
+        if (hint == null) return null;
+        try {
+            var cache = SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache());
+            return validateHint(mob, target, SourceMeleeGoal.first(mob) == null, cache, hint);
+        } catch (AsyncMeleePursuit.Pending busy) {
+            return null;
+        }
+    }
+
     @Nullable private static Path validateHint(PathfinderMob mob, LivingEntity target, boolean vanilla,
             SearchCache cache, ClientPursuitHints.Hint hint) {
         return PathSearchBudget.synchronous(mob, () -> {
@@ -890,9 +903,12 @@ public final class MeleePursuitPaths {
     private static QueryResult query(PathfinderMob mob, Set<BlockPos> targets, int accuracy, boolean detour,
             boolean vanilla, @Nullable LivingEntity pursuitTarget, boolean allowMagma, Set<UUID> ignoredBoats) {
         BlockPos start = mob.blockPosition();
+        boolean cubeTarget = pursuitTarget instanceof Player player && HostileAiRange.inside(mob, player);
+        int reach = cubeTarget ? Math.max(RANGE, (int)Math.ceil(Math.sqrt(start.distSqr(pursuitTarget.blockPosition()))) + 3) : RANGE;
+        int extent = Math.min(reach, Math.max(RANGE, HostileAiRange.HALF_EXTENT + 3));
         Set<BlockPos> loaded = new LinkedHashSet<>();
         for (BlockPos target : targets) {
-            if (start.distSqr(target) <= RANGE * RANGE && mob.level().hasChunkAt(target)) loaded.add(target);
+            if (start.distSqr(target) <= reach * reach && mob.level().hasChunkAt(target)) loaded.add(target);
         }
         SearchCache cache = SEARCHES.get(mob);
         ClientPursuitHints.Hint hint = !detour && !allowMagma && accuracy == 1 && pursuitTarget != null
@@ -909,11 +925,11 @@ public final class MeleePursuitPaths {
             return query(mob, targets, accuracy, detour, vanilla, pursuitTarget, allowMagma, ignoredBoats);
         }
         int maxNodes = MiteConfig.pursuitSearchBudgetEnabled() ? (detour ? 4096 : 1024) : (detour ? DETOUR_NODES : MAX_NODES);
-        float range = detour ? DETOUR_LENGTH * 2 : RANGE;
+        float range = detour ? DETOUR_LENGTH * 2 : reach;
         // Build the loaded-chunk and entity snapshot only for a search that will actually run.
         java.util.function.Supplier<WalkingGraph> newGraph = () -> walkingGraph(mob,
-                start.offset(-RANGE - 8, -RANGE - 8, -RANGE - 8), start.offset(RANGE + 8, RANGE + 8, RANGE + 8),
-                mob.getBoundingBox().inflate(RANGE + 8D), RANGE, vanilla, allowMagma, ignoredBoats, false);
+                start.offset(-extent - 8, -extent - 8, -extent - 8), start.offset(extent + 8, extent + 8, extent + 8),
+                mob.getBoundingBox().inflate(extent + 8D), extent, vanilla, allowMagma, ignoredBoats, false);
         Runnable countSearch = () -> ++SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache()).searches;
         java.util.function.Supplier<Path> synchronous = () -> PathSearchBudget.synchronous(mob, () -> {
             var graph = newGraph.get();
@@ -944,8 +960,8 @@ public final class MeleePursuitPaths {
         double length = 0D;
         for (int i = 0; i < path.getNodeCount(); i++) {
             Node node = path.getNode(i);
-            if (Math.abs(node.x - start.getX()) > RANGE || Math.abs(node.y - start.getY()) > RANGE
-                    || Math.abs(node.z - start.getZ()) > RANGE || !mob.level().hasChunkAt(node.asBlockPos())
+            if (Math.abs(node.x - start.getX()) > extent || Math.abs(node.y - start.getY()) > extent
+                    || Math.abs(node.z - start.getZ()) > extent || !mob.level().hasChunkAt(node.asBlockPos())
                     || forbiddenTerrain(mob, mob.level(), node, allowMagma)
                     && !(i == 0 && node.type == PathType.DAMAGE_FIRE && onlyMagmaFire(mob, mob.level(), node.asBlockPos())))
                 return new QueryResult(null, false, blockedMagma);

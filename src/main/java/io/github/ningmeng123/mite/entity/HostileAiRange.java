@@ -1,46 +1,91 @@
 package io.github.ningmeng123.mite.entity;
 
+import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 
-/** Activation affects AI ticks only; it never writes NoAI or changes an entity's despawn policy. @author NingMeng123 */
+/** Range is measured from each live player in the mob's dimension. @author NingMeng123 */
 public final class HostileAiRange {
-    public static final int RADIUS = 25;
+    public static final int HALF_EXTENT = 25;
     private HostileAiRange() {}
 
-    public static boolean sleeping(Mob mob) {
-        if (!(mob.level() instanceof ServerLevel level) || !(mob instanceof Enemy || MonsterHunting.monster(mob))) return false;
-        if (playerTarget(mob, mob.getTarget())) return false;
+    static boolean hostile(Mob mob) {
+        if (mob instanceof AbstractHorse && !(mob instanceof Enemy) || mob.getType() == EntityType.BAT) return false;
+        return mob instanceof Enemy || MonsterHunting.monster(mob);
+    }
+
+    public static boolean inside(Mob mob, Player player) {
+        return player.level() == mob.level() && withinCube(player.getX() - mob.getX(), player.getY() - mob.getY(),
+                player.getZ() - mob.getZ(), HALF_EXTENT);
+    }
+
+    static boolean withinCube(double dx, double dy, double dz, int halfExtent) {
+        return Math.abs(dx) <= halfExtent && Math.abs(dy) <= halfExtent && Math.abs(dz) <= halfExtent;
+    }
+
+    /** Supplement short native senses at the vertical faces and corners; a visible eligible player is required. */
+    public static void acquireInCube(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level) || (mob.tickCount + mob.getId()) % 10 != 0
+                || mob.getTarget() != null || !hostile(mob) || mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                || pursuedPlayer(mob) != null) return;
+        Player nearest = null;
+        double best = Double.POSITIVE_INFINITY;
         for (Player player : level.players()) {
-            if (player.isAlive() && !player.isSpectator() && mob.distanceToSqr(player) <= RADIUS * RADIUS) return false;
+            if (!inside(mob, player) || !SourceMonsterTargeting.suitable(mob, player)) continue;
+            double distance = mob.distanceToSqr(player);
+            if (distance >= best || !mob.hasLineOfSight(player)) continue;
+            LivingEntity target = SourceMonsterTargeting.mountedTarget(player);
+            if (!SourceMonsterTargeting.suitable(mob, target)) continue;
+            nearest = player;
+            best = distance;
         }
+        if (nearest != null) DistantPursuit.acquire(mob, SourceMonsterTargeting.mountedTarget(nearest), nearest);
+    }
+
+    /** True when ordinary goals are paused and only distant pursuit should run. */
+    public static boolean sleeping(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level) || !hostile(mob)) return false;
+        Player target = playerOf(mob, mob.getTarget());
+        if (target != null && inside(mob, target)) return false;
+        for (Player player : level.players()) {
+            if (player.isAlive() && !player.isSpectator() && inside(mob, player)) return false;
+        }
+        // The flight to the exit portal completes the dragon's death sequence.
+        return !(mob instanceof EnderDragon dragon && dragon.getPhaseManager().getCurrentPhase().getPhase() == EnderDragonPhase.DYING);
+    }
+
+    @Nullable static Player playerOf(Mob mob, @Nullable Entity target) {
+        if (target == null || !target.isAlive() || target.level() != mob.level()) return null;
+        Player player = target instanceof Player direct ? direct
+                : target.getFirstPassenger() instanceof Player rider ? rider : null;
+        return player != null && player.isAlive() && !player.isSpectator() && !player.isCreative() ? player : null;
+    }
+
+    @Nullable static Player pursuedPlayer(Mob mob) {
+        Player player = playerOf(mob, mob.getTarget());
+        if (player != null) return player;
         var brain = mob.getBrain();
-        if (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
-                && playerTarget(mob, brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null))) return false;
+        if (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET)) {
+            LivingEntity memory = brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+            player = playerOf(mob, memory);
+            if (player != null) return player;
+        }
         if (mob instanceof WitherBoss wither) {
             for (int head = 0; head < 3; head++) {
                 int id = wither.getAlternativeTarget(head);
-                if (id != 0 && level.getEntity(id) instanceof Player p && playerTarget(mob, p)) return false;
+                if (id != 0 && (player = playerOf(mob, mob.level().getEntity(id))) != null) return player;
             }
         }
-        if (mob instanceof EnderDragon dragon) {
-            var phase = dragon.getPhaseManager().getCurrentPhase().getPhase();
-            if (phase == EnderDragonPhase.STRAFE_PLAYER || phase == EnderDragonPhase.CHARGING_PLAYER
-                    || phase == EnderDragonPhase.DYING) return false;
-        }
-        return true;
-    }
-
-    private static boolean playerTarget(Mob mob, LivingEntity target) {
-        if (target == null || !target.isAlive() || target.level() != mob.level()) return false;
-        if (target instanceof Player p) return !p.isSpectator();
-        return target.getFirstPassenger() instanceof Player rider && rider.isAlive() && !rider.isSpectator();
+        return null;
     }
 }

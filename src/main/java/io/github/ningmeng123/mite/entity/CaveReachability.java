@@ -24,7 +24,7 @@ final class CaveReachability {
     private static final Direction[] EDGES = {Direction.NORTH, Direction.SOUTH, Direction.WEST,
             Direction.EAST, Direction.DOWN, Direction.UP};
     private static final byte BLOCKED = -1, ROOT = 7;
-    private static final int RADIUS = 32, NODE_LIMIT = 4096;
+    private static final int RADIUS = HostileAiRange.HALF_EXTENT + 8, NODE_LIMIT = 4096;
     final ServerLevel level;
     final BlockPos goal;
     final LongOpenHashSet sections = new LongOpenHashSet();
@@ -80,6 +80,10 @@ final class CaveReachability {
         return !chunk.getBlockState(pos).isCollisionShapeFullBlock(level, pos);
     }
 
+    private boolean inSearchArea(BlockPos pos) {
+        return HostileAiRange.withinCube(pos.getX()-goal.getX(), pos.getY()-goal.getY(), pos.getZ()-goal.getZ(), RADIUS);
+    }
+
     private void repair(long key) {
         byte old = cells.get(key);
         if (old == 0) return;
@@ -88,7 +92,7 @@ final class CaveReachability {
             if (!open(pos)) reset = true;
         } else if (open(pos)) {
             cells.remove(key);
-            if (goal.distSqr(pos) > RADIUS * RADIUS) { boundary = true; return; }
+            if (!inSearchArea(pos)) { boundary = true; return; }
             if (pos.equals(goal)) { started = false; return; }
             for (int i = 0; i < EDGES.length; i++) {
                 if (cells.get(pos.relative(EDGES[i]).asLong()) <= 0) continue;
@@ -141,7 +145,7 @@ final class CaveReachability {
                 long key = next.asLong();
                 if (cells.containsKey(key)) continue;
                 if (!open(next)) { cells.put(key, BLOCKED); continue; }
-                if (goal.distSqr(next) > RADIUS * RADIUS) { boundary = true; continue; }
+                if (!inSearchArea(next)) { boundary = true; continue; }
                 cells.put(key, (byte)((i ^ 1) + 1));
                 frontier.enqueue(key);
             }

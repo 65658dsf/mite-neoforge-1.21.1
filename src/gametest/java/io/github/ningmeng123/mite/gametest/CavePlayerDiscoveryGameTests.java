@@ -10,6 +10,7 @@ import io.github.ningmeng123.mite.network.PursuitHintPayloads.Reply;
 import io.github.ningmeng123.mite.network.PursuitHintPayloads.Request;
 import io.github.ningmeng123.mite.network.PursuitHintPayloads.Trail;
 import io.github.ningmeng123.mite.entity.MeleePursuitPaths;
+import io.github.ningmeng123.mite.entity.PathSearchBudget;
 import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.buffer.Unpooled;
@@ -63,11 +64,11 @@ public final class CavePlayerDiscoveryGameTests {
         List<Request> requests = owner.captureHints();
         List<Request> others = other.captureHints();
         Zombie mob = f.mobs.getFirst(), fresh = f.mobs.getLast();
-        ChunkPos farChunk = new ChunkPos(owner.player.blockPosition().west(34));
+        ChunkPos farChunk = new ChunkPos(owner.player.blockPosition().west(54));
         h.getLevel().getChunkSource().addRegionTicket(TICKET, farChunk, 2, f.ticketKey);
         f.chunks.add(farChunk);
         // A walkable loaded corridor extends beyond the normal 30-block sphere.
-        for (int x = -30; x <= 10; x++) {
+        for (int x = -46; x <= 10; x++) {
             for (int z = -1; z <= 1; z++) {
                 BlockPos base = f.origin.offset(x, 0, z);
                 h.getLevel().setBlock(base.below(), Blocks.BEDROCK.defaultBlockState(), 2);
@@ -76,12 +77,12 @@ public final class CavePlayerDiscoveryGameTests {
         }
         f.whenReady(() -> {
             mob.setTarget(owner.player);
-            h.assertTrue(ClientPursuitHints.admit(mob, owner.player), "The pair starts inside the player's sphere");
-            BlockPos far = owner.player.blockPosition().west(34);
+            h.assertTrue(ClientPursuitHints.admit(mob, owner.player), "The pair starts inside the player's cube");
+            BlockPos far = owner.player.blockPosition().west(54);
             mob.moveTo(far.getX() + .5D, far.getY(), far.getZ() + .5D, 0F, 0F);
             mob.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(24D);
             h.assertTrue(f.goal(mob).canContinueToUse(), "An admitted chase keeps its target beyond the original follow range");
-            fresh.moveTo(mob.position()); fresh.setTarget(owner.player);
+            fresh.moveTo(owner.player.position().add(-26, 0, 0)); fresh.setTarget(owner.player);
             h.assertFalse(ClientPursuitHints.admit(fresh, owner.player), "A different zombie cannot inherit the extended radius");
             h.assertTrue(MeleePursuitPaths.find(fresh, owner.player, null) == null
                             && MeleePursuitPaths.searchStats(fresh).searches() == 0,
@@ -130,6 +131,8 @@ public final class CavePlayerDiscoveryGameTests {
         f.addPlayer(11, 5);
         List<Request> requests = owner.captureHints();
         Zombie mob = f.mobs.getFirst();
+        long[] searchesBeforeReply = new long[1];
+        Path[] verified = new Path[1];
         f.whenReady(() -> {
             mob.setTarget(owner.player);
             MeleePursuitPaths.find(mob, owner.player, null);
@@ -140,6 +143,7 @@ public final class CavePlayerDiscoveryGameTests {
               Path first = MeleePursuitPaths.find(mob, owner.player, null);
               mob.setDeltaMovement(0D, 0D, 0D);
               long searches = MeleePursuitPaths.searchStats(mob).searches();
+              searchesBeforeReply[0] = searches;
               h.assertTrue(first == null && searches >= 2 && MeleePursuitPaths.pending(mob),
                       "The direct native query failed and the larger detour has been submitted");
               BlockPos start = mob.blockPosition();
@@ -150,9 +154,15 @@ public final class CavePlayerDiscoveryGameTests {
               while (!walk.advance(64, Long.MAX_VALUE)) { }
               ClientPursuitHints.receive(owner.player, new Reply(request.id(), true,
                       List.of(new Trail(mob.getId(), start, walk.steps(start)))));
-              Path verified = MeleePursuitPaths.find(mob, owner.player, null);
-              h.assertTrue(MeleePursuitPaths.completeRouteClear(mob, verified, owner.player)
-                              && !MeleePursuitPaths.pending(mob) && MeleePursuitPaths.searchStats(mob).searches() == searches,
+          }).thenWaitUntil(() -> {
+              // Validating the reply has its own server-wide permit, even in the tick that submitted the detour.
+              long deferred = PathSearchBudget.stats(h.getLevel().getServer()).deferred();
+              verified[0] = MeleePursuitPaths.find(mob, owner.player, null);
+              h.assertTrue(verified[0] != null || PathSearchBudget.stats(h.getLevel().getServer()).deferred() == deferred,
+                      "Waiting for the server budget to admit the late reply");
+          }).thenExecute(() -> {
+              h.assertTrue(MeleePursuitPaths.completeRouteClear(mob, verified[0], owner.player)
+                              && !MeleePursuitPaths.pending(mob) && MeleePursuitPaths.searchStats(mob).searches() == searchesBeforeReply[0],
                       "The late reply passes the live checks and releases the pending detour without another native search");
           }).thenSucceed();
     }
@@ -458,11 +468,11 @@ public final class CavePlayerDiscoveryGameTests {
             });
             mob.setNoAi(false);
             player.moveTo(mob.getX(), mob.getY() + 25, mob.getZ(), 0, 0);
-            h.assertFalse(HostileAiRange.sleeping(mob), "The three-dimensional boundary includes exactly 25 blocks");
+            h.assertFalse(HostileAiRange.sleeping(mob), "The cube includes the face exactly 25 blocks away");
         }).thenWaitUntil(() -> h.assertTrue(aiTicks.get() > 0, "The actual goal selector runs on the boundary"))
                 .thenExecute(() -> {
                     player.moveTo(mob.getX(), mob.getY() + 26, mob.getZ(), 0, 0);
-                    h.assertTrue(HostileAiRange.sleeping(mob), "Without a target the zombie sleeps just outside the sphere");
+                    h.assertTrue(HostileAiRange.sleeping(mob), "The zombie uses distant AI just outside the cube");
                     initial[0] = aiTicks.get(); initial[1] = mob.tickCount;
                     mob.igniteForSeconds(5);
                 }).thenIdle(6).thenExecute(() -> {
@@ -474,18 +484,81 @@ public final class CavePlayerDiscoveryGameTests {
                     brute.moveTo(mob.position());
                     h.assertTrue(HostileAiRange.sleeping(brute), "An idle brain-based hostile sleeps");
                     brute.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET, player);
-                    h.assertFalse(HostileAiRange.sleeping(brute), "Brain attack memory keeps a distant pursuit awake");
+                    h.assertTrue(HostileAiRange.sleeping(brute), "A distant brain target keeps pursuit but does not wake unrelated AI");
                     var cow = EntityType.COW.create(h.getLevel());
                     cow.moveTo(mob.position());
                     h.assertFalse(HostileAiRange.sleeping(cow), "A passive animal keeps its normal AI");
                     mob.setTarget(player);
-                }).thenWaitUntil(() -> h.assertTrue(aiTicks.get() > initial[0], "An acquired player keeps AI active beyond 25"))
+                }).thenIdle(12).thenExecute(() -> h.assertTrue(aiTicks.get() == initial[0], "A distant player target does not run unrelated goals"))
                 .thenExecute(() -> {
                     mob.setTarget(null);
                     var other = f.addPlayer(0, 1);
                     h.assertFalse(HostileAiRange.sleeping(mob), "A second nearby player wakes the same zombie");
-                    other.close();
-                }).thenSucceed();
+                }).thenWaitUntil(() -> h.assertTrue(aiTicks.get() > initial[0], "Normal goals resume when a second player enters"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", batch = "hostile_cube_corner", timeoutTicks = 250)
+    public static void shortRangeHostileAcquiresAPlayerAtTheCubeCorner(GameTestHelper h) {
+        Fixture f = new Fixture(h, false, 1);
+        Zombie mob = f.mobs.getFirst();
+        ServerPlayer player = f.players.getFirst().player;
+        f.whenReady(() -> {
+            double x = mob.getX(), y = 210, z = mob.getZ();
+            mob.moveTo(x, y, z);
+            for (int dx : new int[]{-25, 25}) for (int dy : new int[]{-25, 25}) for (int dz : new int[]{-25, 25}) {
+                player.moveTo(x + dx, y + dy, z + dz);
+                h.assertTrue(HostileAiRange.inside(mob, player) && !HostileAiRange.sleeping(mob), "All eight corners are active");
+            }
+            for (var outside : List.of(new net.minecraft.world.phys.Vec3(25.01,0,0),
+                    new net.minecraft.world.phys.Vec3(0,-25.01,0), new net.minecraft.world.phys.Vec3(0,0,25.01))) {
+                player.moveTo(mob.position().add(outside));
+                h.assertTrue(HostileAiRange.sleeping(mob), "Crossing any single face activates distant pursuit");
+            }
+            player.connection.teleport(x + 25, y + 25, z + 25, 0, 0);
+            mob.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(12);
+            mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            mob.setNoAi(false);
+        }).thenWaitUntil(() -> h.assertTrue(mob.getTarget() == player,
+                "An actual zombie can acquire the corner player despite its short native follow range")).thenSucceed();
+    }
+
+    @GameTest(template = "empty", batch = "hostile_distant_route", timeoutTicks = 400)
+    public static void farZombieUsesOnlyOneRoutePulseAndWalksBetweenPulses(GameTestHelper h) {
+        Fixture f = new Fixture(h, false, 1);
+        Zombie mob = f.mobs.getFirst();
+        ServerPlayer player = f.players.getFirst().player;
+        double[] startX = new double[1];
+        f.whenReady(() -> {
+            for (int x = 0; x <= 32; x++) for (int z = -1; z <= 1; z++)
+                for (int y = -1; y <= 3; y++) h.getLevel().setBlock(f.origin.offset(x, y, z),
+                        (y == -1 ? Blocks.BEDROCK : Blocks.AIR).defaultBlockState(), 2);
+            mob.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(70);
+            mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            player.connection.teleport(f.origin.getX() + 29.5, f.origin.getY(), f.origin.getZ() + .5, 0, 0);
+            mob.targetSelector.removeAllGoals(goal -> true);
+            mob.goalSelector.removeAllGoals(goal -> true);
+            mob.setNoAi(false);
+            mob.setNoGravity(false);
+            mob.setDeltaMovement(0D, -.08D, 0D);
+            mob.setOnGround(true);
+            mob.setPersistenceRequired();
+        }).thenWaitUntil(() -> h.assertTrue(mob.getTarget() == player && !mob.getNavigation().isDone(),
+                "A real survival player 29 blocks away must receive a route: position=" + mob.position()
+                        + ", player=" + player.position() + ", age=" + mob.tickCount + ", ground=" + mob.onGround()
+                        + ", target=" + (mob.getTarget() == player) + ", path=" + mob.getNavigation().getPath()))
+        .thenExecute(() -> {
+            mob.getNavigation().stop();
+            mob.getNavigation().recomputePath();
+            h.assertTrue(mob.getNavigation().isDone(), "A terrain notification cannot start another A* between pulses");
+        }).thenIdle(55).thenExecute(() -> {
+            h.assertTrue(mob.getNavigation().isDone(), "No route search in the intervening 55 ticks");
+        }).thenWaitUntil(() -> h.assertTrue(!mob.getNavigation().isDone(), "The next distant pulse installed a fresh path"))
+        .thenExecute(() -> {
+            startX[0] = mob.getX();
+            mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.23);
+        }).thenWaitUntil(() -> h.assertTrue(mob.getX() > startX[0] + .4 && HostileAiRange.sleeping(mob),
+                "The mob physically follows the path between pulses while still outside 25")).thenSucceed();
     }
 
     @GameTest(template = "empty", batch = "cave_sliced_detour", timeoutTicks = 700)
@@ -591,6 +664,7 @@ public final class CavePlayerDiscoveryGameTests {
         final GameTestHelper h;
         final BlockPos origin;
         final List<Zombie> mobs = new ArrayList<>();
+        final List<net.minecraft.world.entity.Mob> spawned = new ArrayList<>();
         final List<RealPlayer> players = new ArrayList<>();
         final List<ChunkPos> chunks = new ArrayList<>();
         final int ticketKey;
@@ -619,12 +693,21 @@ public final class CavePlayerDiscoveryGameTests {
                 @Override public void testFailed(GameTestInfo info, GameTestRunner runner) { close(); }
             });
         }
-        Zombie addMob(int x, int z) {
-            Zombie mob = EntityType.ZOMBIE.create(h.getLevel());
+        <T extends net.minecraft.world.entity.Mob> T placeMob(EntityType<T> type, int x, int z) {
+            T mob = type.create(h.getLevel());
             mob.moveTo(origin.getX() + x + .5D, origin.getY(), origin.getZ() + z + .5D);
             mob.setNoAi(true); mob.setNoGravity(true); mob.setOnGround(true);
+            // Test actors are explicit spawns. Addons can reject unclassified automatic spawns.
+            ((io.github.ningmeng123.mite.mixin.MobSpawnTypeAccessor)mob).mite$setSpawnType(net.minecraft.world.entity.MobSpawnType.SPAWN_EGG);
+            h.assertTrue(h.getLevel().addFreshEntity(mob), "The test actor was admitted: " + type);
+            spawned.add(mob);
+            return mob;
+        }
+        Zombie addMob(int x, int z) {
+            Zombie mob = placeMob(EntityType.ZOMBIE, x, z);
             mob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            h.getLevel().addFreshEntity(mob); mobs.add(mob); return mob;
+            mobs.add(mob);
+            return mob;
         }
         RealPlayer addPlayer(int x, int z) {
             RealPlayer fixture = new RealPlayer(h);
@@ -666,6 +749,7 @@ public final class CavePlayerDiscoveryGameTests {
             if (closed) return;
             closed = true;
             mobs.forEach(mob -> { mob.getNavigation().stop(); mob.discard(); });
+            spawned.forEach(entity -> { if (!entity.isRemoved()) entity.discard(); });
             players.forEach(RealPlayer::close);
             for (ChunkPos chunk : chunks) h.getLevel().getChunkSource().removeRegionTicket(TICKET, chunk, 2, ticketKey);
         }

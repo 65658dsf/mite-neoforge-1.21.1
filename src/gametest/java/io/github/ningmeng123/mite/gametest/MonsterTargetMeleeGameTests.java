@@ -214,7 +214,7 @@ public final class MonsterTargetMeleeGameTests {
     public static void archerPlayerSearchUsesTheSameTrueRangeAboveAndBelow(GameTestHelper h) {
         var skeleton = mob(h, EntityType.SKELETON, 0, 0, 0);
         skeleton.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
-        skeleton.setPos(skeleton.getX(), skeleton.getY() + 32, skeleton.getZ());
+        skeleton.setPos(skeleton.getX(), skeleton.getY() + 75, skeleton.getZ());
         skeleton.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(32D);
         // GameTestHelper's deprecated server mock hard-overrides isCreative() to true even after setGameMode.
         // A real registered survival ServerPlayer is required to test hostile acquisition without weakening creative exclusion.
@@ -222,7 +222,7 @@ public final class MonsterTargetMeleeGameTests {
             var player = fixture.player;
             h.assertTrue(!player.isCreative() && !player.isSpectator(), "Actual survival player is an attackable fixture");
             var goal = nearest(skeleton, Player.class);
-            for (double dy : new double[]{24D, -24D, 32D, -32D}) {
+            for (double dy : new double[]{24D, -24D, 25D, -25D, 32D, -32D}) {
                 player.moveTo(skeleton.getX(), skeleton.getY() + dy, skeleton.getZ());
                 skeleton.restrictTo(player.blockPosition(), 1);
                 h.assertTrue(goal.canUse(), "Installed bow target goal finds an attackable player within true range in either vertical direction: " + dy);
@@ -233,11 +233,11 @@ public final class MonsterTargetMeleeGameTests {
             for (double dy : new double[]{32.01D, -32.01D}) {
                 player.moveTo(skeleton.getX(), skeleton.getY() + dy, skeleton.getZ());
                 skeleton.restrictTo(player.blockPosition(), 1);
-                h.assertFalse(goal.canUse(), "Vertical search does not acquire targets beyond the actual follow range: " + dy);
+                h.assertFalse(goal.canUse(), "Normal archer acquisition ends beyond both the cube and native follow range: " + dy);
             }
             player.moveTo(skeleton.getX() + 24D, skeleton.getY() + 24D, skeleton.getZ());
             skeleton.restrictTo(player.blockPosition(), 1);
-            h.assertFalse(goal.canUse(), "Separate horizontal and vertical limits cannot admit a diagonal target outside true follow range");
+            h.assertTrue(goal.canUse(), "The cube admits this diagonal target beyond the original radial follow range");
         } finally { skeleton.discard(); }
         h.succeed();
     }

@@ -49,6 +49,7 @@
     "GearPlacedChunkMixin",
     "CaveTerrainChangeMixin",
     "HostileAiRangeMixin",
+    "DistantNavigationMixin",
     "DragonAiRangeMixin",
     "GearPlacedPistonMoveMixin",
     "GearPlacedPistonFinishMixin",

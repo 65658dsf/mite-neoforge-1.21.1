@@ -354,6 +354,7 @@ public final class SourceMonsterTargeting {
                 double dy = player.getY() - mob.getY();
                 boolean inScan = bounds.intersects(player.getBoundingBox());
                 if (archer) inScan = distance <= rangeSquared && (inScan || Math.abs(dy) >= vertical);
+                inScan |= HostileAiRange.inside(mob, player);
                 if (inScan) {
                     if (initiallySuitable(player) && distance < best) { nearest = player; best = distance; }
                 } else if (aboveDigger(player, dy, vertical)) {
