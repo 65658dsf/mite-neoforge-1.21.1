@@ -10,14 +10,12 @@ import io.github.ningmeng123.mite.rules.NetherWartGrowthRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.NetherWartBlock;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -42,8 +40,10 @@ public final class TimedCropGrowth {
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Mite.MOD_ID);
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Data>> CLOCKS = TYPES.register("timed_crop_growth",
             () -> AttachmentType.builder(() -> new Data()).serialize(Data.CODEC).build());
-    // Empty chunks need no persistent attachment. A reloaded chunk receives a fresh migration scan.
-    private static final Map<LevelChunk, Boolean> SCANNED = Collections.synchronizedMap(new WeakHashMap<>());
+    /** A newly loaded chunk runs its migration once on its first native server tick. */
+    public interface MigrationState {
+        boolean mite$beginCropMigration();
+    }
 
     public record Entry(long position, String block, long work, int maturityTicks) {
         public Entry(long position, String block, long work) {
@@ -95,6 +95,7 @@ public final class TimedCropGrowth {
                     restoring || old != null && old.restored(), replaced || old != null && old.replaced()));
         }
         private synchronized Map<Long, Provisional> takeProvisional() {
+            if (provisional.isEmpty()) return Map.of();
             Map<Long, Provisional> result = new HashMap<>(provisional);
             provisional.clear();
             return result;
@@ -260,8 +261,8 @@ public final class TimedCropGrowth {
 
     /** Public for runtime regression fixtures; callers must supply each actual consecutive native chunk tick. */
     public static void tickChunk(ServerLevel level, LevelChunk chunk) {
-        long now = level.getGameTime();
         Data data = chunk.getExistingDataOrNull(CLOCKS.get());
+        long now = level.getGameTime();
         if (data != null) {
             for (var pending : data.takeProvisional().entrySet()) {
                 BlockPos pos = BlockPos.of(pending.getKey());
@@ -273,7 +274,8 @@ public final class TimedCropGrowth {
                         snapshot.replaced() ? Blocks.AIR.defaultBlockState() : snapshot.previous(), current, now);
             }
         }
-        if (SCANNED.putIfAbsent(chunk, Boolean.TRUE) == null) migrate(chunk, now);
+        if (((MigrationState)chunk).mite$beginCropMigration()) migrate(chunk, now);
+        else if (data == null) return;
         data = chunk.getExistingDataOrNull(CLOCKS.get());
         if (data == null) return;
         if (data.empty()) {
