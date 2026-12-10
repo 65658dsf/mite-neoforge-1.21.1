@@ -39,6 +39,75 @@ public final class SearchLocalPathTypeCacheGameTests {
     private static final AtomicInteger IDS = new AtomicInteger();
 
     @GameTest(template = "empty", batch = "search_local_raw_types", timeoutTicks = 100)
+    public static void contextCacheKeepsResultsOnTheirOwnTerrainAndPreservesCustomCaches(GameTestHelper h) {
+        BlockPos pos = h.absolutePos(new BlockPos(1, 2, 1));
+        var first = new SearchTerrainRegion(h.getLevel(), pos);
+        var second = new SearchTerrainRegion(h.getLevel(), pos);
+        first.set(pos, new RawTypeState(Blocks.STONE, PathType.FENCE));
+        second.set(pos, new RawTypeState(Blocks.STONE, PathType.WATER));
+        var nativeCache = new PathTypeCache();
+        var dispatch = SearchLocalPathTypeCache.forContext(first, nativeCache);
+        h.assertTrue(dispatch != nativeCache && dispatch == SearchLocalPathTypeCache.forContext(second, nativeCache)
+                        && dispatch.getOrCompute(first, pos) == PathType.FENCE && dispatch.getOrCompute(second, pos) == PathType.WATER,
+                "Two search regions can share dispatch while keeping separate answers at identical coordinates");
+        var custom = new PathTypeCache() {
+            @Override public PathType getOrCompute(BlockGetter terrain, BlockPos position) { return PathType.RAIL; }
+        };
+        h.assertTrue(SearchLocalPathTypeCache.forContext(h.getLevel(), nativeCache) == nativeCache
+                        && SearchLocalPathTypeCache.forContext(first, custom) == custom,
+                "Ordinary terrain retains its native cache and a mod-provided override retains its dispatch");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "search_local_raw_types", timeoutTicks = 100)
+    public static void lastCellOfNegativeCoordinateTileIsTrackedIndependently(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = h.absolutePos(BlockPos.ZERO);
+        // Local (3,3,3) is the sign bit of the tile's observed-state mask.
+        BlockPos corner = new BlockPos((origin.getX() & ~3) + 3, -37, (origin.getZ() & ~3) + 3);
+        BlockPos next = corner.east();
+        level.getChunkAt(corner);
+        level.getChunkAt(next);
+        var region = new LoadedPathNavigationRegion(level, corner, next);
+        BlockState previous = level.getBlockState(corner);
+        try {
+            h.assertTrue(region.getBlockState(corner) == previous && region.getBlockState(next) == level.getBlockState(next),
+                    "Adjacent tiles capture their own live blocks");
+            h.assertTrue(region.terrainUnchanged(), "Unmodified signed-Y terrain is current");
+            BlockState changed = (previous.is(Blocks.GLASS) ? Blocks.STONE : Blocks.GLASS).defaultBlockState();
+            level.setBlock(corner, changed, 2);
+            h.assertTrue(region.getBlockState(corner) == previous && !region.terrainUnchanged(),
+                    "A write in bit 63 invalidates delayed results and preserves the captured value");
+        } finally {
+            level.setBlock(corner, previous, 2);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "search_local_raw_types", timeoutTicks = 100)
+    public static void warmedWorldClassificationStillRecordsTheSlicedSearchTerrain(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(2, 3, 1));
+        level.getChunkAt(pos);
+        BlockState previous = level.getBlockState(pos);
+        try {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+            PathTypeCache warm = new PathTypeCache();
+            h.assertTrue(warm.getOrCompute(level, pos) == PathType.BLOCKED, "The world slot is already warm");
+            var region = new LoadedPathNavigationRegion(level, pos, pos);
+            h.assertTrue(warm.getOrCompute(region, pos) == PathType.BLOCKED && region.terrainUnchanged(),
+                    "The sliced query sees the same live obstacle");
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            h.assertTrue(!region.terrainUnchanged(), "A warm world slot cannot hide an opened route from validation");
+            h.assertTrue(warm.getOrCompute(region, pos) == PathType.BLOCKED,
+                    "The discarded snapshot still describes its original terrain");
+        } finally {
+            level.setBlock(pos, previous, 2);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "search_local_raw_types", timeoutTicks = 100)
     public static void nativeHashCollisionsRecomputeWhileOneSearchClassifiesOnlyTheTwoUniqueCells(GameTestHelper h) {
         BlockPos origin = origin(h);
         BlockPos[] pair = collidingPositions(origin);

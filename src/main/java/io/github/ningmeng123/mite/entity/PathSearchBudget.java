@@ -37,6 +37,11 @@ public final class PathSearchBudget {
         final WeakReference<PathfinderMob> mob;
         int requestedAt;
         Request(PathfinderMob mob, int tick) { this.mob = new WeakReference<>(mob); requestedAt = tick; }
+        boolean expired(int now) {
+            PathfinderMob owner = mob.get();
+            return owner == null || owner.isRemoved() || !owner.isAlive() || owner.getTarget() == null
+                    || now - requestedAt >= ABANDONED_TICKS;
+        }
     }
 
     private static final class State {
@@ -45,12 +50,9 @@ public final class PathSearchBudget {
         long tickNanos, granted, deferred, decisionNanos, peakDecisionNanos;
 
         void refresh(int now) {
-            if (tick != now) { tick = now; tickGranted = 0; tickNanos = 0L; }
-            waiting.entrySet().removeIf(entry -> {
-                Request request = entry.getValue(); PathfinderMob mob = request.mob.get();
-                return mob == null || mob.isRemoved() || !mob.isAlive() || mob.getTarget() == null
-                        || now - request.requestedAt >= ABANDONED_TICKS;
-            });
+            if (tick == now) return;
+            tick = now; tickGranted = 0; tickNanos = 0L;
+            waiting.values().removeIf(request -> request.expired(now));
         }
     }
 
@@ -91,9 +93,12 @@ public final class PathSearchBudget {
         state.refresh(tick);
         if (root.admitted == null) {
             UUID id = mob.getUUID();
+            // A head that lost its target during this tick must not block the next live request.
+            var queue = state.waiting.sequencedValues();
+            while (!queue.isEmpty() && queue.getFirst().expired(tick)) queue.removeFirst();
             Request request = state.waiting.computeIfAbsent(id, ignored -> new Request(mob, tick));
             request.requestedAt = tick;
-            boolean first = state.waiting.keySet().iterator().next().equals(id);
+            boolean first = queue.getFirst() == request;
             if (!first || state.tickGranted >= MAX_DECISIONS || state.tickNanos >= MAX_NANOS) {
                 state.deferred++;
                 throw AsyncMeleePursuit.pendingSignal();
@@ -116,7 +121,11 @@ public final class PathSearchBudget {
         State state = STATES.get(level.getServer());
         if (state == null) return false;
         state.refresh(level.getServer().getTickCount());
-        return state.waiting.containsKey(mob.getUUID());
+        Request request = state.waiting.get(mob.getUUID());
+        if (request == null) return false;
+        if (!request.expired(state.tick)) return true;
+        state.waiting.remove(mob.getUUID());
+        return false;
     }
 
     public static void cancel(PathfinderMob mob) {

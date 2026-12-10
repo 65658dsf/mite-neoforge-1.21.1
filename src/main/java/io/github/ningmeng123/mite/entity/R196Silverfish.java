@@ -86,7 +86,7 @@ public final class R196Silverfish extends Silverfish implements R196Mob {
             if (kind==MobKind.NETHERSPAWN) level().addParticle(ParticleTypes.LARGE_SMOKE,getX()+(random.nextDouble()-.5)*getBbWidth(),getY()+random.nextDouble()*getBbHeight(),getZ()+(random.nextDouble()-.5)*getBbWidth(),0,0,0);
             return;
         }
-        if (summonDelay>0 && --summonDelay==0) recruit();
+        if (summonDelay>0 && !HostileAiRange.sleeping(this) && --summonDelay==0) recruit();
         if (kind==MobKind.NETHERSPAWN && isInWaterOrRain() && --fizzDelay<=0) {
             playSound(SoundEvents.FIRE_EXTINGUISH,.7F,1.6F+(random.nextFloat()-random.nextFloat())*.4F);
             fizzDelay=random.nextInt(7)+2;

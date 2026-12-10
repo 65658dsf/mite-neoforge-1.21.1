@@ -47,6 +47,9 @@
     "GearModifierLivingMixin",
     "GearProjectileWeaponMixin",
     "GearPlacedChunkMixin",
+    "CaveTerrainChangeMixin",
+    "HostileAiRangeMixin",
+    "DragonAiRangeMixin",
     "GearPlacedPistonMoveMixin",
     "GearPlacedPistonFinishMixin",
     "PistonDuplicationMixin",
@@ -72,6 +75,7 @@
     "AnimalFleeNavigationMixin",
     "FishSwimmingMixin",
     "SearchLocalPathTypeCacheMixin",
+    "SearchLocalPathfindingContextMixin",
     "ChunkPalettePackingMixin",
     "MobAttackBoundsMixin",
     "BetterCombatMobSwingMixin",
@@ -413,6 +417,7 @@
     "AchievementBonemealMixin"
   ],
   "client": [
+    "client.ClientPursuitTerrainMixin",
     "client.SpearSprintMixin",
     "client.SpearArmPoseMixin",
     "client.SpearHeldItemMixin",

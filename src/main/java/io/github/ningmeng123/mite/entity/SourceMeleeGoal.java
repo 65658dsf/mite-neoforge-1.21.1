@@ -49,8 +49,9 @@ public final class SourceMeleeGoal extends Goal {
     }
 
     @Nullable public static SourceMeleeGoal first(PathfinderMob mob) {
-        return mob.goalSelector.getAvailableGoals().stream().map(wrapped -> wrapped.getGoal())
-                .filter(SourceMeleeGoal.class::isInstance).map(SourceMeleeGoal.class::cast).findFirst().orElse(null);
+        for (var wrapped : mob.goalSelector.getAvailableGoals())
+            if (wrapped.getGoal() instanceof SourceMeleeGoal melee) return melee;
+        return null;
     }
 
     public void suppress(int ticks) {
@@ -94,11 +95,12 @@ public final class SourceMeleeGoal extends Goal {
     }
 
     private Path findPath(LivingEntity target) {
+        if (!ClientPursuitHints.admit(mob, target)) return null;
         if(ZombieRoutePlanner.applies(mob)) {
             var digger=R196DiggerGoal.first(mob);
             if(digger!=null) return digger.pursuitPlan().path();
         }
-        if (MeleePursuitPaths.applies(mob) && MeleePursuitPaths.inRange(mob, target))
+        if (MeleePursuitPaths.applies(mob) && (MeleePursuitPaths.inRange(mob, target) || ClientPursuitHints.extended(mob, target)))
             return MeleePursuitPaths.find(mob, target, path);
         return mob.getNavigation().createPath(target.blockPosition(), 0, (int)Math.ceil(SourceMonsterTargeting.effectiveRange(mob)));
     }
@@ -149,7 +151,8 @@ public final class SourceMeleeGoal extends Goal {
         waitingForInitialPath = path == null && MeleePursuitPaths.pending(mob) && !canStrike(mob, mob.getTarget());
         mob.getNavigation().moveTo(path, speed);
         path = mob.getNavigation().getPath();
-        pathTarget = mob.getTarget(); progressPosition = mob.position(); stalledTicks = 0; recalculate = 0;
+        pathTarget = mob.getTarget(); progressPosition = mob.position(); stalledTicks = 0;
+        recalculate = waitingForInitialPath ? 1 : MeleePursuitPaths.normalReplanDelay(mob);
         lastProgressAt = mob.level().getGameTime();
     }
     @Override public void stop() { mob.getNavigation().stop(); pathTarget = null; progressPosition = null; waitingForInitialPath = false; }
@@ -179,6 +182,7 @@ public final class SourceMeleeGoal extends Goal {
         if (suppressed > 0) { --suppressed; return; }
         LivingEntity target = mob.getTarget();
         if (target == null) return;
+        if (pathTarget != target) recalculate = 0;
         if (pathTarget != target || progressPosition == null || progressPosition.distanceToSqr(mob.position()) >= .25D) {
             pathTarget = target; progressPosition = mob.position(); stalledTicks = 0;
             lastProgressAt = mob.level().getGameTime();
@@ -193,7 +197,7 @@ public final class SourceMeleeGoal extends Goal {
         }
         mob.getLookControl().setLookAt(target, 30, 30);
         if ((followUnseen || MeleePursuitPaths.applies(mob) || SourceMonsterTargeting.canSee(mob, target, false)) && --recalculate <= 0) {
-            recalculate = 4 + mob.getRandom().nextInt(7);
+            recalculate = MeleePursuitPaths.normalReplanDelay(mob);
             path = findPath(target);
             if (MeleePursuitPaths.pending(mob)) recalculate = 1;
             if (MeleePursuitPaths.applies(mob) && MeleePursuitPaths.inRange(mob, target)

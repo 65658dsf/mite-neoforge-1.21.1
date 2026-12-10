@@ -3,7 +3,7 @@ package io.github.ningmeng123.mite.entity;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import java.lang.ref.WeakReference;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,7 +22,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
@@ -61,16 +60,39 @@ public final class AsyncMeleePursuit {
         @Nullable AsyncPathSearchEngine.Task task;
         @Nullable Query query;
         @Nullable LoadedPathNavigationRegion region;
-        boolean pending,disabled;
+        boolean pending,disabled,detourOnly;
         final long createdAt;
-        long requestedAt;
+        long requestedAt, settleUntil, rebaseUntil;
+        @Nullable AsyncPathSearchEngine.Task fallback;
+        @Nullable LoadedPathNavigationRegion fallbackRegion;
+        @Nullable Fingerprint fallbackInputs;
+        Set<BlockPos> fallbackTargets = Set.of();
+        long fallbackStarted, fallbackMoveUntil;
+        boolean triedFallback, fallbackMoved, retriedMovedFallback;
         State(PathfinderMob mob,LivingEntity target,boolean vanilla) {
             fingerprint=new Fingerprint(mob,target,vanilla);
             createdAt=requestedAt=mob.level().getGameTime();
         }
         void cancel() {
             if(task!=null) task.cancel();
+            dropFallback();
             task=null; query=null; region=null; completed.clear(); pending=false; disabled=true;
+        }
+        void dropFallback() {
+            if (fallback != null) fallback.cancel();
+            fallback = null;
+            fallbackRegion = null;
+            fallbackInputs = null;
+            fallbackTargets = Set.of();
+        }
+
+        boolean fallbackCurrent(PathfinderMob mob, Fingerprint inputs) {
+            LivingEntity target = mob.getTarget();
+            if (target == null || !compatible(mob, target)) return false;
+            if (mob.position().equals(inputs.origin)) return inputs.matches(mob, target, inputs.vanilla);
+            if (mob.level().getGameTime() >= fallbackMoveUntil || !inputs.smallGroundPush(mob, target, inputs.vanilla)) return false;
+            fallbackMoved = true;
+            return true;
         }
     }
 
@@ -80,11 +102,28 @@ public final class AsyncMeleePursuit {
     @Nullable static State begin(PathfinderMob mob,LivingEntity target,boolean vanilla) {
         State previous=STATES.get(mob);
         if(previous!=null && previous.disabled) return previous;
-        if(!eligible(mob,target)) { if(previous!=null) previous.cancel(); return previous; }
+        if(!(previous!=null && previous.detourOnly ? compatible(mob,target) : eligible(mob,target))) {
+            if(previous!=null) previous.cancel(); return previous;
+        }
         if(previous!=null && mob.level().getGameTime()-previous.createdAt>200L) { previous.cancel(); return previous; }
         if(previous!=null && !previous.fingerprint.matches(mob,target,vanilla)) {
-            // An obsolete or unsupported request takes the native synchronous path this time.
+            long now = mob.level().getGameTime();
+            // A crowd often nudges a grounded zombie a few centimetres immediately after
+            // admission. Start from its actual new position once it settles. Discard every
+            // node and every failure from the obsolete origin, and bound repeated deferral.
+            boolean smallPush = previous.detourOnly
+                    && (previous.rebaseUntil == 0 || now < previous.rebaseUntil)
+                    && previous.fingerprint.smallGroundPush(mob, target, vanilla);
             previous.cancel();
+            if (smallPush) {
+                State fresh = new State(mob, target, vanilla);
+                fresh.detourOnly = true;
+                fresh.pending = true;
+                fresh.settleUntil = now + 2;
+                fresh.rebaseUntil = previous.rebaseUntil == 0 ? now + 20 : previous.rebaseUntil;
+                STATES.put(mob, fresh);
+                return fresh;
+            }
             return previous;
         }
         State state=previous==null?new State(mob,target,vanilla):previous;
@@ -94,13 +133,124 @@ public final class AsyncMeleePursuit {
     }
 
     private static boolean eligible(PathfinderMob mob,LivingEntity target) {
+        return compatible(mob,target) && mob.getNavigation().isDone()
+                && mob.getDeltaMovement().horizontalDistanceSqr()<.0025D
+                && (mob.onGround() || Math.abs(mob.getDeltaMovement().y)<.05D);
+    }
+
+    private static boolean compatible(PathfinderMob mob, LivingEntity target) {
         return MiteConfig.asyncPathfindingEnabled() && mob.level() instanceof ServerLevel
                 && mob.isAlive() && !mob.isRemoved() && mob.getTarget()==target
                 && target.isAlive() && target.level()==mob.level() && MeleePursuitPaths.applies(mob)
-                && !mob.isPassenger() && mob.getNavigation().isDone()
-                && mob.getDeltaMovement().horizontalDistanceSqr()<.0025D
-                && (mob.onGround() || Math.abs(mob.getDeltaMovement().y)<.05D)
-                && DEFAULT_CALLBACKS.get(mob.getClass());
+                && !mob.isPassenger() && DEFAULT_CALLBACKS.get(mob.getClass());
+    }
+
+    // A direct compatibility query may be cheap even while the old navigation is busy.
+    // Give its expensive detour one sliced attempt with an exact origin/target fingerprint.
+    static void beginDetour(PathfinderMob mob, LivingEntity target, boolean vanilla) {
+        State previous = STATES.get(mob);
+        if (previous != null && (!previous.disabled || previous.detourOnly)
+                || !MiteConfig.pursuitSearchBudgetEnabled() || !compatible(mob, target)) return;
+        State state = new State(mob, target, vanilla);
+        state.detourOnly = true;
+        STATES.put(mob, state);
+    }
+
+    static boolean awaitingDetour(PathfinderMob mob) {
+        State state = STATES.get(mob);
+        if (state != null && state.fallback != null) {
+            long now = mob.level().getGameTime();
+            if (now - state.fallbackStarted >= 160 || !MiteConfig.pursuitSearchBudgetEnabled()
+                    || !state.fallbackCurrent(mob, state.fallbackInputs)) {
+                state.dropFallback();
+                state.pending = false;
+                return false;
+            }
+            state.requestedAt = now;
+            return !state.fallback.done();
+        }
+        if (state != null && state.detourOnly && state.disabled && state.pending && !state.triedFallback
+                && MiteConfig.pursuitSearchBudgetEnabled() && mob.getTarget() != null && compatible(mob, mob.getTarget()))
+            return AsyncPathSearchEngine.saturated(((ServerLevel)mob.level()).getServer());
+        return state != null && state.detourOnly && !state.disabled && state.pending
+                && (mob.level().getGameTime() < state.settleUntil
+                || (state.task != null ? !state.task.done() : AsyncPathSearchEngine.saturated(((ServerLevel)mob.level()).getServer())));
+    }
+
+    // An invalidated detour gets a fresh origin and its own native heap in the same phase
+    // budget. Changed inputs or stale terrain never supply an exhaustive failure.
+    @Nullable static Path compatibilityDetour(PathfinderMob mob, LivingEntity target, boolean vanilla,
+            Set<BlockPos> targets, int maxNodes, float range, Supplier<MeleePursuitPaths.WalkingGraph> newGraph,
+            Runnable countSearch, Supplier<Path> synchronous) {
+        State state = STATES.get(mob);
+        if (state == null || !state.disabled || !state.detourOnly || !MiteConfig.pursuitSearchBudgetEnabled()
+                || !compatible(mob, target)) return synchronous.get();
+        if (state.fallback == null) {
+            if (state.triedFallback) return synchronous.get();
+            var level = (ServerLevel)mob.level();
+            if (AsyncPathSearchEngine.saturated(level.getServer())) {
+                state.pending = true;
+                throw PENDING;
+            }
+            PathSearchBudget.synchronous(mob, () -> {
+                var inputs = new Fingerprint(mob, target, vanilla);
+                var graph = newGraph.get();
+                long now = mob.level().getGameTime();
+                if (!state.retriedMovedFallback) {
+                    state.fallbackMoveUntil = Math.min(now + 6, state.rebaseUntil == 0 ? Long.MAX_VALUE : state.rebaseUntil + 3);
+                }
+                state.fallbackMoved = false;
+                var replacement = AsyncPathSearchEngine.submit(level, graph.region(), mob, graph.nodes(), targets,
+                        maxNodes, range, 0, 1F, () -> state.fallbackCurrent(mob, inputs),
+                        new SlicedPursuitDetour(graph, maxNodes, range, targets.size()));
+                state.triedFallback = true;
+                if (replacement != null) {
+                    state.fallbackStarted = mob.level().getGameTime();
+                    state.fallbackInputs = inputs;
+                    state.fallbackTargets = Set.copyOf(targets);
+                    state.fallbackRegion = graph.region();
+                    state.fallback = replacement;
+                    state.pending = true;
+                    countSearch.run();
+                }
+                return null;
+            });
+            if (state.fallback == null) return synchronous.get();
+            throw PENDING;
+        }
+        if (!state.fallbackTargets.equals(targets) || state.fallbackInputs.vanilla != vanilla
+                || mob.getTarget() != target || !state.fallbackCurrent(mob, state.fallbackInputs)) {
+            state.dropFallback();
+            state.pending = false;
+            return synchronous.get();
+        }
+        if (!state.fallback.done()) throw PENDING;
+        Path result = state.fallback.result();
+        if (state.fallbackMoved) {
+            // Nodes examined after a push cannot prove that digging is necessary. A complete
+            // path can still serve as a suggestion, verified from the real current origin.
+            Path verified = result == null || !result.canReach() || result.getNodeCount() > PursuitDirections.MAX_STEPS + 1
+                    ? null : PathSearchBudget.synchronous(mob, () -> {
+                        var route = new ArrayList<BlockPos>(result.getNodeCount());
+                        for (int i = 0; i < result.getNodeCount(); i++) route.add(result.getNode(i).asBlockPos());
+                        var graph = newGraph.get();
+                        return ClientPursuitHints.validate(mob, target, route, graph.nodes(), graph.region(), vanilla);
+                    });
+            state.dropFallback();
+            state.pending = false;
+            if (verified != null) return verified;
+            if (!state.retriedMovedFallback && mob.level().getGameTime() < state.fallbackMoveUntil) {
+                state.retriedMovedFallback = true;
+                state.triedFallback = false;
+                state.pending = true;
+                throw PENDING;
+            }
+            return synchronous.get();
+        }
+        boolean fresh = state.fallback.failure() == null && !state.fallback.cancelled() && state.fallbackRegion.terrainUnchanged();
+        state.dropFallback();
+        state.pending = false;
+        return fresh ? result : synchronous.get();
     }
 
     static boolean pending(PathfinderMob mob) {
@@ -109,6 +259,11 @@ public final class AsyncMeleePursuit {
     }
 
     @Nullable static State state(PathfinderMob mob) { return STATES.get(mob); }
+
+    static boolean active(PathfinderMob mob) {
+        State state = STATES.get(mob);
+        return state != null && !state.disabled;
+    }
 
     static void complete(PathfinderMob mob,@Nullable State state) {
         if(state!=null && STATES.get(mob)==state) { STATES.remove(mob); state.cancel(); }
@@ -119,11 +274,12 @@ public final class AsyncMeleePursuit {
         if(state!=null) state.cancel();
     }
 
-    @Nullable static Path query(PathfinderMob mob,LoadedPathNavigationRegion region,NodeEvaluator evaluator,
+    @Nullable static Path query(PathfinderMob mob,Supplier<MeleePursuitPaths.WalkingGraph> newGraph,
             Set<BlockPos> targets,int maxNodes,float range,int accuracy,float multiplier,
             Runnable countSearch,Supplier<Path> synchronous) {
         State state=STATES.get(mob);
         if(state==null || state.disabled) { return synchronous.get(); }
+        if(!AsyncPathSearchEngine.supports(targets,maxNodes)) { state.cancel(); return synchronous.get(); }
         Query query=new Query(Collections.unmodifiableSet(new LinkedHashSet<>(targets)),maxNodes,range,accuracy,multiplier);
         Memo memo=state.completed.get(query);
         if(memo!=null) {
@@ -136,7 +292,7 @@ public final class AsyncMeleePursuit {
             }
             if(!state.task.done()) throw PENDING;
             if(state.task.failure()!=null || state.region==null || !state.region.terrainUnchanged()
-                    || !state.fingerprint.matchesCurrent(mob)) {
+                    || !state.fingerprint.matchesCurrent(mob,state.detourOnly)) {
                 state.cancel(); return synchronous.get();
             }
             Path path=state.task.result();
@@ -147,8 +303,16 @@ public final class AsyncMeleePursuit {
         if(state.completed.size()>=3) {
             state.cancel(); return synchronous.get();
         }
-        AsyncPathSearchEngine.Task task=AsyncPathSearchEngine.submit((ServerLevel)mob.level(),region,mob,evaluator,
-                query.targets(),maxNodes,range,accuracy,multiplier,() -> state.fingerprint.matchesCurrent(mob));
+        ServerLevel level=(ServerLevel)mob.level();
+        if(MiteConfig.pursuitSearchBudgetEnabled() && AsyncPathSearchEngine.saturated(level.getServer())) {
+            state.pending=true; throw PENDING;
+        }
+        var graph=newGraph.get();
+        var region=graph.region();
+        var detour = state.detourOnly && accuracy == 0 && multiplier == 1F
+                ? new SlicedPursuitDetour(graph, maxNodes, range, query.targets().size()) : null;
+        AsyncPathSearchEngine.Task task=AsyncPathSearchEngine.submit(level,region,mob,graph.nodes(),
+                query.targets(),maxNodes,range,accuracy,multiplier,() -> state.fingerprint.matchesCurrent(mob,state.detourOnly), detour);
         if(task==null) {
             if(MiteConfig.pursuitSearchBudgetEnabled()
                     && AsyncPathSearchEngine.saturated(((ServerLevel)mob.level()).getServer())) {
@@ -162,7 +326,9 @@ public final class AsyncMeleePursuit {
     }
 
     /** No strong entity, navigation or world references survive in a completed request fingerprint. */
-    private static final class Fingerprint {
+    static final class Fingerprint {
+        private static final EquipmentSlot[] SLOTS = EquipmentSlot.values();
+        private static final PathType[] TYPES = PathType.values();
         final WeakReference<Level> level;
         final WeakReference<PathNavigation> navigation;
         final int targetId,maxFall;
@@ -183,36 +349,39 @@ public final class AsyncMeleePursuit {
             var nodes=mob.getNavigation().getNodeEvaluator();
             floats=nodes.canFloat(); opens=nodes.canOpenDoors(); passes=nodes.canPassDoors();
             onGround=mob.onGround(); inWater=mob.isInWater(); inLava=mob.isInLava(); descending=mob.isDescending();
-            malus=malus(mob);
-            EquipmentSlot[] slots=EquipmentSlot.values(); gear=new ItemStack[slots.length];
-            for(int i=0;i<slots.length;i++) gear[i]=mob.getItemBySlot(slots[i]).copy();
+            malus = new int[TYPES.length];
+            for (int i = 0; i < TYPES.length; i++) malus[i] = Float.floatToIntBits(mob.getPathfindingMalus(TYPES[i]));
+            gear = new ItemStack[SLOTS.length];
+            for (int i = 0; i < SLOTS.length; i++) gear[i] = mob.getItemBySlot(SLOTS[i]).copy();
         }
-        boolean matchesCurrent(PathfinderMob mob) {
+        boolean matchesCurrent(PathfinderMob mob, boolean detourOnly) {
             LivingEntity target=mob.getTarget();
-            return target!=null && eligible(mob,target) && matches(mob,target,vanilla);
+            return target!=null && (detourOnly ? compatible(mob,target) : eligible(mob,target)) && matches(mob,target,vanilla);
         }
         boolean matches(PathfinderMob mob,LivingEntity target,boolean vanilla) {
+            return matches(mob,target,vanilla,true);
+        }
+        boolean smallGroundPush(PathfinderMob mob, LivingEntity target, boolean vanilla) {
+            return mob.onGround() && origin.distanceToSqr(mob.position()) < .25D
+                    && BlockPos.containing(origin).equals(mob.blockPosition()) && matches(mob, target, vanilla, false);
+        }
+        private boolean matches(PathfinderMob mob,LivingEntity target,boolean vanilla,boolean checkOrigin) {
             var nodes=mob.getNavigation().getNodeEvaluator();
             if(level.get()!=mob.level() || navigation.get()!=mob.getNavigation() || this.vanilla!=vanilla
                     || target.getId()!=targetId || !target.getUUID().equals(targetUuid)
-                    || !target.blockPosition().equals(destination) || !mob.position().equals(origin)
+                    || !target.blockPosition().equals(destination) || checkOrigin && !mob.position().equals(origin)
                     || mob.getBbWidth()!=width || mob.getBbHeight()!=height || mob.maxUpStep()!=step
                     || mob.getMaxFallDistance()!=maxFall || target.getBbWidth()!=targetWidth || target.getBbHeight()!=targetHeight
                     || !mob.getRestrictCenter().equals(restriction) || mob.getRestrictRadius()!=restrictionRadius
                     || nodes.canFloat()!=floats || nodes.canOpenDoors()!=opens || nodes.canPassDoors()!=passes
-                    || mob.onGround()!=onGround || mob.isInWater()!=inWater || mob.isInLava()!=inLava || mob.isDescending()!=descending
-                    || !Arrays.equals(malus,malus(mob))) return false;
-            EquipmentSlot[] slots=EquipmentSlot.values();
-            for(int i=0;i<slots.length;i++) {
-                ItemStack current=mob.getItemBySlot(slots[i]);
+                    || mob.onGround()!=onGround || mob.isInWater()!=inWater || mob.isInLava()!=inLava || mob.isDescending()!=descending) return false;
+            for (int i = 0; i < TYPES.length; i++)
+                if (malus[i] != Float.floatToIntBits(mob.getPathfindingMalus(TYPES[i]))) return false;
+            for(int i=0;i<SLOTS.length;i++) {
+                ItemStack current=mob.getItemBySlot(SLOTS[i]);
                 if(current.getCount()!=gear[i].getCount() || !ItemStack.isSameItemSameComponents(current,gear[i])) return false;
             }
             return true;
-        }
-        private static int[] malus(PathfinderMob mob) {
-            PathType[] types=PathType.values(); int[] result=new int[types.length];
-            for(int i=0;i<types.length;i++) result[i]=Float.floatToIntBits(mob.getPathfindingMalus(types[i]));
-            return result;
         }
     }
 

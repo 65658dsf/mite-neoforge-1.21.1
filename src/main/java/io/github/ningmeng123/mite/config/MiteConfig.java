@@ -61,7 +61,7 @@ public final class MiteConfig {
     private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
     public static final ModConfigSpec.BooleanValue UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
     public static final ModConfigSpec.BooleanValue BETTER_COMBAT_MOBS;
-    public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION;
+    public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION, CLIENT_ASSISTED_PATHFINDING;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_SHADERS;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_RESOURCE_PACKS, BLOCK_XRAY_RESOURCE_PACKS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_ENCHANTMENTS, ENCHANTMENT_MAX_LEVELS, ENCHANTMENT_CHANCES;
@@ -188,6 +188,9 @@ public final class MiteConfig {
         }
         builder.pop();
         builder.translation("mite.config.performance").push("performance");
+        CLIENT_ASSISTED_PATHFINDING = builder.translation("mite.config.client_assisted_pathfinding")
+                .comment("In multiplayer, let each client suggest nearby walking routes to itself. Both sides must enable this. The server verifies every accepted route.")
+                .define("client_assisted_pathfinding", true);
         ASYNC_PATHFINDING = builder.translation("mite.config.async_pathfinding").comment("Spread supported stationary hostile melee searches across server ticks. Native world and evaluator hooks stay on the server thread; A* bookkeeping runs on bounded workers. Delays path decisions to reduce tick spikes.")
                 .define("async_pathfinding", true);
         AI_LOAD_REDUCTION = builder.translation("mite.config.ai_load_reduction").comment("Limit and stagger expensive AI searches across server ticks. Animals resume food/water scans in batches; hostile mobs queue synchronous decisions and retry impossible routes less often. Preserves immediate attacks and real danger responses, but delays some decisions and reduces hostile search node budgets. False restores the previous search frequency and node limits.")
@@ -266,6 +269,8 @@ public final class MiteConfig {
         String override = System.getProperty("mite.asyncPathfinding");
         return override == null ? value(ASYNC_PATHFINDING) : Boolean.parseBoolean(override);
     }
+
+    public static boolean clientAssistedPathfindingEnabled() { return value(CLIENT_ASSISTED_PATHFINDING); }
 
     /** Server-only work scheduling; JVM overrides also allow independent strict regressions. */
     public static boolean aiLoadReductionEnabled() {

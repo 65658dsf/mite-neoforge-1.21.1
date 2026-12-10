@@ -80,7 +80,7 @@ public final class R196Undead extends Monster implements R196Mob {
                 if (amount > 0) heal(amount);
             }
         }
-        if (kind == MobKind.SHADOW || kind == MobKind.INVISIBLE_STALKER) disableLight();
+        if ((kind == MobKind.SHADOW || kind == MobKind.INVISIBLE_STALKER) && !HostileAiRange.sleeping(this)) disableLight();
     }
     public boolean disableLight() {
         if (hurtTime > 0 || level().getNearestPlayer(this, 4) != null) return false;

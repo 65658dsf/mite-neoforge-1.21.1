@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import io.github.ningmeng123.mite.entity.ClientPursuitHints;
 import io.github.ningmeng123.mite.entity.VanillaMeleePursuit;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -14,6 +15,12 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(TargetGoal.class)
 public abstract class NativeMeleeTargetMemoryMixin {
     @Shadow @Final protected Mob mob;
+
+    @ModifyExpressionValue(method = "canContinueToUse", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/ai/goal/target/TargetGoal;getFollowDistance()D"), require = 1, allow = 1)
+    private double mite$keepIndividualClientPursuit(double original) {
+        return ClientPursuitHints.continuingRange(mob, original);
+    }
 
     @ModifyExpressionValue(method = "canContinueToUse", at = @At(value = "FIELD",
             target = "Lnet/minecraft/world/entity/ai/goal/target/TargetGoal;unseenMemoryTicks:I"), require = 1, allow = 1)

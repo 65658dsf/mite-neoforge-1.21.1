@@ -1,5 +1,7 @@
 package io.github.ningmeng123.mite.entity;
 
+import io.github.ningmeng123.mite.combat.MobWeaponReach;
+import io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -8,10 +10,13 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Level;
@@ -41,6 +46,7 @@ public final class MeleePursuitPaths {
     private static final int DETOUR_LENGTH = 96;
     private static final int DETOUR_NODES = 8192;
     private static final int COMPLETE_REUSE_TICKS = 10;
+    private static final int VERIFIED_REUSE_TICKS = 40;
     public static final int MIN_MOVING_RETRY_TICKS = 10;
     public static final int MAX_FAILURE_RETRY_TICKS = 80;
     public static final int RETRY_STAGGER_TICKS = 10;
@@ -75,6 +81,9 @@ public final class MeleePursuitPaths {
     private static final class SearchCache {
         long searches, cacheHits, searchedAt = Long.MIN_VALUE, retryAt = Long.MIN_VALUE, completeUntil;
         long movingRetryAt = Long.MIN_VALUE;
+        long lastHintId;
+        long reviewAt = Long.MIN_VALUE;
+        int reviewTargetId;
         int targetId, failures;
         ResourceKey<Level> dimension;
         Vec3 origin, destination;
@@ -134,7 +143,20 @@ public final class MeleePursuitPaths {
                 : new SearchStats(cache.searches, cache.cacheHits, cache.failures, cache.retryAt);
     }
 
+    /** R196 qa.e: every pursuer rolls 4–10 ticks. Its attack and digging goals share that deadline. */
+    public static int normalReplanDelay(PathfinderMob mob) {
+        SearchCache cache = SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache());
+        long now = mob.level().getGameTime();
+        int targetId = mob.getTarget() == null ? -1 : mob.getTarget().getId();
+        if (cache.reviewAt <= now || cache.reviewAt > now + 10 || cache.reviewTargetId != targetId) {
+            cache.reviewAt = now + 4 + mob.getRandom().nextInt(7);
+            cache.reviewTargetId = targetId;
+        }
+        return (int)(cache.reviewAt - now);
+    }
+
     public static void invalidate(PathfinderMob mob) {
+        ClientPursuitHints.invalidate(mob);
         AsyncMeleePursuit.cancel(mob);
         PathSearchBudget.cancel(mob);
         SearchCache cache = SEARCHES.get(mob);
@@ -149,6 +171,22 @@ public final class MeleePursuitPaths {
     static long movingRetryAt(PathfinderMob mob) {
         SearchCache cache = SEARCHES.get(mob);
         return cache == null ? Long.MIN_VALUE : cache.movingRetryAt;
+    }
+
+    static boolean followingKnownRoute(PathfinderMob mob, LivingEntity player) {
+        SearchCache cache = SEARCHES.get(mob);
+        return cache != null && cache.targetId == player.getId() && cache.dimension == mob.level().dimension()
+                && cache.complete != null && cache.complete == mob.getNavigation().getPath() && !cache.complete.isDone();
+    }
+
+    /** A proven miss can skip the next hidden-player probe without consuming a server permit. */
+    static boolean reuseCaveMiss(PathfinderMob mob, LivingEntity candidate, long now, int interval) {
+        SearchCache cache = SEARCHES.get(mob);
+        if (cache == null || !cache.confirmedNoRoute || !MiteConfig.aiLoadReductionEnabled()
+                || !cache.matches(mob, candidate, now, false) || now >= Math.max(cache.retryAt, cache.searchedAt + interval)
+                || reaches(mob, cache.partial, candidate)) return false;
+        ++cache.cacheHits;
+        return true;
     }
 
     /** A finished, exhaustive failure is distinct from budget deferral or a capped search. */
@@ -278,6 +316,7 @@ public final class MeleePursuitPaths {
     }
 
     @Nullable private static Path find(PathfinderMob mob, LivingEntity target, @Nullable Path previous, boolean vanilla) {
+        if (!ClientPursuitHints.admit(mob, target)) return null;
         // Existing checkpoints must be invalidated even if a fast path or an unloaded target
         // means that this call never reaches another native query. New snapshots stay lazy.
         if (AsyncMeleePursuit.state(mob) != null) AsyncMeleePursuit.begin(mob, target, vanilla);
@@ -295,6 +334,9 @@ public final class MeleePursuitPaths {
             finishSearchBudget(mob);
             return result;
         } catch (AsyncMeleePursuit.Pending pending) {
+            if (ClientPursuitHints.waiting(mob) && followingKnownRoute(mob, target) && previous == mob.getNavigation().getPath()
+                    && !previous.isDone() && !mob.getNavigation().isStuck() && clearNextNodes(mob, previous, vanilla))
+                return previous;
             return previous != null && completeRouteClear(mob, previous, target, vanilla) ? previous : null;
         } catch (RuntimeException | Error failure) {
             AsyncMeleePursuit.cancel(mob);
@@ -305,7 +347,9 @@ public final class MeleePursuitPaths {
     }
 
     /** Waiting is distinct from a failed route, including after the worker has finished but before consumption. */
-    public static boolean pending(PathfinderMob mob) { return AsyncMeleePursuit.pending(mob) || PathSearchBudget.pending(mob); }
+    public static boolean pending(PathfinderMob mob) {
+        return AsyncMeleePursuit.pending(mob) || PathSearchBudget.pending(mob) || ClientPursuitHints.waiting(mob);
+    }
 
     @Nullable private static Path findPursuit(PathfinderMob mob, LivingEntity target, @Nullable Path previous, boolean vanilla, boolean asynchronous) {
         SearchCache cache = SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache());
@@ -320,16 +364,48 @@ public final class MeleePursuitPaths {
             previous = null;
         }
         long now = mob.level().getGameTime();
+        var searching = AsyncMeleePursuit.state(mob);
+        if (asynchronous && searching != null && searching.detourOnly && (searching.pending || searching.disabled)) {
+            // A client can finish after its initial wait or another zombie can publish a suffix.
+            // Keep the server search alive until a replacement passes the complete live route check.
+            var hint = ClientPursuitHints.hint(mob, target, cache.lastHintId);
+            if (hint != null) {
+                Path verified = validateHint(mob, target, vanilla, cache, hint);
+                if (verified != null) {
+                    AsyncMeleePursuit.complete(mob, searching);
+                    cancelBoatRouteProof(mob);
+                    return cache.rememberComplete(mob, target, now, verified);
+                }
+            } else {
+                ClientPursuitHints.requestWhileSearching(mob, target);
+            }
+        }
+        if (asynchronous && AsyncMeleePursuit.awaitingDetour(mob)) throw AsyncMeleePursuit.pendingSignal();
         Path active = mob.getNavigation().getPath();
         // Other goals may supply a path that assumes doors can be opened. Only retain our verified route.
-        if (active == previous && !mob.getNavigation().isDone() && !mob.getNavigation().isStuck() && reaches(mob, active, target, vanilla)
-                && !needsSafeRecheck(active, now) && clearNextNodes(mob, active, vanilla)) { invalidate(mob); return active; }
+        if (active != null && (active == previous || active == cache.complete && cache.samePursuit(mob, target, now, vanilla))
+                && !mob.getNavigation().isDone() && !mob.getNavigation().isStuck() && reaches(mob, active, target, vanilla)
+                && !needsSafeRecheck(active, now) && clearNextNodes(mob, active, vanilla)) {
+            ++cache.cacheHits;
+            return active == cache.complete ? active : cache.rememberComplete(mob, target, now, active);
+        }
         boolean matches = cache.matches(mob, target, now, vanilla);
         // Discovery probes do not start navigation. Share their complete route with the
         // subsequent target/attack/digging goals instead of searching again on acquisition.
         if (matches && cache.complete != null && now < cache.completeUntil
                 && !needsSafeRecheck(cache.complete, now)
                 && reaches(mob, cache.complete, target, vanilla) && clearNextNodes(mob, cache.complete, vanilla)) {
+            ++cache.cacheHits;
+            return cache.complete;
+        }
+        // An idle zombie can reach the same player by the same route across planner callbacks.
+        // Revalidate the entire route before extending reuse, and periodically reconsider shortcuts.
+        if (matches && mob instanceof Zombie && target instanceof Player && mob.getTarget() == target
+                && cache.complete != null && !cache.complete.isDone() && !mob.getNavigation().isStuck()
+                && now >= cache.completeUntil && now - cache.searchedAt < VERIFIED_REUSE_TICKS
+                && MiteConfig.aiLoadReductionEnabled()
+                && !needsSafeRecheck(cache.complete, now) && completeRouteClear(mob, cache.complete, target, vanilla)) {
+            cache.completeUntil = Math.min(now + COMPLETE_REUSE_TICKS, cache.searchedAt + VERIFIED_REUSE_TICKS);
             ++cache.cacheHits;
             return cache.complete;
         }
@@ -348,6 +424,11 @@ public final class MeleePursuitPaths {
             return null;
         }
         cache.movingRetryAt = Long.MIN_VALUE;
+        if (asynchronous && !AsyncMeleePursuit.active(mob) && !PathSearchBudget.pending(mob)
+                && ClientPursuitHints.hint(mob, target, cache.lastHintId) == null) {
+            ClientPursuitHints.request(mob, target);
+            if (ClientPursuitHints.waiting(mob)) throw AsyncMeleePursuit.pendingSignal();
+        }
         // This is a genuinely new ordinary query, rather than a cached failure. It owns
         // its own admission from here and must not inherit an abandoned road-proof ticket.
         cancelBoatRouteProof(mob);
@@ -400,11 +481,22 @@ public final class MeleePursuitPaths {
         BlockPos center = target.blockPosition();
         int radius = vanilla ? VanillaMeleePursuit.attackPositionRadius(mob, target) : 2;
         int below = vanilla ? Math.max(2, (int)Math.ceil(mob.getBbHeight())) : 2;
-        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) for (int y = -below; y <= 1; y++) {
-            BlockPos feet = center.offset(x, y, z);
-            if (!mob.isWithinRestriction(feet) || !standingPosition(mob, feet, vanilla, ignoredBoats)) continue;
-            Vec3 point = entityPosition(mob, feet);
-            if (canStrikeFrom(mob, target, point, vanilla)) positions.add(feet);
+        boolean sourceReach = !vanilla && !BetterMobCombat.supported(mob);
+        double offset = (int)(mob.getBbWidth() + 1F) * .5D;
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+            // Floor resolution only changes Y. The source strike test cannot reach any height in this column.
+            if (sourceReach) {
+                double dx = (center.getX() + x) + offset - target.getX();
+                double dz = (center.getZ() + z) + offset - target.getZ();
+                if (dx * dx + dz * dz > MobWeaponReach.BASE_MELEE_REACH * MobWeaponReach.BASE_MELEE_REACH) continue;
+            }
+            for (int y = -below; y <= 1; y++) {
+                BlockPos feet = center.offset(x, y, z);
+                if (!mob.isWithinRestriction(feet)) continue;
+                Vec3 point = entityPosition(mob, feet);
+                if (standingPosition(mob, point, vanilla, ignoredBoats) && canStrikeFrom(mob, target, point, vanilla))
+                    positions.add(feet);
+            }
         }
         if (!positions.isEmpty()) {
             QueryResult detour = query(mob, positions, 0, true, vanilla,
@@ -473,10 +565,17 @@ public final class MeleePursuitPaths {
 
     private static PursuitGroundGeometry.Standing groundPosition(PathfinderMob mob, BlockGetter terrain, Vec3 point) {
         BlockPos feet = BlockPos.containing(point);
-        if (!mob.level().hasChunkAt(feet) || mob.level().isOutsideBuildHeight(feet.below()))
+        BlockPos below = feet.below();
+        if (!mob.level().hasChunkAt(feet) || mob.level().isOutsideBuildHeight(below))
             return new PursuitGroundGeometry.Standing(point, false);
-        Vec3 base = terrain.getBlockState(feet.below()).isAir() ? point
-                : new Vec3(point.x, WalkNodeEvaluator.getFloorLevel(terrain, feet), point.z);
+        var support = terrain.getBlockState(below);
+        Vec3 base = point;
+        if (!support.isAir()) {
+            var shape = support.getCollisionShape(terrain, below);
+            double height = shape == Shapes.block() ? 1D : shape.isEmpty() ? 0D : shape.max(Direction.Axis.Y);
+            double floor = below.getY() + height;
+            if (floor != point.y) base = new Vec3(point.x, floor, point.z);
+        }
         return PursuitGroundGeometry.resolve(mob, terrain, base);
     }
 
@@ -582,19 +681,16 @@ public final class MeleePursuitPaths {
 
     private static boolean loadedBody(PathfinderMob mob, Vec3 point) {
         AABB body = bodyAt(mob, point);
-        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(body.minX, body.minY - 1D, body.minZ),
-                BlockPos.containing(body.maxX, body.maxY, body.maxZ))) {
-            if (mob.level().isOutsideBuildHeight(pos) || !mob.level().hasChunkAt(pos)) return false;
-        }
+        var level = mob.level();
+        if (body.minY - 1D < level.getMinBuildHeight() || body.maxY >= level.getMaxBuildHeight()) return false;
+        int firstX = Mth.floor(body.minX) >> 4, lastX = Mth.floor(body.maxX) >> 4;
+        int firstZ = Mth.floor(body.minZ) >> 4, lastZ = Mth.floor(body.maxZ) >> 4;
+        for (int x = firstX; x <= lastX; x++) for (int z = firstZ; z <= lastZ; z++)
+            if (!level.hasChunk(x, z)) return false;
         return true;
     }
 
-    private static boolean standingPosition(PathfinderMob mob, BlockPos feet, boolean vanilla) {
-        return standingPosition(mob, feet, vanilla, Set.of());
-    }
-
-    private static boolean standingPosition(PathfinderMob mob, BlockPos feet, boolean vanilla, Set<UUID> ignoredBoats) {
-        Vec3 point = entityPosition(mob, feet);
+    private static boolean standingPosition(PathfinderMob mob, Vec3 point, boolean vanilla, Set<UUID> ignoredBoats) {
         if (!loadedBody(mob, point)) return false;
         AABB body = bodyAt(mob, point);
         return collisionFree(mob, body, vanilla, false, ignoredBoats) && !mob.level().containsAnyLiquid(body)
@@ -656,35 +752,68 @@ public final class MeleePursuitPaths {
         }
     }
 
-    private static QueryResult query(PathfinderMob mob, Set<BlockPos> targets, int accuracy, boolean detour,
-            boolean vanilla, @Nullable LivingEntity pursuitTarget, boolean allowMagma, Set<UUID> ignoredBoats) {
+    record WalkingGraph(LoadedPathNavigationRegion region, WalkNodeEvaluator nodes, SearchEvidence evidence) {
+        boolean encounteredMagma() { return evidence.blockedMagma; }
+    }
+
+    static WalkingGraph caveGraph(PathfinderMob mob, boolean allowMagma, @Nullable java.util.List<BlockPos> trail) {
+        if (trail != null) {
+            AABB area = corridorBounds(mob, trail);
+            return walkingGraph(mob, BlockPos.containing(area.minX, area.minY, area.minZ),
+                    BlockPos.containing(area.maxX, area.maxY, area.maxZ), area, RANGE, false, allowMagma, Set.of(), true);
+        }
         BlockPos start = mob.blockPosition();
-        Set<BlockPos> loaded = new LinkedHashSet<>();
-        for (BlockPos target : targets) {
-            if (start.distSqr(target) <= RANGE * RANGE && mob.level().hasChunkAt(target)) loaded.add(target);
-        }
-        if (loaded.isEmpty()) {
-            if (pursuitTarget != null) AsyncMeleePursuit.cancel(mob);
-            return new QueryResult(null, false, false);
-        }
-        var region = new LoadedPathNavigationRegion(mob.level(), start.offset(-RANGE - 8, -RANGE - 8, -RANGE - 8),
-                start.offset(RANGE + 8, RANGE + 8, RANGE + 8));
+        int radius = RANGE + 8;
+        return walkingGraph(mob, start.offset(-radius, -radius, -radius), start.offset(radius, radius, radius),
+                mob.getBoundingBox().inflate(radius), RANGE, false, allowMagma, Set.of(), true);
+    }
+
+    private static AABB corridorBounds(PathfinderMob mob, java.util.List<BlockPos> trail) {
+        AABB box = mob.getBoundingBox();
+        for (BlockPos pos : trail) box = box.minmax(new AABB(pos));
+        return box.inflate(8D);
+    }
+
+    static boolean caveAttackPosition(PathfinderMob mob, LivingEntity target, BlockPos pos) {
+        if (!mob.isWithinRestriction(pos)) return false;
+        Vec3 point = entityPosition(mob, pos);
+        return canStrikeFrom(mob, target, point, false) && standingPosition(mob, point, false, Set.of());
+    }
+
+    static void rememberCaveRoute(PathfinderMob mob, LivingEntity target, Path route) {
+        SearchCache cache = SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache());
+        cache.vanillaEndpoint = false;
+        SearchEvidence evidence = evidence(route);
+        if (evidence != null && evidence.allowsMagma) evidence.safeCheckedAt = mob.level().getGameTime();
+        cache.rememberComplete(mob, target, mob.level().getGameTime(), route);
+    }
+
+    private static WalkingGraph walkingGraph(PathfinderMob mob, BlockPos lower, BlockPos upper, AABB obstacleArea,
+            int routeRange, boolean vanilla, boolean allowMagma, Set<UUID> ignoredBoats, boolean sliced) {
+        var region = new LoadedPathNavigationRegion(mob.level(), lower, upper);
         region.cautiousValidator(feet -> cautiousPositionFits(mob, feet, vanilla, ignoredBoats));
-        var obstacles = PursuitEntityObstacles.capture(mob, mob.getBoundingBox().inflate(RANGE + 8D), ignoredBoats);
+        var obstacles = PursuitEntityObstacles.capture(mob, obstacleArea, ignoredBoats);
         region.entityObstacles(mob, obstacles);
         PathfinderMob pursuitMob = mob;
+        BlockPos start = mob.blockPosition();
         SearchEvidence searchEvidence = new SearchEvidence(allowMagma);
         WalkNodeEvaluator nodes = new CachedWalkNodeEvaluator() {
             private final Map<BlockPos, Vec3> positions = new java.util.HashMap<>();
 
             @Override protected Node getNode(int x, int y, int z) {
-                return this.nodes.computeIfAbsent(Node.createHash(x, y, z), ignored -> new PursuitNode(x, y, z, searchEvidence));
+                int key = Node.createHash(x, y, z);
+                Node node = this.nodes.get(key);
+                if (node == null) {
+                    node = new PursuitNode(x, y, z, searchEvidence);
+                    this.nodes.put(key, node);
+                }
+                return node;
             }
 
             @Override public void done() {
                 // Node-limit termination leaves native heap entries. Only an exhausted
                 // frontier can establish a failed safe route before enabling hot floors.
-                searchEvidence.exhausted = this.nodes.values().stream().noneMatch(Node::inOpenSet);
+                if (!sliced) searchEvidence.exhausted = this.nodes.values().stream().noneMatch(Node::inOpenSet);
                 searchEvidence.finished = true;
                 super.done();
             }
@@ -727,8 +856,8 @@ public final class MeleePursuitPaths {
                     boolean forbidden = forbiddenTerrain(pursuitMob, region, next, allowMagma);
                     if (forbidden && next.type == PathType.DAMAGE_FIRE && onlyMagmaFire(pursuitMob, region, next.asBlockPos()))
                         searchEvidence.blockedMagma = true;
-                    if (Math.abs(next.x - start.getX()) <= RANGE && Math.abs(next.y - start.getY()) <= RANGE
-                            && Math.abs(next.z - start.getZ()) <= RANGE
+                    if (Math.abs(next.x - start.getX()) <= routeRange && Math.abs(next.y - start.getY()) <= routeRange
+                            && Math.abs(next.z - start.getZ()) <= routeRange
                             && !forbidden
                             && (obstacles.isEmpty() || !obstacles.blocksMotion(
                                     bodyAt(pursuitMob, position(node.x, node.y, node.z)),
@@ -740,18 +869,73 @@ public final class MeleePursuitPaths {
         nodes.setCanOpenDoors(vanilla && mob.getNavigation().getNodeEvaluator().canOpenDoors());
         nodes.setCanPassDoors(!vanilla || mob.getNavigation().getNodeEvaluator().canPassDoors());
         nodes.setCanFloat(mob.getNavigation().getNodeEvaluator().canFloat());
+        return new WalkingGraph(region, nodes, searchEvidence);
+    }
+
+    @Nullable private static Path validateHint(PathfinderMob mob, LivingEntity target, boolean vanilla,
+            SearchCache cache, ClientPursuitHints.Hint hint) {
+        return PathSearchBudget.synchronous(mob, () -> {
+            AABB area = corridorBounds(mob, hint.route());
+            var graph = walkingGraph(mob, BlockPos.containing(area.minX, area.minY, area.minZ),
+                    BlockPos.containing(area.maxX, area.maxY, area.maxZ), area, Math.max(RANGE, hint.route().size()),
+                    vanilla, false, Set.of(), false);
+            cache.lastHintId = hint.id();
+            ClientPursuitHints.consume(mob, hint.id());
+            Path route = ClientPursuitHints.validate(mob, target, hint.route(), graph.nodes(), graph.region(), vanilla);
+            if (route != null && hint.id() > 0) ClientPursuitHints.share(mob, target, route);
+            return route;
+        });
+    }
+
+    private static QueryResult query(PathfinderMob mob, Set<BlockPos> targets, int accuracy, boolean detour,
+            boolean vanilla, @Nullable LivingEntity pursuitTarget, boolean allowMagma, Set<UUID> ignoredBoats) {
+        BlockPos start = mob.blockPosition();
+        Set<BlockPos> loaded = new LinkedHashSet<>();
+        for (BlockPos target : targets) {
+            if (start.distSqr(target) <= RANGE * RANGE && mob.level().hasChunkAt(target)) loaded.add(target);
+        }
+        SearchCache cache = SEARCHES.get(mob);
+        ClientPursuitHints.Hint hint = !detour && !allowMagma && accuracy == 1 && pursuitTarget != null
+                && !AsyncMeleePursuit.active(mob) ? ClientPursuitHints.hint(mob, pursuitTarget, cache.lastHintId) : null;
+        if (loaded.isEmpty() && hint == null) {
+            if (pursuitTarget != null) AsyncMeleePursuit.cancel(mob);
+            return new QueryResult(null, false, false);
+        }
+        if (hint != null) {
+            Path verified = validateHint(mob, pursuitTarget, vanilla, cache, hint);
+            if (verified != null) return new QueryResult(verified, false, false);
+            // The rejected suggestion has consumed its id. Run the ordinary query with a fresh
+            // evaluator, normal exploration bounds, and no evidence inherited from the replay.
+            return query(mob, targets, accuracy, detour, vanilla, pursuitTarget, allowMagma, ignoredBoats);
+        }
         int maxNodes = MiteConfig.pursuitSearchBudgetEnabled() ? (detour ? 4096 : 1024) : (detour ? DETOUR_NODES : MAX_NODES);
         float range = detour ? DETOUR_LENGTH * 2 : RANGE;
+        // Build the loaded-chunk and entity snapshot only for a search that will actually run.
+        java.util.function.Supplier<WalkingGraph> newGraph = () -> walkingGraph(mob,
+                start.offset(-RANGE - 8, -RANGE - 8, -RANGE - 8), start.offset(RANGE + 8, RANGE + 8, RANGE + 8),
+                mob.getBoundingBox().inflate(RANGE + 8D), RANGE, vanilla, allowMagma, ignoredBoats, false);
         Runnable countSearch = () -> ++SEARCHES.computeIfAbsent(mob, ignored -> new SearchCache()).searches;
         java.util.function.Supplier<Path> synchronous = () -> PathSearchBudget.synchronous(mob, () -> {
+            var graph = newGraph.get();
             countSearch.run();
-            return new PathFinder(nodes, maxNodes).findPath(region, mob, loaded, range, accuracy, 1F);
+            return new PathFinder(graph.nodes(), maxNodes).findPath(graph.region(), mob, loaded, range, accuracy, 1F);
         });
         Path path;
-        if (pursuitTarget != null) AsyncMeleePursuit.begin(mob, pursuitTarget, vanilla);
-        if (pursuitTarget != null) path = AsyncMeleePursuit.query(mob, region, nodes, loaded, maxNodes, range, accuracy, 1F,
-                countSearch, synchronous);
-        else path = synchronous.get();
+        if (pursuitTarget != null) {
+            AsyncMeleePursuit.begin(mob, pursuitTarget, vanilla);
+            if (detour) AsyncMeleePursuit.beginDetour(mob, pursuitTarget, vanilla);
+        }
+        java.util.function.Supplier<Path> fallback = detour && accuracy == 0 && pursuitTarget != null
+                && !allowMagma && ignoredBoats.isEmpty()
+                ? () -> AsyncMeleePursuit.compatibilityDetour(mob, pursuitTarget, vanilla, loaded, maxNodes,
+                        range, newGraph, countSearch, synchronous)
+                : synchronous;
+        var state = AsyncMeleePursuit.state(mob);
+        // When a deferred compatibility detour finishes, recompute the direct stages once
+        // against live geometry before consuming it. A changed detour still falls back natively.
+        if (pursuitTarget != null && (state == null || !state.detourOnly || detour)) path = AsyncMeleePursuit.query(mob, newGraph, loaded, maxNodes, range, accuracy, 1F,
+                countSearch, fallback);
+        else path = fallback.get();
         if (path == null) return new QueryResult(null, false, false);
         SearchEvidence actual = evidence(path);
         boolean exhausted = actual != null && actual.finished && actual.exhausted && !path.canReach();

@@ -21,15 +21,20 @@ public enum MobKind {
     public enum Family { UNDEAD, SPIDER, WOLF, CREEPER, FIRE, ZOMBIE, EARTH, CUBE, BAT, SKELETON, SILVERFISH }
     private final int sourceId;
     private final Family family;
-    MobKind(int sourceId, Family family) { this.sourceId = sourceId; this.family = family; }
+    private final String path;
+    private final String sourceClass;
+    MobKind(int sourceId, Family family) {
+        this.sourceId = sourceId;
+        this.family = family;
+        path = name().toLowerCase(Locale.ROOT);
+        StringBuilder result = new StringBuilder("Entity");
+        for (String part : path.split("_")) result.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        sourceClass = result.toString();
+    }
     public int sourceId() { return sourceId; }
     public Family family() { return family; }
-    public String path() { return name().toLowerCase(Locale.ROOT); }
-    public String sourceClass() {
-        StringBuilder result = new StringBuilder("Entity");
-        for (String part : path().split("_")) result.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
-        return result.toString();
-    }
+    public String path() { return path; }
+    public String sourceClass() { return sourceClass; }
     public MobCategory category() {
         return this == DIRE_WOLF ? MobCategory.CREATURE : family == Family.BAT ? MobCategory.AMBIENT : MobCategory.MONSTER;
     }

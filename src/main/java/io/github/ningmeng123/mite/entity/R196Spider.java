@@ -67,7 +67,7 @@ public final class R196Spider extends Spider implements R196Mob {
     }
     @Override public void tick() {
         super.tick();
-        if (level().isClientSide || !isAlive()) return;
+        if (level().isClientSide || !isAlive() || HostileAiRange.sleeping(this)) return;
         int sourceTick = MobCombat.ticksWithOffset(this);
         if (!isNoAi()) NativeArachnidEvents.acquireTarget(this);
         if (kind == MobKind.PHASE_SPIDER) {

@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.config.MiteConfig;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -90,6 +92,162 @@ public final class AsyncMeleePursuitGameTests {
                 h.assertTrue(h.getLevel().getBlockState(f.origin.offset(2,0,0)).is(Blocks.BEDROCK),"The wall remains intact");
                 f.close();h.succeed();
             });
+        });
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_compatibility_detour",timeoutTicks=800)
+    public static void expensiveCompatibilityDetourYieldsAndSharesOneNativeTask(GameTestHelper h) {
+        Fixture f = new Fixture(h, false);
+        f.longWall();
+        f.ready(() -> {
+            f.mob.setDeltaMovement(.1D, 0D, 0D);
+            Path direct = f.find();
+            var state = AsyncMeleePursuit.state(f.mob);
+            h.assertTrue(direct == null && state != null && state.detourOnly && state.task != null,
+                    "An expensive detour after the moving mob's direct query uses a sliced native search");
+            f.mob.setDeltaMovement(0D, 0D, 0D);
+            long searches = MeleePursuitPaths.searchStats(f.mob).searches();
+            for (int i = 0; i < 8; i++) f.find();
+            h.assertTrue(MeleePursuitPaths.searchStats(f.mob).searches() == searches && MeleePursuitPaths.pending(f.mob),
+                    "Polling the unfinished detour does not repeat the direct search or start a second task");
+            var obsolete = state.task;
+            f.mob.moveTo(f.mob.getX() + .04D, f.mob.getY(), f.mob.getZ(), 0F, 0F);
+            h.assertTrue(f.find() == null && MeleePursuitPaths.pending(f.mob) && obsolete.cancelled()
+                            && AsyncMeleePursuit.state(f.mob) != state && MeleePursuitPaths.searchStats(f.mob).searches() == searches,
+                    "A small push discards the old frontier and waits for a fresh exact origin without an immediate full A*");
+            f.awaitPath(f::find, path -> {
+                h.assertTrue(MeleePursuitPaths.completeRouteClear(f.mob, path, f.player),
+                        "The sliced detour reaches the current target through real native edges");
+                f.close();
+                h.succeed();
+            });
+        });
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_crowded_detour",timeoutTicks=180)
+    public static void continuousSmallPushesStillDeliverARealDetour(GameTestHelper h) {
+        Fixture f = new Fixture(h, false);
+        f.longWall();
+        f.ready(() -> {
+            f.mob.setDeltaMovement(.1D, 0D, 0D);
+            f.find();
+            f.mob.setDeltaMovement(0D, 0D, 0D);
+            double initialX = f.mob.getX();
+            long began = f.mob.level().getGameTime();
+            Path[] delivered = new Path[1];
+            h.startSequence().thenWaitUntil(() -> {
+                long elapsed = f.mob.level().getGameTime() - began;
+                f.mob.moveTo(initialX + (elapsed % 2 == 0 ? .04D : .08D), f.mob.getY(), f.mob.getZ(), 0F, 0F);
+                delivered[0] = f.find();
+                h.assertTrue(MeleePursuitPaths.reaches(f.mob, delivered[0], f.player), "Waiting for the crowded detour");
+            }).thenExecute(() -> {
+                h.assertTrue(f.mob.level().getGameTime() - began <= 25 && MeleePursuitPaths.completeRouteClear(f.mob, delivered[0], f.player),
+                        "A zombie that is jostled every tick still obtains a verified detour within the retry bound");
+                f.close();
+                h.succeed();
+            });
+        });
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_detour_parity",timeoutTicks=180)
+    public static void pushedReplacementReplaysOnlyACompleteLiveRoute(GameTestHelper h) {
+        checkPushedReplacement(h, false);
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_moved_proof",timeoutTicks=180)
+    public static void pushedNegativeGetsANewOriginBeforeItCanProveFailure(GameTestHelper h) {
+        checkPushedReplacement(h, true);
+    }
+
+    private static void checkPushedReplacement(GameTestHelper h, boolean sealed) {
+        Fixture f = new Fixture(h, false);
+        if (sealed) f.divider();
+        f.ready(() -> {
+            AsyncMeleePursuit.beginDetour(f.mob, f.player, false);
+            var state = AsyncMeleePursuit.state(f.mob);
+            state.cancel();
+            var targets = Set.of(f.player.blockPosition());
+            AtomicInteger searches = new AtomicInteger();
+            Supplier<Path> query = () -> AsyncMeleePursuit.compatibilityDetour(f.mob, f.player, false,
+                    targets, 4096, 192F, () -> MeleePursuitPaths.caveGraph(f.mob, false, null),
+                    searches::incrementAndGet, () -> { throw new AssertionError("Unexpected full synchronous search"); });
+            try (var decision = PathSearchBudget.open(f.mob)) {
+                try { query.get(); throw new AssertionError("Expected a pending replacement"); }
+                catch (AsyncMeleePursuit.Pending expected) { }
+                f.mob.moveTo(f.mob.getX() + .05D, f.mob.getY(), f.mob.getZ(), 0F, 0F);
+                for (int i=0; i<100 && !state.fallback.done(); i++)
+                    AsyncPathSearchEngine.pump(h.getLevel().getServer(), TimeUnit.MILLISECONDS.toNanos(8));
+                h.assertTrue(state.fallback.done() && state.fallbackMoved, "The queued graph was evaluated after a real same-cell push");
+                if (sealed) {
+                    try { query.get(); throw new AssertionError("A moved partial result cannot prove failure"); }
+                    catch (AsyncMeleePursuit.Pending expected) { }
+                    h.assertTrue(state.retriedMovedFallback && state.fallback == null,
+                            "The moved failure is discarded before another attempt with a fresh exact origin");
+                } else {
+                    Path replay = query.get();
+                    h.assertTrue(MeleePursuitPaths.completeRouteClear(f.mob, replay, f.player) && searches.get()==1,
+                            "Every edge from the current origin is verified without a second native A*");
+                }
+            }
+            f.close(); h.succeed();
+        });
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_detour_parity",timeoutTicks=180)
+    public static void slicedCompatibilityHeapMatchesNativeRoutesAndPartialResults(GameTestHelper h) {
+        Fixture f = new Fixture(h, false);
+        f.ready(() -> {
+            Set<BlockPos> targets = Set.of(f.player.blockPosition(), f.player.blockPosition().south());
+            checkSlices(h, f, targets, 4096, true);
+            checkSlices(h, f, targets, 4, false);
+            f.divider();
+            checkSlices(h, f, targets, 4096, false);
+            f.close();
+            h.succeed();
+        });
+    }
+
+    private static void checkSlices(GameTestHelper h, Fixture f, Set<BlockPos> targets, int limit, boolean reachable) {
+        var nativeGraph = MeleePursuitPaths.caveGraph(f.mob, false, null);
+        Path reference = new PathFinder(nativeGraph.nodes(), limit).findPath(nativeGraph.region(), f.mob, targets, 192F, 0, 1F);
+        var sliceGraph = MeleePursuitPaths.caveGraph(f.mob, false, null);
+        try (var slices = new SlicedPursuitDetour(sliceGraph, limit, 192F, targets.size())) {
+            slices.start(f.mob, targets);
+            slices.advance(1, Long.MAX_VALUE);
+            h.assertTrue(!slices.done, "One expansion leaves the native frontier available for the next slice");
+            for (int i = 0; i <= limit && !slices.done; i++) slices.advance(3, Long.MAX_VALUE);
+            h.assertTrue(slices.done && reference != null && slices.result != null && reference.canReach() == reachable
+                            && slices.result.canReach() == reachable && reference.getTarget().equals(slices.result.getTarget())
+                            && reference.sameAs(slices.result), "Sliced and uninterrupted native queries return the same target and nodes");
+        }
+    }
+
+    @GameTest(template="empty",templateNamespace="mite_path_perf",batch="async_mixed_detours",timeoutTicks=180)
+    public static void queuedDetoursShareThePhaseWithWorkersAndCancelCleanly(GameTestHelper h) {
+        Fixture f = new Fixture(h, false);
+        f.ready(() -> {
+            Set<BlockPos> targets = Set.of(f.player.blockPosition());
+            var level = h.getLevel();
+            var a = MeleePursuitPaths.caveGraph(f.mob, false, null);
+            var b = MeleePursuitPaths.caveGraph(f.mob, false, null);
+            var c = MeleePursuitPaths.caveGraph(f.mob, false, null);
+            var worker = AsyncPathSearchEngine.submit(level, a.region(), f.mob, a.nodes(), targets, 1024, 48, 0, 1, () -> true);
+            var detour = AsyncPathSearchEngine.submit(level, b.region(), f.mob, b.nodes(), targets, 1024, 48, 0, 1,
+                    () -> true, new SlicedPursuitDetour(b, 1024, 48, 1));
+            var obsolete = AsyncPathSearchEngine.submit(level, c.region(), f.mob, c.nodes(), targets, 1024, 48, 0, 1,
+                    () -> true, new SlicedPursuitDetour(c, 1024, 48, 1));
+            h.assertTrue(worker != null && detour != null && obsolete != null, "All three tasks gain admission");
+            obsolete.cancel();
+            h.startSequence().thenWaitUntil(() -> {
+                AsyncPathSearchEngine.pump(level.getServer(), TimeUnit.MILLISECONDS.toNanos(1));
+                h.assertTrue(worker.done() && detour.done() && obsolete.done(), "Both types of work finish in bounded phases");
+            }).thenExecute(() -> {
+                h.assertTrue(worker.result() != null && detour.result() != null && worker.result().canReach()
+                        && detour.result().canReach() && worker.result().sameAs(detour.result()),
+                        "The worker and the sliced detour produce the same native route");
+                h.assertTrue(obsolete.cancelled() && obsolete.result() == null, "Cancelled queued detours cannot publish routes");
+                f.close();
+            }).thenSucceed();
         });
     }
 

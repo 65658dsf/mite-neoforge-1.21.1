@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.entity;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
@@ -11,6 +12,10 @@ import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 /** Reuses complete native block/neighbor classifications within one synchronous search. @author NingMeng123 */
 class CachedWalkNodeEvaluator extends WalkNodeEvaluator {
     private final Long2ObjectOpenHashMap<PathType> blockTypes = new Long2ObjectOpenHashMap<>();
+
+    static PathType classifyRaw(BlockGetter terrain, BlockPos pos) {
+        return getPathTypeFromState(terrain, pos);
+    }
 
     @Override public void prepare(PathNavigationRegion region, Mob mob) {
         blockTypes.clear();

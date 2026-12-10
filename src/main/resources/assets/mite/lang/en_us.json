@@ -1367,6 +1367,8 @@
   "mite.config.async_pathfinding": "Asynchronous pathfinding",
   "mite.config.async_pathfinding.tooltip": "Spread supported hostile path searches across background workers to reduce server tick spikes. Path decisions may be delayed.",
   "mite.config.ai_load_reduction": "Reduce AI computation load",
+  "mite.config.client_assisted_pathfinding": "Client-assisted pathfinding",
+  "mite.config.client_assisted_pathfinding.tooltip": "In multiplayer, compute candidate routes for zombies pursuing you. Both sides must enable this. The server verifies each route.",
   "mite.config.ai_load_reduction.tooltip": "Stagger expensive animal food/water scans and hostile path searches to reduce server load. Some AI decisions may be delayed.",
   "mite.config.maximum": "Cap",
   "mite.config.maximum.tooltip": "Original maximum: %s. Untouched values keep original rules. Enter 1–255 for an explicit cap, or 0 to clear it. Reset clears the cap and enables the enchantment.",

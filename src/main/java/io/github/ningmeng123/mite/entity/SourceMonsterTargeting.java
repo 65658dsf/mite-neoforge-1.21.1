@@ -36,6 +36,7 @@ import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BowItem;
@@ -71,6 +72,10 @@ public final class SourceMonsterTargeting {
     public static final String SAVE = "mite_monster_target_035";
     private static final ThreadLocal<Boolean> GOAL_CHANGE = ThreadLocal.withInitial(() -> false);
     private static final Map<LivingEntity, Long> SEEN_BY_BAT = new WeakHashMap<>();
+    private static final double[] SIGHT_HEIGHTS = {.25D, .75D};
+    private static final Vec3[] SIGHT_OFFSETS = {
+            new Vec3(-.0001, 0, 0), new Vec3(.0001, 0, 0), new Vec3(0, 0, -.0001), new Vec3(0, 0, .0001)
+    };
     private SourceMonsterTargeting() {}
 
     private static final class Hierarchies {
@@ -86,8 +91,13 @@ public final class SourceMonsterTargeting {
     }
 
     public static boolean sourceIs(Mob mob, String superclass) {
-        String name = R196MobSpawning.sourceClass(mob);
-        return name != null && Hierarchies.VALUES.getOrDefault(name, List.of(name)).contains(superclass);
+        return sourceIs(R196MobSpawning.sourceClass(mob), superclass);
+    }
+
+    static boolean sourceIs(@Nullable String name, String superclass) {
+        if (name == null) return false;
+        List<String> hierarchy = Hierarchies.VALUES.get(name);
+        return hierarchy == null ? name.equals(superclass) : hierarchy.contains(superclass);
     }
 
     public static double effectiveRange(Mob mob) {
@@ -114,11 +124,11 @@ public final class SourceMonsterTargeting {
     public static boolean canSee(Mob mob, LivingEntity target, boolean ignoreLeaves) {
         if (target == null) return false;
         Vec3 origin = mob.getEyePosition();
-        for (double fraction : new double[]{.25D, .75D}) {
+        for (double fraction : SIGHT_HEIGHTS) {
             Vec3 end = target.position().add(0, target.getBbHeight() * fraction, 0);
             boolean clear = true;
             // Raycast.performVsBlocks checks four origin offsets and chooses the nearest obstruction.
-            for (Vec3 offset : new Vec3[]{new Vec3(-.0001, 0, 0), new Vec3(.0001, 0, 0), new Vec3(0, 0, -.0001), new Vec3(0, 0, .0001)}) {
+            for (Vec3 offset : SIGHT_OFFSETS) {
                 if (!clearVisionRay(mob, origin.add(offset), end, ignoreLeaves)) { clear = false; break; }
             }
             if (clear) return true;
@@ -127,8 +137,9 @@ public final class SourceMonsterTargeting {
     }
 
     private static boolean clearVisionRay(Mob mob, Vec3 origin, Vec3 end, boolean ignoreLeaves) {
-        var foliage = new java.util.HashSet<BlockPos>();
         return mob.level().clip(new ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob) {
+                private BlockPos firstFoliage;
+                private boolean crossedTwo;
                 @Override public VoxelShape getBlockShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
                     var block = state.getBlock();
                     if (state.is(Blocks.GLASS) || block instanceof StainedGlassBlock || block instanceof IceBlock || block instanceof IronBarsBlock
@@ -140,8 +151,9 @@ public final class SourceMonsterTargeting {
                             || state.is(Blocks.POPPY) || block instanceof CropBlock || block instanceof StemBlock
                             || state.is(Blocks.SUGAR_CANE) || state.is(Blocks.VINE)) {
                         // RaycastPolicies.IMPEDE_BY_50 accumulates, rather than drawing a random chance.
-                        foliage.add(pos.immutable());
-                        return foliage.size() < 2 ? Shapes.empty() : state.getShape(level, pos);
+                        if (firstFoliage == null) firstFoliage = pos.immutable();
+                        else if (!firstFoliage.equals(pos)) crossedTwo = true;
+                        return crossedTwo ? state.getShape(level, pos) : Shapes.empty();
                     }
                     return super.getBlockShape(state, level, pos);
                 }
@@ -265,7 +277,9 @@ public final class SourceMonsterTargeting {
         }
         @Override public boolean canContinueToUse() {
             target = mob.getTarget();
-            if (target == null || !suitable(mob, target) || mob.distanceToSqr(target) > Math.pow(effectiveRange(mob), 2D)) return false;
+            if (target == null || !suitable(mob, target)) return false;
+            double range = ClientPursuitHints.continuingRange(mob, effectiveRange(mob));
+            if (mob.distanceToSqr(target) > range * range) return false;
             if (checksSight(mob, target, sight)) {
                 if (targetVisible(mob, target, false)) unseen = 0;
                 else if (++unseen > 60) {
@@ -310,32 +324,59 @@ public final class SourceMonsterTargeting {
         private LivingEntity nearest() {
             double range = effectiveRange(mob), vertical = 6D;
             boolean archer = bowArcher(mob);
+            if (type == Player.class && mob.level() instanceof ServerLevel level)
+                return nearestPlayer(level, range, vertical, archer);
             boolean zombieAnimals = sourceIs(mob, "tw") && type == Animal.class;
             if (zombieAnimals) { range *= .5D; vertical *= .5D; }
             double rangeSquared = range * range;
             var candidates = new ArrayList<LivingEntity>();
             candidates.addAll(mob.level().getEntitiesOfClass(type, mob.getBoundingBox().inflate(range, vertical, range),
                     candidate -> (!archer || mob.distanceToSqr(candidate) <= rangeSquared) && initiallySuitable(candidate)));
-            if ((candidates.isEmpty() || archer) && type == Player.class && mob.level() instanceof ServerLevel level) {
-                boolean digger = R196MonsterAi.diggingEnabled(mob) && R196OutdoorChecks.outdoors(level, mob.blockPosition());
-                if (digger || archer) for (Player player : level.players()) {
-                    double dx = player.getX() - mob.getX(), dy = player.getY() - mob.getY(), dz = player.getZ() - mob.getZ();
-                    boolean elevatedDigger = digger && dy >= vertical && dy <= 14D && dx * dx + dz * dz < 16D;
-                    boolean elevatedArcher = archer && Math.abs(dy) >= vertical && mob.distanceToSqr(player) <= rangeSquared;
-                    if ((elevatedDigger || elevatedArcher) && initiallySuitable(player)) candidates.add(player);
-                }
-            }
             candidates.sort(Comparator.comparingDouble(mob::distanceToSqr));
             for (LivingEntity candidate : candidates) {
                 if (candidate instanceof R196Wolf wolf && wolf.miteKind() == MobKind.HELLHOUND && type == Animal.class) continue;
                 if (zombieAnimals && candidate instanceof Wolf && mob.distanceTo(candidate) > 8F) continue;
                 return mountedTarget(candidate);
             }
-            if (type == Player.class) {
-                Player discovered = CavePlayerDiscovery.find(mob);
-                if (discovered != null) return mountedTarget(discovered);
-            }
             return null;
+        }
+
+        @Nullable private LivingEntity nearestPlayer(ServerLevel level, double range, double vertical, boolean archer) {
+            AABB bounds = mob.getBoundingBox().inflate(range, vertical, range);
+            double rangeSquared = range * range;
+            Player nearest = null;
+            double best = Double.POSITIVE_INFINITY;
+            boolean hasElevatedCandidate = false;
+            for (Player player : level.players()) {
+                double distance = mob.distanceToSqr(player);
+                // Witches also curse eligible players while inspecting them.
+                if (distance >= best && !(mob instanceof Witch)) continue;
+                double dy = player.getY() - mob.getY();
+                boolean inScan = bounds.intersects(player.getBoundingBox());
+                if (archer) inScan = distance <= rangeSquared && (inScan || Math.abs(dy) >= vertical);
+                if (inScan) {
+                    if (initiallySuitable(player) && distance < best) { nearest = player; best = distance; }
+                } else if (aboveDigger(player, dy, vertical)) {
+                    hasElevatedCandidate = true;
+                }
+            }
+            // Elevated digger targets are a fallback for melee, and compete with ordinary targets for archers.
+            if ((nearest == null || archer) && hasElevatedCandidate && R196MonsterAi.diggingEnabled(mob)
+                    && R196OutdoorChecks.outdoors(level, mob.blockPosition())) {
+                for (Player player : level.players()) {
+                    double dy = player.getY() - mob.getY(), distance = mob.distanceToSqr(player);
+                    if (distance >= best && !(mob instanceof Witch)) continue;
+                    if (aboveDigger(player, dy, vertical)
+                            && initiallySuitable(player) && distance < best) { nearest = player; best = distance; }
+                }
+            }
+            if (nearest == null) nearest = CavePlayerDiscovery.find(mob);
+            return nearest == null ? null : mountedTarget(nearest);
+        }
+
+        private boolean aboveDigger(Player player, double dy, double vertical) {
+            double dx = player.getX() - mob.getX(), dz = player.getZ() - mob.getZ();
+            return dy >= vertical && dy <= 14D && dx * dx + dz * dz < 16D;
         }
         @Override public boolean canUse() {
             if (type != Player.class && !MonsterHunting.active(mob.level())) return false;
@@ -404,6 +445,8 @@ public final class SourceMonsterTargeting {
 
     /** Called only at the accepted Mob.target field assignment, after all cancelable NeoForge target listeners. */
     public static void acceptedTargetChange(Mob owner, @Nullable LivingEntity previous, @Nullable LivingEntity target) {
+        if (previous != target && !owner.level().isClientSide && owner instanceof Zombie zombie)
+            ClientPursuitHints.forget(zombie);
         if (!GOAL_CHANGE.get()) MonsterHunting.acceptedTargetChange(owner, target);
         if (GOAL_CHANGE.get() || owner.level().isClientSide || !(owner instanceof PathfinderMob mob)
                 || !R196MonsterAi.managed(mob)) return;

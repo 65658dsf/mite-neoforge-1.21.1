@@ -84,6 +84,11 @@ public final class MonsterBoatBreakout {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void tick(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel level)) return;
+        if (mob instanceof net.minecraft.world.entity.monster.Enemy && HostileAiRange.sleeping(mob)) {
+            STATES.remove(mob);
+            if (mob instanceof PathfinderMob walker) clearRoad(walker);
+            return;
+        }
         if (!(mob.getVehicle() instanceof Boat boat) || !MonsterHunting.monster(mob) || !allowed(level, mob, boat)) {
             STATES.remove(mob);
             if (mob instanceof PathfinderMob pathfinder) tickRoad(level, pathfinder);

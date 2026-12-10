@@ -26,13 +26,14 @@ import net.neoforged.neoforge.event.EventHooks;
 
 /** Bounded pursuit compares real walking routes with verified, short ground-level openings. @author NingMeng123 */
 public final class ZombieRoutePlanner {
-    public static final int REPLAN_TICKS = 10;
     private static final int FAILED_REPLAN_TICKS = 40;
     private static final int MAX_BLOCKS = 8;
+    private static final Plan NO_ROUTE = new Plan(null, null, false, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
     private final PathfinderMob mob;
     private final R196DiggerGoal digger;
     private Plan cached;
     private long plannedAt = Long.MIN_VALUE;
+    private int normalInterval;
     private Vec3 origin, destination;
     private LivingEntity prey;
     private ItemStack held = ItemStack.EMPTY;
@@ -73,6 +74,8 @@ public final class ZombieRoutePlanner {
     }
 
     public Plan plan() {
+        if (mob.getTarget() != null && !ClientPursuitHints.admit(mob, mob.getTarget()))
+            return NO_ROUTE;
         try (PathSearchBudget.Decision ignored = PathSearchBudget.open(mob)) { return decide(); }
     }
 
@@ -80,7 +83,7 @@ public final class ZombieRoutePlanner {
         LivingEntity target = mob.getTarget();
         if (target == null) {
             invalidate();
-            return new Plan(null, null, false, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+            return NO_ROUTE;
         }
         long now = mob.level().getGameTime();
         boolean permitted = EventHooks.canEntityGrief(mob.level(), mob), frenzied = R196MonsterAi.frenzied(mob);
@@ -110,7 +113,7 @@ public final class ZombieRoutePlanner {
         long retryAt = MeleePursuitPaths.failedRetryAt(mob);
         long lifetime = cached != null && !cached.completeWalkingRoute() && !cached.choosesBreaking()
                 ? Math.max(FAILED_REPLAN_TICKS + Math.floorMod(mob.getId(), MeleePursuitPaths.RETRY_STAGGER_TICKS),
-                        retryAt > plannedAt ? retryAt - plannedAt : 0L) : REPLAN_TICKS;
+                        retryAt > plannedAt ? retryAt - plannedAt : 0L) : normalInterval;
         if (pendingWalking) lifetime = 1L;
         // A short movement deferral is not a failed search. Do not extend it into
         // the much longer failed-plan lifetime when the player stops moving.
@@ -149,6 +152,7 @@ public final class ZombieRoutePlanner {
 
     private void remember(LivingEntity target, long now, boolean permitted, boolean frenzied) {
         prey = target; origin = mob.position(); destination = target.position(); plannedAt = now;
+        normalInterval = MeleePursuitPaths.normalReplanDelay(mob);
         held = mob.getMainHandItem().copy(); griefing = permitted; frenzy = frenzied;
         attackPosition = false; pendingWalking = false; openingState = null;
     }

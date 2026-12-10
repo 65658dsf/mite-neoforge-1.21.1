@@ -212,7 +212,7 @@ public final class R196Skeleton extends AbstractSkeleton implements R196Mob, Pla
     @Override public void aiStep() {
         super.aiStep();
         refreshTargetEyes();
-        if (level().isClientSide || !isAlive()) return;
+        if (level().isClientSide || !isAlive() || HostileAiRange.sleeping(this)) return;
         if (getMainHandItem().isEmpty() || MobCombat.ticksWithOffset(this) % 10 == 0) updateGuardianWeapon();
         if (!isLord()) return;
         if (getTarget() instanceof Player target) getLookControl().setLookAt(target, getMaxHeadYRot(), getMaxHeadXRot());

@@ -5,6 +5,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.lang.ref.WeakReference;
+import io.github.ningmeng123.mite.config.MiteConfig;
+import net.minecraft.server.level.ServerPlayer;
 import javax.annotation.Nullable;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +35,14 @@ public final class CavePlayerDiscovery {
     private static final class ProbeState {
         long nextProbeAt = Long.MIN_VALUE, probes, cacheReuses, budgetDeferrals;
         int cursor, lastCandidateId = -1;
+        WeakReference<CaveReachability> lastField;
+        long fieldRevision;
+
+        void advance(int selected, int count, Player candidate, long next) {
+            cursor = (selected + 1) % count;
+            lastCandidateId = candidate.getId();
+            nextProbeAt = next;
+        }
     }
 
     private static final class ServerBudget {
@@ -91,6 +102,32 @@ public final class CavePlayerDiscovery {
                 || mob instanceof Creeper || mob instanceof Witch || mob.getMainHandItem().getItem() instanceof BowItem) return null;
         ProbeState state = MOBS.computeIfAbsent(mob, ignored -> new ProbeState());
         long now = level.getGameTime();
+        boolean sliced = MiteConfig.pursuitSearchBudgetEnabled();
+        if (sliced) {
+            var work = CaveSearchScheduler.poll(level, mob);
+            if (work != null) {
+                if (!work.done) return null;
+                var player = work.group.player;
+                var target = work.group.target;
+                state.lastField = new WeakReference<>(work.group.field);
+                state.fieldRevision = work.revision;
+                state.nextProbeAt = now + interval(mob);
+                if (work.result != null && work.profile.matches(mob, target, false)
+                        && mob.distanceToSqr(player) <= Math.pow(Math.min(MAX_PLAYER_RANGE, SourceMonsterTargeting.effectiveRange(mob)), 2)
+                        && SourceMonsterTargeting.suitable(mob, player) && SourceMonsterTargeting.suitable(mob, target)
+                        && underground(level, mob) && underground(level, player)
+                        && MeleePursuitPaths.completeRouteClear(mob, work.result, target)) {
+                    MeleePursuitPaths.rememberCaveRoute(mob, target, work.result);
+                    return player;
+                }
+                return null;
+            }
+            var field = state.lastField == null ? null : state.lastField.get();
+            if (field != null && state.fieldRevision != field.revision) {
+                state.nextProbeAt = now;
+                state.lastField = null;
+            }
+        }
         if (now < state.nextProbeAt) return null;
         if (SourceMeleeGoal.first(mob) == null || !underground(level, mob)) {
             state.nextProbeAt = now + interval(mob);
@@ -112,11 +149,25 @@ public final class CavePlayerDiscovery {
         int selected = Math.floorMod(state.cursor, candidates.size());
         Player candidate = candidates.get(selected);
         // Ordinary visible discovery never needs a hidden-route permit.
-        if (SourceMonsterTargeting.canSee(mob, candidate, false)) {
+        if (SourceMonsterTargeting.canSee(mob, candidate, false)
+                || SourceMeleeGoal.canStrike(mob, SourceMonsterTargeting.mountedTarget(candidate))) {
             cancelWaiting(level.getServer(), mob.getId());
             return candidate;
         }
+        LivingEntity actualTarget = SourceMonsterTargeting.mountedTarget(candidate);
+        if (sliced && candidate instanceof ServerPlayer player) {
+            if (SourceMonsterTargeting.suitable(mob, actualTarget)) CaveSearchScheduler.request(mob, player, level.getServer().getTickCount());
+            state.advance(selected, candidates.size(), player, now + interval(mob));
+            return null;
+        }
         ServerBudget budget = SERVERS.computeIfAbsent(level.getServer(), ignored -> new ServerBudget());
+        if (MeleePursuitPaths.reuseCaveMiss(mob, actualTarget, now, 2 * interval(mob))) {
+            state.advance(selected, candidates.size(), candidate, now + interval(mob));
+            budget.waiting.remove(mob.getId());
+            ++budget.cacheReuses;
+            ++state.cacheReuses;
+            return null;
+        }
         int tick = level.getServer().getTickCount();
         if (budget.tick != tick) { budget.tick = tick; budget.used = 0; }
         int priority = budget.oldestReady(tick);
@@ -130,10 +181,7 @@ public final class CavePlayerDiscovery {
         }
         budget.waiting.remove(mob.getId());
         ++budget.used;
-        state.cursor = (selected + 1) % candidates.size();
-        state.lastCandidateId = candidate.getId();
-        state.nextProbeAt = now + interval(mob);
-        LivingEntity actualTarget = SourceMonsterTargeting.mountedTarget(candidate);
+        state.advance(selected, candidates.size(), candidate, now + interval(mob));
         if (!SourceMonsterTargeting.suitable(mob, actualTarget)) { --budget.used; return null; }
         long before = MeleePursuitPaths.searchStats(mob).searches();
         var path = MeleePursuitPaths.find(mob, actualTarget, null);

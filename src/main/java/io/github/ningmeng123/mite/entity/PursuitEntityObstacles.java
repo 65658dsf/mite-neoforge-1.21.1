@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.vehicle.ChestBoat;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.phys.AABB;
 
 /** Search-local geometry; vehicle avoidance does not change native entity collisions. @author NingMeng123 */
@@ -56,10 +57,11 @@ final class PursuitEntityObstacles {
     }
 
     static boolean clearOfVehicles(PathfinderMob mob, AABB body, boolean escapingStart, Set<UUID> ignoredBoats) {
-        for (Entity entity : mob.level().getEntities(mob, body.inflate(.2D, 0D, .2D),
-                other -> !ignoredBoats.contains(other.getUUID()) && (other instanceof AbstractMinecart || other instanceof Boat) && relevant(mob, other)))
-            if (planningBox(mob, entity).intersects(body)
-                    && !(escapingStart && planningBox(mob, entity).intersects(mob.getBoundingBox()))) return false;
+        for (VehicleEntity entity : mob.level().getEntitiesOfClass(VehicleEntity.class, body.inflate(.2D, 0D, .2D),
+                other -> (other instanceof AbstractMinecart || other instanceof Boat) && !ignoredBoats.contains(other.getUUID()) && relevant(mob, other))) {
+            AABB obstacle = planningBox(mob, entity);
+            if (obstacle.intersects(body) && !(escapingStart && obstacle.intersects(mob.getBoundingBox()))) return false;
+        }
         return true;
     }
 

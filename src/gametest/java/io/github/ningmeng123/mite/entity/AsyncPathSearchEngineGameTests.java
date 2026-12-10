@@ -35,6 +35,27 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class AsyncPathSearchEngineGameTests {
     private static final AtomicInteger IDS = new AtomicInteger();
 
+    @GameTest(template = "empty", batch = "async_engine_budget", timeoutTicks = 20)
+    public static void endOfTickWorkUsesOnlyTheRemainingTickTime(GameTestHelper h) {
+        long phase = 4_000_000L;
+        long early = AsyncPathSearchEngine.earlyBudget(phase);
+        long late = 2 * phase - early;
+        h.assertTrue(early == 1_000_000L && early + AsyncPathSearchEngine.postBudget(50_000_000L, 30_000_000L, late) == 2 * phase,
+                "A short tick can deliver both planned phases with only one millisecond before mob AI");
+        h.assertTrue(AsyncPathSearchEngine.earlyBudget(1_000_000L) == 1_000_000L
+                        && AsyncPathSearchEngine.postBudget(50_000_000L, 49_000_000L, late) == 0L,
+                "The smallest phase still advances while an unexpectedly long tick leaves the other work queued");
+        h.assertTrue(AsyncPathSearchEngine.postBudget(50_000_000L, 51_000_000L, 4_000_000L) == 0L,
+                "An overdue tick starts no additional optional work");
+        h.assertTrue(AsyncPathSearchEngine.postBudget(50_000_000L, 47_000_000L, 4_000_000L) == 1_000_000L,
+                "A nearly full tick retains time for the remaining server handlers");
+        h.assertTrue(AsyncPathSearchEngine.postBudget(50_000_000L, 28_000_000L, 8_000_000L) == 8_000_000L,
+                "A short tick can service a carried phase as well as the current phase");
+        h.assertTrue(AsyncPathSearchEngine.postBudget(25_000_000L, 23_000_000L, 4_000_000L) == 750_000L,
+                "The allowance follows the server's configured tick rate");
+        h.succeed();
+    }
+
     @GameTest(template = "empty", batch = "async_engine_route", timeoutTicks = 200)
     public static void nativeAStarRunsOffThreadWhileAllLiveEvaluatorCallsRemainOnTheMainThread(GameTestHelper h) {
         Fixture f = new Fixture(h, 256);

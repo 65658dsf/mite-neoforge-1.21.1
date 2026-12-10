@@ -67,7 +67,7 @@ public final class R196Bat extends Bat implements R196Mob {
     @Override public void tick() {
         super.tick();
         if (isResting() && entityData.get(HANGING_Y) != Integer.MIN_VALUE) fixHangingPosition();
-        if (level().isClientSide || !isAlive()) return;
+        if (level().isClientSide || !isAlive() || HostileAiRange.sleeping(this)) return;
         if (attackCooldown > 0) --attackCooldown;
         if (soundCooldown > 0) --soundCooldown;
         if (preventHang > 0) --preventHang;

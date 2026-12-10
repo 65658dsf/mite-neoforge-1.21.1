@@ -190,6 +190,7 @@ public final class R196Cube extends Slime implements R196Mob, CubeState {
         super.aiStep();
         if (level().isClientSide) return;
         corrosion.advanceCountdowns();
+        if (HostileAiRange.sleeping(this)) return;
         corrosion.contact(this);
         if (getTarget() instanceof Player) corrosion.clearFeeding();
         entityData.set(FEEDING,corrosion.isFeeding());

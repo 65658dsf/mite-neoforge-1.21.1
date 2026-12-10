@@ -27,6 +27,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -41,6 +42,45 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 public final class MeleePathPerformanceGameTests {
     private static final AtomicInteger IDS = new AtomicInteger();
     private static final TicketType<Integer> TICKET = TicketType.create("mite_path_performance_test", Integer::compareTo);
+
+    @GameTest(template = "empty", batch = "melee_path_performance_revalidate", timeoutTicks = 400)
+    public static void unchangedWalkingRouteIsRevalidatedAndMovingPlayerGetsANewRoute(GameTestHelper h) {
+        Fixture f = new Fixture(h);
+        f.closeWithTest();
+        f.whenReady(() -> {
+            f.openPassage();
+            Path initial = f.find();
+            f.assertOpenRoute(initial);
+            long searches = MeleePursuitPaths.searchStats(f.mob).searches();
+            h.startSequence().thenExecuteAfter(12, () -> f.guard(() -> {
+                h.assertTrue(f.find() == initial && MeleePursuitPaths.searchStats(f.mob).searches() == searches,
+                        "An unchanged complete route survives the short cache without another native search");
+                f.player.moveTo(Vec3.atBottomCenterOf(f.origin.offset(10, 0, 4)));
+                Path moved = f.find();
+                h.assertTrue(moved != initial && MeleePursuitPaths.reaches(f.mob, moved, f.player)
+                                && MeleePursuitPaths.searchStats(f.mob).searches() > searches,
+                        "Moving out of the old endpoint's reach replans immediately");
+            })).thenSucceed();
+        });
+    }
+
+    @GameTest(template = "empty", batch = "melee_path_performance_revalidate", timeoutTicks = 400)
+    public static void aClosedPassageCannotExtendAStationaryWalkingRoute(GameTestHelper h) {
+        Fixture f = new Fixture(h);
+        f.closeWithTest();
+        f.whenReady(() -> {
+            f.openPassage();
+            f.assertOpenRoute(f.find());
+            long searches = MeleePursuitPaths.searchStats(f.mob).searches();
+            h.startSequence().thenExecuteAfter(12, () -> f.guard(() -> {
+                h.getLevel().setBlock(f.origin.east(3), Blocks.BEDROCK.defaultBlockState(), 2);
+                Path blocked = f.find();
+                h.assertTrue(!MeleePursuitPaths.reaches(f.mob, blocked, f.player)
+                                && MeleePursuitPaths.searchStats(f.mob).searches() > searches,
+                        "A closed passage causes a fresh search even while both endpoints stay still");
+            })).thenSucceed();
+        });
+    }
 
     @GameTest(template = "empty", batch = "melee_path_performance_shared", timeoutTicks = 400)
     public static void failedQueriesAreSharedAcrossFreshDiggingAndMeleeRequests(GameTestHelper h) {
@@ -242,6 +282,12 @@ public final class MeleePathPerformanceGameTests {
                 ChunkPos chunk = new ChunkPos(x, z);
                 chunks.add(chunk);
                 h.getLevel().getChunkSource().addRegionTicket(TICKET, chunk, 2, ticketKey);
+            }
+            // Entity-ticking publication also depends on the surrounding full chunks.
+            for (int x = low.x - 2; x <= high.x + 2; ++x) {
+                for (int z = low.z - 2; z <= high.z + 2; ++z) {
+                    h.getLevel().getChunk(x, z, ChunkStatus.FULL, true);
+                }
             }
         }
 

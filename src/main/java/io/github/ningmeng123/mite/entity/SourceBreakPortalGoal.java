@@ -31,8 +31,9 @@ public final class SourceBreakPortalGoal extends Goal {
     }
 
     public static SourceBreakPortalGoal first(PathfinderMob mob) {
-        return mob.goalSelector.getAvailableGoals().stream().map(w->w.getGoal()).filter(SourceBreakPortalGoal.class::isInstance)
-                .map(SourceBreakPortalGoal.class::cast).findFirst().orElse(null);
+        for (var wrapped : mob.goalSelector.getAvailableGoals())
+            if (wrapped.getGoal() instanceof SourceBreakPortalGoal portal) return portal;
+        return null;
     }
 
     public static boolean woodenPortal(BlockState state) {

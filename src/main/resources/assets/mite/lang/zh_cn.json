@@ -1367,6 +1367,8 @@
   "mite.config.async_pathfinding": "异步寻路",
   "mite.config.async_pathfinding.tooltip": "将支持的敌对生物寻路计算分散到后台工作线程，减少服务器卡顿；可能延迟路径决策。",
   "mite.config.ai_load_reduction": "降低 AI 计算负载",
+  "mite.config.client_assisted_pathfinding": "客户端辅助寻路",
+  "mite.config.client_assisted_pathfinding.tooltip": "多人游戏中，玩家的客户端为追击自己的僵尸计算候选路线。双方开启后生效，服务端逐段核验。",
   "mite.config.ai_load_reduction.tooltip": "错开动物寻找食物、水和怪物寻路等高开销扫描，降低服务器负载；可能延迟部分 AI 决策。",
   "mite.config.maximum": "上限",
   "mite.config.maximum.tooltip": "原始上限：%s。未编辑的数值沿用原规则；输入 1–255 指定上限，0 清除上限覆盖。还原会清除覆盖并重新启用该附魔。",

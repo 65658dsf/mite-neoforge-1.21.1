@@ -39,7 +39,7 @@ public final class NativeArachnidEvents {
         if (event.getEntity() instanceof Spider spider && managed(spider)) tickSource(spider);
     }
     public static void tickSource(Spider spider) {
-        if (spider.level().isClientSide || !spider.isAlive() || spider.isNoAi()) return;
+        if (spider.level().isClientSide || !spider.isAlive() || spider.isNoAi() || HostileAiRange.sleeping(spider)) return;
         SourceVanillaMobLoot.initialize(spider);
         acquireTarget(spider);
         if (spider.getTarget() instanceof Player && peacefulHere(spider) && !(spider.getLastHurtByMob() instanceof Player)

@@ -105,7 +105,8 @@ public abstract class OrdinarySkeletonMixin extends Monster implements OrdinaryS
 
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void mite$chooseWeapon(CallbackInfo ci) {
-        if (!isNoAi() && isAlive() && (getMainHandItem().isEmpty() || (tickCount + getId()) % 10 == 0)) mite$updateDualWeapons();
+        if (!isNoAi() && isAlive() && (getMainHandItem().isEmpty() || (tickCount + getId()) % 10 == 0)
+                && !io.github.ningmeng123.mite.entity.HostileAiRange.sleeping(this)) mite$updateDualWeapons();
     }
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder); builder.define(MITE_TYPE, 0);

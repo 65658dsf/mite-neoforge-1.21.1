@@ -89,7 +89,7 @@ public abstract class MeleeAttackPursuitMixin {
         }
         if (--mite$replanTicks <= 0) {
             path = mite$findPursuit(target);
-            mite$replanTicks = 10;
+            mite$replanTicks = MeleePursuitPaths.pending(mob) ? 1 : MeleePursuitPaths.normalReplanDelay(mob);
             if (path != mob.getNavigation().getPath() || mob.getNavigation().isDone())
                 mob.getNavigation().moveTo(path, speedModifier);
             // Native moveTo keeps its existing object when both routes have the same nodes.

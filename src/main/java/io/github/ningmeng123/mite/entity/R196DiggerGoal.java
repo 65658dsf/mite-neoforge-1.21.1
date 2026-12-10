@@ -45,23 +45,20 @@ public final class R196DiggerGoal extends Goal {
     private final PathfinderMob mob;
     private BlockPos target;
     private int progress = -1, cooldown = 40, pause;
+    private long nextWalkingReview;
     private boolean active;
     private boolean overheadDigging, started;
     private final ZombieRoutePlanner pursuit;
     public R196DiggerGoal(PathfinderMob mob) { this.mob=mob; pursuit=new ZombieRoutePlanner(mob,this);setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK)); }
     public static boolean watcher(PathfinderMob mob) {
         String source=io.github.ningmeng123.mite.worldgen.R196MobSpawning.sourceClass(mob);
-        if(source==null || source.equals("tn")) return false; // Pigman executes oldAi, not its inherited selectors.
-        for(var value:io.github.ningmeng123.mite.rules.R196MobRules.sourceData().getAsJsonArray("entities")) {
-            var row=value.getAsJsonObject();
-            if(source.equals(row.get("source_class").getAsString()))
-                return row.getAsJsonArray("hierarchy").asList().stream().anyMatch(v->"EntityAnimalWatcher".equals(v.getAsString()));
-        }
-        return false;
+        // Pigman executes oldAi, not its inherited selectors.
+        return !"tn".equals(source) && SourceMonsterTargeting.sourceIs(source, "EntityAnimalWatcher");
     }
     public static R196DiggerGoal first(PathfinderMob mob) {
-        return mob.goalSelector.getAvailableGoals().stream().map(w->w.getGoal()).filter(R196DiggerGoal.class::isInstance)
-                .map(R196DiggerGoal.class::cast).findFirst().orElse(null);
+        for (var wrapped : mob.goalSelector.getAvailableGoals())
+            if (wrapped.getGoal() instanceof R196DiggerGoal digger) return digger;
+        return null;
     }
     public BlockPos targetBlock() { return target; }
     public int progress() { return progress; }
@@ -273,7 +270,6 @@ public final class R196DiggerGoal extends Goal {
         Vec3 highEye=mob.getEyePosition().add(0,1,0);
         boolean over=passable(BlockPos.containing(highEye))&&clip(highEye,prey.getEyePosition()).getType()==HitResult.Type.MISS;
         if(distance>(over?8D:R196MonsterAi.frenzied(mob)?6D:4D)) return false;
-        pathToTarget();
         if(!mob.getNavigation().isDone()||SourceMeleeGoal.canStrike(mob,prey)) return false;
         Vec3 center=prey.position().add(0,prey.getBbHeight()*.5F,0);
         if(passable(BlockPos.containing(prey.getX(),prey.getY()+prey.getBbHeight(),prey.getZ()).above())&&scan(clip(mob.getEyePosition(),center.add(0,1,0)))) return true;
@@ -324,7 +320,8 @@ public final class R196DiggerGoal extends Goal {
         if(pause>0) return pause!=1||!pathIsCloser();
         var prey=mob.getTarget();
         if(!active||target==null||!canDestroy(target,true)||prey==null||!prey.isAlive()||mob.blockPosition().equals(prey.blockPosition())) return false;
-        if(!overheadDigging&&ZombieRoutePlanner.applies(mob)&&MobCombat.ticksWithOffset(mob)%ZombieRoutePlanner.REPLAN_TICKS==0) {
+        if(!overheadDigging&&ZombieRoutePlanner.applies(mob)&&mob.level().getGameTime()>=nextWalkingReview) {
+            nextWalkingReview=mob.level().getGameTime()+MeleePursuitPaths.normalReplanDelay(mob);
             var plan=pursuit.plan();
             if(plan.portal()||plan.completeWalkingRoute()&&!plan.choosesBreaking()) return false;
         }

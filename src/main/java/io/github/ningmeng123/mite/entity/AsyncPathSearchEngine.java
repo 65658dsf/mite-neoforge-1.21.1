@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.entity;
 
 import io.github.ningmeng123.mite.Mite;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -35,12 +36,13 @@ import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.level.pathfinder.Target;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** Native A* bookkeeping on workers; every live evaluator operation stays on the server thread. @author NingMeng123 */
+/** Budgeted worker callbacks and resumable ground detours. Live evaluation stays on the server thread. @author NingMeng123 */
 @EventBusSubscriber(modid = Mite.MOD_ID)
 public final class AsyncPathSearchEngine {
     private static final int MAX_TASKS = 64;
@@ -51,17 +53,31 @@ public final class AsyncPathSearchEngine {
 
     private AsyncPathSearchEngine() {}
 
+    static boolean supports(Set<BlockPos> targets, int maxNodes) {
+        return !targets.isEmpty() && targets.size() <= 4096 && maxNodes >= 1 && maxNodes <= 8192;
+    }
+
     /** Main thread only. A null return asks the caller to use its existing synchronous fallback. */
     @Nullable public static Task submit(ServerLevel level, PathNavigationRegion region, Mob mob, NodeEvaluator evaluator,
             Set<BlockPos> targets, int maxNodes, float range, int accuracy, float multiplier, BooleanSupplier stillCurrent) {
+        return submit(level, region, mob, evaluator, targets, maxNodes, range, accuracy, multiplier, stillCurrent, null);
+    }
+
+    @Nullable static Task submit(ServerLevel level, PathNavigationRegion region, Mob mob, NodeEvaluator evaluator,
+            Set<BlockPos> targets, int maxNodes, float range, int accuracy, float multiplier, BooleanSupplier stillCurrent,
+            @Nullable SlicedPursuitDetour detour) {
         MinecraftServer server = level.getServer();
         requireMain(server);
-        if (STOPPING.contains(server) || targets.isEmpty() || maxNodes < 1 || maxNodes > 8192 || targets.size() > 4096)
+        if (STOPPING.contains(server) || !supports(targets, maxNodes))
             return null;
         State state = STATES.computeIfAbsent(server, State::new);
         if (state.stopping || state.tasks.size() >= MAX_TASKS) return null;
-        Task task = new Task(state, level, region, mob, evaluator, targets, maxNodes, range, accuracy, multiplier, stillCurrent);
+        Task task = new Task(state, level, region, mob, evaluator, targets, maxNodes, range, accuracy, multiplier, stillCurrent, detour);
         state.tasks.add(task);
+        if (detour != null) {
+            state.detours.addLast(task);
+            return task;
+        }
         try {
             state.workers.execute(task);
         } catch (RejectedExecutionException rejected) {
@@ -94,11 +110,48 @@ public final class AsyncPathSearchEngine {
     }
 
     @SubscribeEvent public static void beforeTick(ServerTickEvent.Pre event) {
-        pump(event.getServer(), phaseBudgetNanos());
+        MinecraftServer server = event.getServer();
+        State state = STATES.get(server);
+        if (state == null) return;
+        state.tickStarted = System.nanoTime();
+        state.tickNumber = server.getTickCount();
+        long phase = phaseBudgetNanos();
+        long early = earlyBudget(phase);
+        state.shiftedBudget = state.tasks.isEmpty() ? 0L : phase - early;
+        pump(server, early);
     }
 
     @SubscribeEvent public static void afterTick(ServerTickEvent.Post event) {
-        pump(event.getServer(), phaseBudgetNanos());
+        MinecraftServer server = event.getServer();
+        State state = STATES.get(server);
+        if (state == null) return;
+        if (state.tasks.isEmpty()) {
+            state.carriedBudget = 0L;
+            return;
+        }
+        int tick = server.getTickCount();
+        long[] samples = server.getTickTimesNanos();
+        // NeoForge fires Post after Minecraft writes THIS tick to the native timing ring.
+        long spent = samples[Math.floorMod(tick, samples.length)];
+        if (state.tickNumber == tick) spent = Math.max(spent, System.nanoTime() - state.tickStarted);
+        long normal = phaseBudgetNanos();
+        long requested = normal + state.carriedBudget + (state.tickNumber == tick ? state.shiftedBudget : 0L);
+        long budget = postBudget(server.tickRateManager().nanosecondsPerTick(), spent, requested);
+        // A busy tick can carry at most one regular phase. Pre still guarantees progress.
+        state.carriedBudget = Math.min(normal, requested - budget);
+        if (budget > 0L) pump(server, budget);
+    }
+
+    static long earlyBudget(long phase) {
+        // Give waiting mobs and workers a turn before entity AI. Schedule the rest only
+        // once the cost of this tick's entities, world work and any GC pause is known.
+        return Math.min(phase, 1_000_000L);
+    }
+
+    static long postBudget(long tickDuration, long alreadySpent, long requested) {
+        // Leave room for a non-preemptible evaluator call and the remaining Post handlers.
+        long reserve = Math.min(2_000_000L, tickDuration / 20);
+        return Math.min(requested, Math.max(0L, tickDuration - reserve - alreadySpent));
     }
 
     @SubscribeEvent public static void stopping(ServerStoppingEvent event) {
@@ -131,12 +184,15 @@ public final class AsyncPathSearchEngine {
         @Nullable private NodeEvaluator evaluator;
         @Nullable private BooleanSupplier stillCurrent;
         @Nullable private WorkerRegion workerRegion;
+        @Nullable private SlicedPursuitDetour detour;
         private boolean prepared, cleaned, finishing;
         private int callbackDepth;
         private long checkedTick = Long.MIN_VALUE;
+        @Nullable private Vec3 checkedDetourPosition;
 
         private Task(State state, ServerLevel level, PathNavigationRegion region, Mob mob, NodeEvaluator evaluator,
-                Set<BlockPos> targets, int maxNodes, float range, int accuracy, float multiplier, BooleanSupplier stillCurrent) {
+                Set<BlockPos> targets, int maxNodes, float range, int accuracy, float multiplier, BooleanSupplier stillCurrent,
+                @Nullable SlicedPursuitDetour detour) {
             this.state = state; this.level = level; this.region = region; this.mob = mob; this.evaluator = evaluator;
             createdTick = state.server.getTickCount();
             this.stillCurrent = stillCurrent; this.maxNodes = maxNodes; this.range = range;
@@ -145,7 +201,8 @@ public final class AsyncPathSearchEngine {
             for (BlockPos target : targets) positions.add(target.immutable());
             this.targets = Collections.unmodifiableSet(positions);
             // The native outer method only calls getProfiler on this main-thread-created wrapper.
-            workerRegion = new WorkerRegion(level);
+            this.detour = detour;
+            if (detour == null) workerRegion = new WorkerRegion(level);
         }
 
         public boolean done() { return done; }
@@ -164,6 +221,13 @@ public final class AsyncPathSearchEngine {
             if (done) return;
             cancelled = true;
             recordFailure(reason);
+            if (detour != null) {
+                detour.requestStop();
+                state.detours.remove(this);
+                workerStopped = true;
+                state.completed.add(this);
+                return;
+            }
             MainCall<?> pending = waiting;
             if (pending != null) pending.future.completeExceptionally(reason);
             if (!started && state.workers.remove(this)) {
@@ -181,8 +245,9 @@ public final class AsyncPathSearchEngine {
                 cancelMain(new CancellationException("Path search exceeded its absolute tick lifetime"));
                 return false;
             }
-            if (!terminal && checkedTick == tick) return true;
+            if (!terminal && checkedTick == tick && (detour == null || mob.position().equals(checkedDetourPosition))) return true;
             checkedTick = tick;
+            if (detour != null) checkedDetourPosition = mob.position();
             try {
                 if (stillCurrent != null && stillCurrent.getAsBoolean()) return true;
                 cancelMain(new CancellationException("Path search inputs changed"));
@@ -232,6 +297,10 @@ public final class AsyncPathSearchEngine {
         }
 
         private void cleanupMain() {
+            if (detour != null) {
+                try { detour.close(); } catch (Throwable error) { recordFailure(error); }
+                return;
+            }
             if (!prepared || cleaned) return;
             cleaned = true;
             try { evaluator.done(); } catch (Throwable error) { recordFailure(error); }
@@ -255,7 +324,29 @@ public final class AsyncPathSearchEngine {
         }
 
         private void releaseLiveReferences() {
-            level = null; region = null; mob = null; evaluator = null; stillCurrent = null; workerRegion = null;
+            level = null; region = null; mob = null; evaluator = null; stillCurrent = null; workerRegion = null; detour = null;
+        }
+
+        private void advanceDetour(long deadline) {
+            if (!current(false)) return;
+            callbackDepth++;
+            try {
+                if (!started) {
+                    started = true;
+                    detour.start(mob, targets);
+                }
+                if (!cancelled) detour.advance(24, deadline);
+                if (detour.done) result = detour.result;
+            } catch (Throwable error) {
+                recordFailure(error);
+            } finally {
+                callbackDepth--;
+                if (detour.done || cancelled || failure != null) {
+                    workerStopped = true;
+                    if (state.stopping) finishMain();
+                    else state.completed.add(this);
+                } else state.detours.addLast(this);
+            }
         }
     }
 
@@ -330,9 +421,12 @@ public final class AsyncPathSearchEngine {
         private final MinecraftServer server;
         private final ThreadPoolExecutor workers;
         private final LinkedHashSet<Task> tasks = new LinkedHashSet<>();
+        private final ArrayDeque<Task> detours = new ArrayDeque<>();
         private final LinkedBlockingQueue<MainCall<?>> callbacks = new LinkedBlockingQueue<>();
         private final ConcurrentLinkedQueue<Task> completed = new ConcurrentLinkedQueue<>();
         private boolean stopping;
+        private long tickStarted, carriedBudget, shiftedBudget;
+        private int tickNumber = Integer.MIN_VALUE;
 
         State(MinecraftServer server) {
             this.server = server;
@@ -348,6 +442,7 @@ public final class AsyncPathSearchEngine {
         int pump(long budget) {
             long start = System.nanoTime();
             int calls = 0;
+            int consecutiveWorkerCalls = 0;
             for (Task task : new ArrayList<>(tasks))
                 if (server.getTickCount() - task.createdTick >= MAX_TASK_AGE_TICKS)
                     task.cancelMain(new CancellationException("Path search exceeded its absolute tick lifetime"));
@@ -355,11 +450,22 @@ public final class AsyncPathSearchEngine {
                 Task terminal = completed.poll();
                 if (terminal != null) { terminal.finishMain(); continue; }
                 if (tasks.isEmpty()) break;
+                // Spend the gap between worker handoffs expanding a native detour. Both
+                // queues share the phase deadline, and neither can starve the other.
+                if (!detours.isEmpty() && (consecutiveWorkerCalls >= 8 || callbacks.isEmpty())) {
+                    long now = System.nanoTime();
+                    long remaining = budget - (now - start);
+                    if (remaining <= 0L) break;
+                    detours.removeFirst().advanceDetour(now + Math.min(250_000L, remaining));
+                    consecutiveWorkerCalls = 0;
+                    calls++;
+                    continue;
+                }
                 try {
                     long remaining = budget - (System.nanoTime() - start);
                     if (remaining <= 0L) break;
                     MainCall<?> call = callbacks.poll(Math.min(HANDSHAKE_WAIT_NANOS, remaining), TimeUnit.NANOSECONDS);
-                    if (call != null) { call.execute(); calls++; }
+                    if (call != null) { call.execute(); calls++; consecutiveWorkerCalls++; }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     break;

@@ -54,7 +54,7 @@ public final class VanillaMeleePursuit {
 
     public static boolean applies(PathfinderMob mob, @Nullable LivingEntity target) {
         return supports(mob) && !mob.level().isClientSide && target instanceof Player player && target.isAlive()
-                && target.level() == mob.level() && MeleePursuitPaths.inRange(mob, target)
+                && target.level() == mob.level() && (MeleePursuitPaths.inRange(mob, target) || ClientPursuitHints.supported(mob, target))
                 && !player.isCreative() && !player.isSpectator();
     }
 

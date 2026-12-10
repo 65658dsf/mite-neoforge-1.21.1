@@ -267,8 +267,7 @@ public final class PathSearchBudgetGameTests {
             optimized(() -> {
                 System.setProperty("mite.asyncPathfinding", "true");
                 AsyncMeleePursuit.begin(mob, f.player, false);
-                var region = new LoadedPathNavigationRegion(h.getLevel(), f.origin, f.origin.east(8));
-                Path path = AsyncMeleePursuit.query(mob, region, new WalkNodeEvaluator(), Set.of(f.origin.east(8)),
+                Path path = AsyncMeleePursuit.query(mob, () -> { throw new AssertionError("Unsupported work must not capture a worker snapshot"); }, Set.of(f.origin.east(8)),
                         8193, 48F, 1, 1F, () -> {}, () -> PathSearchBudget.synchronous(mob, () -> {
                             calls.incrementAndGet(); return null;
                         }));
