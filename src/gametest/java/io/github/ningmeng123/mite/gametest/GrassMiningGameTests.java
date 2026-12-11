@@ -1,11 +1,15 @@
 package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat;
 import io.github.ningmeng123.mite.mining.MiningProgress;
 import io.github.ningmeng123.mite.registry.MiteItems;
+import io.github.ningmeng123.mite.registry.MiteTools;
+import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +43,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -45,6 +54,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /** Grass hardness, independent float vectors and actual server harvest paths. @author NingMeng123 */
 @GameTestHolder("mite")
@@ -56,6 +67,46 @@ public final class GrassMiningGameTests {
             Blocks.TALL_GRASS.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER),
             Blocks.LARGE_FERN.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER),
             Blocks.LARGE_FERN.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
+
+    @GameTest(template = "empty")
+    public static void scythesRollOneInFiveForShortGrassAndEitherTallGrassHalf(GameTestHelper helper) {
+        var tools = new ArrayList<ItemStack>();
+        tools.add(ItemStack.EMPTY);
+        for (var definition : MiteTools.definitions()) {
+            if (definition.family() == ToolFamily.SCYTHE)
+                tools.add(new ItemStack(MiteTools.get(definition.id())));
+        }
+        if (SimplySwordsCompat.enabled()) {
+            tools.add(new ItemStack(SimplySwordsCompat.weapon("copper", "scythe")));
+            tools.add(new ItemStack(MiteTools.get("simplyswords:iron_scythe")));
+        }
+        var player = groundedPlayer(helper);
+        try (var fixture = new PlantFixture(helper, helper.absolutePos(new BlockPos(1, 2, 1)))) {
+            for (BlockState state : GRASS_STATES) {
+                if (!state.is(Blocks.SHORT_GRASS) && !state.is(Blocks.TALL_GRASS)) continue;
+                var pos = fixture.place(state);
+                var table = helper.getLevel().getServer().reloadableRegistries().getLootTable(state.getBlock().getLootTable());
+                for (ItemStack tool : tools) {
+                    var params = new LootParams.Builder(helper.getLevel())
+                            .withParameter(LootContextParams.ORIGIN, pos.getCenter())
+                            .withParameter(LootContextParams.BLOCK_STATE, state)
+                            .withParameter(LootContextParams.THIS_ENTITY, player)
+                            .withParameter(LootContextParams.TOOL, tool).create(LootContextParamSets.BLOCK);
+                    for (float roll : new float[]{Math.nextDown(.125F), .125F, Math.nextDown(.2F), .2F}) {
+                        var random = new LegacyRandomSource(196L) {
+                            @Override public float nextFloat() { return roll; }
+                        };
+                        var drops = table.getRandomItems(params, random);
+                        boolean seed = roll < (tool.isEmpty() ? .125F : .2F);
+                        helper.assertValueEqual(drops.size(), seed ? 1 : 0, "Grass seed roll " + roll + " with " + tool);
+                        if (seed) helper.assertTrue(drops.getFirst().is(Items.WHEAT_SEEDS) && drops.getFirst().getCount() == 1,
+                                "A successful harvest drops one wheat seed");
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void fiveGrassBlocksAndBothDoubleHalvesUseLocalHardnessOnly(GameTestHelper helper) {
@@ -304,6 +355,9 @@ public final class GrassMiningGameTests {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         try {
+            // This embedded client enters play directly, so advertise its optional play channels before login.
+            ChannelAttributes.getOrCreateCommonChannels(connection, ConnectionProtocol.PLAY)
+                    .addAll(NetworkRegistry.getCommonPlayChannels(PacketFlow.CLIENTBOUND));
             helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
             player.setGameMode(GameType.SURVIVAL);
             player.moveTo(Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 2, 2))));

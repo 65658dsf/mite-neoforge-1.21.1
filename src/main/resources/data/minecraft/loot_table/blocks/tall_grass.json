@@ -54,8 +54,8 @@
                   "condition": "minecraft:survives_explosion"
                 },
                 {
-                  "chance": 0.125,
-                  "condition": "minecraft:random_chance"
+                  "condition": "minecraft:reference",
+                  "name": "mite:grass_seed_drop"
                 }
               ],
               "name": "minecraft:wheat_seeds"
@@ -118,8 +118,8 @@
                   "condition": "minecraft:survives_explosion"
                 },
                 {
-                  "chance": 0.125,
-                  "condition": "minecraft:random_chance"
+                  "condition": "minecraft:reference",
+                  "name": "mite:grass_seed_drop"
                 }
               ],
               "name": "minecraft:wheat_seeds"

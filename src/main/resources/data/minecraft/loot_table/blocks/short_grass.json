@@ -23,8 +23,8 @@
               "type": "minecraft:item",
               "conditions": [
                 {
-                  "chance": 0.125,
-                  "condition": "minecraft:random_chance"
+                  "condition": "minecraft:reference",
+                  "name": "mite:grass_seed_drop"
                 }
               ],
               "functions": [

@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "mite:rusted_iron_scythe",
+    "mite:copper_scythe",
+    "mite:silver_scythe",
+    "mite:golden_scythe",
+    "mite:iron_scythe",
+    "mite:ancient_metal_scythe",
+    "mite:mithril_scythe",
+    "mite:adamantium_scythe",
+    "mite:vibranium_scythe",
+    { "id": "#mite:simplyswords/enchantable/harvesting", "required": false }
+  ]
+}
