@@ -65,11 +65,12 @@ public final class MiteFoodCatalog {
     }
 
     private static void modifyDefaults(ModifyDefaultComponentsEvent event) {
+        // FoodProperties snapshots each returned stack with its current default components.
+        event.modify(Items.BOWL, patch -> patch.set(DataComponents.MAX_STACK_SIZE, 16));
+        event.modify(Items.BUCKET, patch -> patch.set(DataComponents.MAX_STACK_SIZE, 8));
         Catalog.ENTRIES.forEach((item, entry) -> event.modify(item, patch -> patch
                 .set(DataComponents.MAX_STACK_SIZE, entry.stackLimit())
                 .set(DataComponents.FOOD, components(entry))));
-        event.modify(Items.BOWL, patch -> patch.set(DataComponents.MAX_STACK_SIZE, 16));
-        event.modify(Items.BUCKET, patch -> patch.set(DataComponents.MAX_STACK_SIZE, 8));
         // Cake is eaten from its placed block; a handheld cake must not receive FOOD.
         event.modify(Items.CAKE, patch -> patch.set(DataComponents.MAX_STACK_SIZE, 8));
         // Its custom finish method never applies FOOD: this native component is misleading metadata.

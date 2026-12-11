@@ -269,8 +269,9 @@ public final class WaterBowlSoupGameTests {
                 .filter(page -> SuspiciousStewJeiRecipes.isDisplayVariant(page.displayId())).toList();
         for (var profile : WorkbenchJeiRecipes.profiles().values()) {
             var stationPages = workbenchPages.stream().filter(page -> page.workstationId().equals(profile.id())).toList();
-            helper.assertValueEqual(stationPages.size(), pages.size(), "Each workbench and the inventory expose all real flower variants");
-            helper.assertValueEqual(stationPages.stream().map(page -> page.displayId()).distinct().count(), (long) pages.size(),
+            int expectedPages = profile.fletching() ? 0 : pages.size();
+            helper.assertValueEqual(stationPages.size(), expectedPages, "Flower recipes are available in inventory and at crafting workbenches: " + profile.id());
+            helper.assertValueEqual(stationPages.stream().map(page -> page.displayId()).distinct().count(), (long) expectedPages,
                     "Distinct flower effects have distinct viewer identities within each workstation");
         }
         for (var page : workbenchPages) {

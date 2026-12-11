@@ -175,6 +175,26 @@ public final class FoodCatalogGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void pumpkinSoupAndFlowerSaladReturnStackableBowls(GameTestHelper helper) {
+        for (Item item : new Item[]{MiteFoods.PUMPKIN_SOUP.get(), MiteFoods.SALAD.get()}) {
+            var player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.experienceLevel = 35;
+            player.getFoodData().setFoodLevel(0);
+            ((DualFoodData)player.getFoodData()).mite$setNutrition(0);
+            player.getInventory().setItem(1, new ItemStack(Items.BOWL, 15));
+            var servings = new ItemStack(item, 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, servings);
+            var lastServing = servings.finishUsingItem(helper.getLevel(), player);
+            helper.assertTrue(lastServing.is(item) && lastServing.getCount() == 1, "One serving remains in hand");
+            helper.assertValueEqual(player.getInventory().getItem(1).getCount(), 16, "The first bowl merges into the existing stack");
+            var lastBowl = lastServing.finishUsingItem(helper.getLevel(), player);
+            helper.assertTrue(lastBowl.getCount() == 1 && ItemStack.isSameItemSameComponents(lastBowl, new ItemStack(Items.BOWL)),
+                    "The last serving returns a bowl with the components of a freshly crafted bowl");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void containersAndCakeRemainDistinctFromOrdinaryHandheldFood(GameTestHelper helper) {
         helper.assertValueEqual(profile(Items.MILK_BUCKET), new FoodProfile(0, 4, true, false, false, 0, true, true), "Milk supplies nutrition only and is a drink");
         helper.assertValueEqual(new ItemStack(Items.MILK_BUCKET).getMaxStackSize(), 1, "Milk bucket cannot stack");
