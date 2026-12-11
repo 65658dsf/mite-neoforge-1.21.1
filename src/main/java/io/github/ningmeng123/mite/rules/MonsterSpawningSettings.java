@@ -41,6 +41,27 @@ public final class MonsterSpawningSettings {
     public static final Settings DEFAULTS = Settings.from(Map.of());
     private MonsterSpawningSettings() {}
 
+    private static boolean intervalElapsed(long now, long lastAttempt, int ticks) {
+        long elapsed = now - lastAttempt;
+        return lastAttempt == Long.MIN_VALUE || now < lastAttempt || elapsed < 0 || elapsed >= ticks;
+    }
+
+    /** Per-dimension clock. Odd blood-moon intervals alternate the two neighboring whole ticks. */
+    public static final class HostileSchedule {
+        private long lastAttempt = Long.MIN_VALUE;
+        private boolean shortHalfNext;
+
+        public int roundsDue(long now, Settings settings, boolean blood, boolean fixedReferenceTiming) {
+            int configured = (int)settings.value(Option.HOSTILE_INTERVAL_TICKS);
+            int wait = fixedReferenceTiming ? 1 : configured;
+            if (blood) wait = Math.max(1, (configured + (shortHalfNext ? 0 : 1)) / 2);
+            if (!intervalElapsed(now, lastAttempt, wait)) return 0;
+            lastAttempt = now;
+            shortHalfNext = blood && configured % 2 == 1 && !shortHalfNext;
+            return blood && configured == 1 ? 2 : 1;
+        }
+    }
+
     public record Settings(Map<String, Double> values) {
         public Settings {
             var checked = new HashMap<String, Double>();
@@ -55,7 +76,7 @@ public final class MonsterSpawningSettings {
         /** Missing fields inherit defaults so earlier configuration snapshots remain readable. */
         public static Settings from(Map<String, Double> values) { return new Settings(values); }
         public double value(Option option) { return values.get(option.key()); }
-        /** Reference mode ignores saved custom population and timing fields without deleting them. */
+        /** Select R196 population and pass probabilities. Blood-moon scheduling uses the saved interval in both presets. */
         public boolean reference() { return value(Option.REFERENCE_RULES) == 1D; }
 
         /** One player's 17x17 area; fractions accumulate before the final population is rounded down. */
@@ -74,9 +95,7 @@ public final class MonsterSpawningSettings {
 
         /** Re-read the interval each tick, including while waiting, so shortening it takes effect immediately. */
         public boolean ready(long now, long lastAttempt) {
-            long elapsed = now - lastAttempt;
-            return lastAttempt == Long.MIN_VALUE || now < lastAttempt || elapsed < 0
-                    || elapsed >= (long)value(Option.HOSTILE_INTERVAL_TICKS);
+            return intervalElapsed(now, lastAttempt, (int)value(Option.HOSTILE_INTERVAL_TICKS));
         }
     }
 }

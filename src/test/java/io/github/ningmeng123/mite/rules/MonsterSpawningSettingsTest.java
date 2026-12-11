@@ -71,6 +71,36 @@ class MonsterSpawningSettingsTest {
         assertTrue(MonsterSpawningSettings.DEFAULTS.ready(Long.MAX_VALUE, Long.MAX_VALUE - 1));
     }
 
+    @Test void oddBloodIntervalsAlternateAndOneTickAllowsTwoRounds() {
+        for (boolean reference : new boolean[]{false, true}) {
+            var schedule = new MonsterSpawningSettings.HostileSchedule();
+            var nine = settings(HOSTILE_INTERVAL_TICKS, 9D);
+            for (int tick = 0; tick <= 90; tick++) {
+                assertEquals(tick % 9 == 0 || tick % 9 == 4 ? 1 : 0, schedule.roundsDue(tick, nine, true, reference));
+            }
+            var one = settings(HOSTILE_INTERVAL_TICKS, 1D);
+            assertEquals(2, schedule.roundsDue(91, one, true, reference));
+            assertEquals(0, schedule.roundsDue(91, one, true, reference));
+            assertEquals(2, schedule.roundsDue(92, one, true, reference));
+            assertEquals(1, schedule.roundsDue(93, one, false, reference));
+        }
+    }
+
+    @Test void moonTransitionsAndLiveIntervalEditsRecalculateTheCurrentWait() {
+        var schedule = new MonsterSpawningSettings.HostileSchedule();
+        var nine = settings(HOSTILE_INTERVAL_TICKS, 9D);
+        assertEquals(1, schedule.roundsDue(100, nine, false, false));
+        assertEquals(0, schedule.roundsDue(105, nine, false, false));
+        assertEquals(1, schedule.roundsDue(105, nine, true, false));
+        var six = settings(HOSTILE_INTERVAL_TICKS, 6D);
+        assertEquals(0, schedule.roundsDue(107, six, true, false));
+        assertEquals(1, schedule.roundsDue(108, six, true, false));
+        assertEquals(0, schedule.roundsDue(113, six, false, false));
+        assertEquals(1, schedule.roundsDue(114, six, false, false));
+        assertEquals(1, schedule.roundsDue(115, six, false, true));
+        assertEquals(1, schedule.roundsDue(10, six, true, false));
+    }
+
     @Test void invalidNumbersAndFractionalIntegerFieldsCannotReachRuntimeSettings() {
         for (var option : MonsterSpawningSettings.Option.values()) {
             for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY,

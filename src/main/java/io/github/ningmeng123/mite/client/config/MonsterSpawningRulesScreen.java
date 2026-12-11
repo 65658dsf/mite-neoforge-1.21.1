@@ -134,7 +134,9 @@ public final class MonsterSpawningRulesScreen extends Screen {
                 case BASE_CAP, BLOOD_CAP, DAILY_CAP_INCREASE, MAXIMUM_CAP -> true;
                 default -> false;
             };
-            box.setEditable(editable && !saving && (addonControls || !reference() || MiteExtensions.policy().configurableHostileSpawningSettings()) && !iteOwnsCap);
+            boolean activeInPreset = addonControls || !reference() || option.baseOption() == Option.HOSTILE_INTERVAL_TICKS
+                    || MiteExtensions.policy().configurableHostileSpawningSettings();
+            box.setEditable(editable && !saving && activeInPreset && !iteOwnsCap);
             box.setTextColor(invalid.contains(key) ? 0xFFFF5555 : EditBox.DEFAULT_TEXT_COLOR);
             box.setTooltip(Tooltip.create(description(option)));
             box.setResponder(text -> {

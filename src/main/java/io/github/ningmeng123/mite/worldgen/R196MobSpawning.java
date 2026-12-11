@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.rules.MonsterSpawningSettings.HostileSchedule;
 import io.github.ningmeng123.mite.rules.MonsterSpawningSettings.Option;
 import io.github.ningmeng123.mite.entity.MobKind;
 import io.github.ningmeng123.mite.entity.R196Mob;
@@ -139,7 +140,7 @@ public final class R196MobSpawning {
         final Random modulation = new Random();
         R196SpawnRules.RateState rate = new R196SpawnRules.RateState(0, 0, 0);
         long lastTick = Long.MIN_VALUE;
-        long lastHostileAttempt = Long.MIN_VALUE;
+        final HostileSchedule hostileSchedule = new HostileSchedule();
         List<ChunkPos> strongholds;
     }
     private static final class Tables {
@@ -454,31 +455,17 @@ public final class R196MobSpawning {
         var settings = extension().hostileSpawningSettings(MiteConfig.monsterSpawningSettings());
         boolean reference = referenceSpawning(level);
         boolean fixedTiming = reference && !extension().configurableHostileSpawningSettings();
-        boolean hostile = level.getDifficulty() != Difficulty.PEACEFUL && level.getServer().isSpawningMonsters()
-                && (fixedTiming || settings.ready(level.getGameTime(), state.lastHostileAttempt));
-        if (hostile) state.lastHostileAttempt = level.getGameTime();
-        float modifier = overworld ? step.modifier() : fixedTiming ? .25F : (float)settings.value(Option.DIMENSION_CHANCE_MULTIPLIER);
-        boolean low = hostile && Math.random() < R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, true, fixedTiming
-                ? R196SpawnRules.referenceHostilePassProbability(true, modifier) : settings.probability(true, modifier, moon.blood())),underworld(level));
-        boolean high = hostile && Math.random() < R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, false, fixedTiming
-                ? R196SpawnRules.referenceHostilePassProbability(false, modifier) : settings.probability(false, modifier, moon.blood())),underworld(level));
-        boolean periodic = Math.floorMod(level.getGameTime(), 400) == 0;
-        if (low || high) {
-            Map<Long, Boolean> chunks = eligibleChunks(level, true);
-            // Both height passes spend one dimension-wide allowance. Carry successful
-            // additions explicitly because newly added hidden sections may not yet be
-            // visible through getAllEntities during this same native server tick.
-            if (independentBudgets(level)) {
-                SpawnBudget budget = new SpawnBudget(monsterLimit(level,true,chunks.size(),moon.blood())-count(level,Category.MONSTER,true),
-                        monsterLimit(level,false,chunks.size(),moon.blood())-count(level,Category.MONSTER,false));
-                if (low && budget.deep>0) spawnPass(level,Category.MONSTER,true,chunks,false,Integer.MAX_VALUE,budget);
-                if (high && budget.shallow>0) spawnPass(level,Category.MONSTER,false,chunks,false,Integer.MAX_VALUE,budget);
-            } else {
-                int remaining = Math.max(0, monsterLimit(level,false,chunks.size(),moon.blood()) - count(level, Category.MONSTER, null));
-                if (low) remaining -= spawnPass(level, Category.MONSTER, true, chunks, false, remaining);
-                if (high && remaining > 0) spawnPass(level, Category.MONSTER, false, chunks, false, remaining);
-            }
+        int rounds = level.getDifficulty() != Difficulty.PEACEFUL && level.getServer().isSpawningMonsters()
+                ? state.hostileSchedule.roundsDue(level.getGameTime(), settings, moon.blood(), fixedTiming) : 0;
+        if (rounds > 0) {
+            float modifier = overworld ? step.modifier() : fixedTiming ? .25F : (float)settings.value(Option.DIMENSION_CHANCE_MULTIPLIER);
+            float deepChance = R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, true, fixedTiming
+                    ? R196SpawnRules.referenceHostilePassProbability(true, modifier) : settings.probability(true, modifier, moon.blood())), underworld(level));
+            float surfaceChance = R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, false, fixedTiming
+                    ? R196SpawnRules.referenceHostilePassProbability(false, modifier) : settings.probability(false, modifier, moon.blood())), underworld(level));
+            runHostileRounds(level, rounds, deepChance, surfaceChance, moon.blood());
         }
+        boolean periodic = Math.floorMod(level.getGameTime(), 400) == 0;
         if (periodic) {
             Map<Long, Boolean> chunks = eligibleChunks(level, false);
             if (level.getServer().isSpawningAnimals()) {
@@ -487,6 +474,32 @@ public final class R196MobSpawning {
         }
         if (R196SpawnRules.animalSpawnTick(level.getGameTime()) && level.getServer().isSpawningAnimals() && blueMoonNight(level)) {
             spawnPass(level, Category.ANIMAL, null, eligibleChunks(level, false), false);
+        }
+    }
+
+    private static void runHostileRounds(ServerLevel level, int rounds, float deepChance, float surfaceChance, boolean blood) {
+        Map<Long, Boolean> chunks = null;
+        SpawnBudget splitBudget = null;
+        int remaining = Integer.MAX_VALUE;
+        for (int round = 0; round < rounds && remaining > 0; round++) {
+            boolean deep = Math.random() < deepChance;
+            boolean surface = Math.random() < surfaceChance;
+            if (!deep && !surface) continue;
+            // Both height passes and any second round must debit the same tick's population budget.
+            if (chunks == null) {
+                chunks = eligibleChunks(level, true);
+                if (independentBudgets(level)) {
+                    splitBudget = new SpawnBudget(
+                            monsterLimit(level, true, chunks.size(), blood) - count(level, Category.MONSTER, true),
+                            monsterLimit(level, false, chunks.size(), blood) - count(level, Category.MONSTER, false));
+                } else {
+                    remaining = Math.max(0, monsterLimit(level, false, chunks.size(), blood) - count(level, Category.MONSTER, null));
+                }
+            }
+            if (deep && remaining > 0 && (splitBudget == null || splitBudget.deep > 0))
+                remaining -= spawnPass(level, Category.MONSTER, true, chunks, false, remaining, splitBudget);
+            if (surface && remaining > 0 && (splitBudget == null || splitBudget.shallow > 0))
+                remaining -= spawnPass(level, Category.MONSTER, false, chunks, false, remaining, splitBudget);
         }
     }
 
