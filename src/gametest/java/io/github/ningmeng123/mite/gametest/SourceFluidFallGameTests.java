@@ -3,8 +3,12 @@ package io.github.ningmeng123.mite.gametest;
 import io.github.ningmeng123.mite.world.SourceFluidFall;
 import io.github.ningmeng123.mite.world.TemporaryFluidChanges;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestListener;
+import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -18,6 +22,77 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class SourceFluidFallGameTests {
     private SourceFluidFallGameTests() {}
+
+    @GameTest(template = "fluid_fall", timeoutTicks = 360)
+    public static void lavaFlowOffALedgeRegeneratesObsidianBesideAWaterSource(GameTestHelper helper) {
+        var fixture = new Fixture(helper);
+        helper.testInfo.addListener(new GameTestListener() {
+            @Override public void testStructureLoaded(GameTestInfo info) {}
+            @Override public void testAddedForRerun(GameTestInfo original, GameTestInfo rerun, GameTestRunner runner) {}
+            @Override public void testPassed(GameTestInfo info, GameTestRunner runner) { fixture.close(); }
+            @Override public void testFailed(GameTestInfo info, GameTestRunner runner) { fixture.close(); }
+        });
+        var level = helper.getLevel();
+        BlockPos landing = fixture.pos(3, 2, 3);
+        BlockPos lip = landing.above();
+        BlockPos lava = lip.west(2);
+        BlockPos water = landing.south();
+        var stone = Blocks.STONE.defaultBlockState();
+        for (BlockPos pos : BlockPos.betweenClosed(lava, lip)) {
+            level.setBlock(pos.north(), stone, 2);
+            level.setBlock(pos.south(), stone, 2);
+        }
+        level.setBlock(lip.east(), stone, 2);
+        level.setBlock(lava.below(), stone, 2);
+        level.setBlock(lip.west().below(), stone, 2);
+        level.setBlock(landing.below(), stone, 2);
+        // Give the water its own drain to the south so the landing stays empty between harvests.
+        level.setBlock(water.below(), stone, 2);
+        level.setBlock(water.east(), stone, 2);
+        level.setBlock(water.west(), stone, 2);
+        level.setBlockAndUpdate(water, Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(lava, Blocks.LAVA.defaultBlockState());
+
+        Runnable checkObsidian = () -> helper.assertTrue(level.getBlockState(landing).is(Blocks.OBSIDIAN),
+                "The scheduled lava flow should produce obsidian at the empty landing");
+        helper.startSequence().thenWaitUntil(checkObsidian)
+                .thenExecute(() -> level.destroyBlock(landing, false))
+                .thenWaitUntil(checkObsidian)
+                .thenExecute(() -> {
+                    helper.assertTrue(level.getFluidState(lava).is(Fluids.LAVA), "The upstream lava source survives");
+                    helper.assertTrue(level.getFluidState(water).is(Fluids.WATER), "The adjacent water source survives");
+                    helper.assertTrue(TemporaryFluidChanges.get(level).at(landing) == null,
+                            "Solid obsidian must have no pending liquid decay");
+                }).thenSucceed();
+    }
+
+    @GameTest(template = "fluid_fall")
+    public static void freefallChecksWaterBesideTheLanding(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            var level = helper.getLevel();
+            BlockPos lip = fixture.pos(3, 4, 3);
+            BlockPos landing = lip.below();
+            var lava = Fluids.FLOWING_LAVA.getFlowing(4, false);
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                fixture.clear();
+                BlockPos water = landing.relative(direction);
+                var flow = Fluids.FLOWING_WATER.getFlowing(3, false);
+                level.setBlock(water, flow.createLegacyBlock(), 2);
+                level.setBlock(lip, lava.createLegacyBlock(), 2);
+                level.getFluidState(lip).tick(level, lip);
+                helper.assertTrue(level.getBlockState(landing).is(Blocks.OBSIDIAN),
+                        "Flowing water on the " + direction + " face hardens the falling lava");
+                helper.assertTrue(level.getBlockState(lip).isAir(), "Freefall vacates the original lava cell");
+                helper.assertTrue(level.getFluidState(water).equals(flow), "The water remains in its own cell");
+            }
+            fixture.clear();
+            level.setBlock(landing.below(), Blocks.WATER.defaultBlockState(), 2);
+            level.setBlock(lip, lava.createLegacyBlock(), 2);
+            level.getFluidState(lip).tick(level, lip);
+            helper.assertTrue(level.getBlockState(landing).isAir(), "Water below the landing cannot harden it");
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "fluid_fall")
     public static void everyFlowingWaterAndLavaLevelDrainsWithoutBecomingAFallingSource(GameTestHelper helper) {
