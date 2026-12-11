@@ -35,6 +35,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class DryBloodStormGameTests {
     private static final long BLOOD_NIGHT = 31L * 24000L + 18000L;
+    private static final long LIGHTNING_SEED = 136799L;
     private DryBloodStormGameTests() {}
 
     @GameTest(template = "empty")
@@ -85,8 +86,10 @@ public final class DryBloodStormGameTests {
             level.setDayTime(BLOOD_NIGHT);
             level.setWeatherParameters(0, 6000, false, true);
             level.setRainLevel(0F); level.setThunderLevel(1F);
-            helper.assertValueEqual(RandomSource.create(5781L).nextInt(20000), 0,
-                    "The independent native RNG fixture enters the existing blood lightning branch");
+            helper.assertValueEqual(RandomSource.create(LIGHTNING_SEED).nextInt(10_000), 0,
+                    "This draw produces a blood-moon strike at the increased frequency");
+            helper.assertValueEqual(RandomSource.create(LIGHTNING_SEED).nextInt(20_000), 10_000,
+                    "The previous blood-moon frequency would skip this strike");
             for (var biomeKey : List.of(Biomes.PLAINS, Biomes.SNOWY_PLAINS, Biomes.DESERT)) {
                 var biome = level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(biomeKey);
                 section.fillBiomesFromNoise((x,y,z,climate) -> biome, sampler, quartX, quartY, quartZ);
@@ -187,7 +190,7 @@ public final class DryBloodStormGameTests {
             try {
                 // Native getBlockRandomPos's independent LCG selects the isolated chunk center (8,8).
                 positionRandom.setInt(level, 3819);
-                randomSeed.set((5781L ^ 25214903917L) & 281474976710655L);
+                randomSeed.set((LIGHTNING_SEED ^ 25214903917L) & 281474976710655L);
             } catch (IllegalAccessException failure) { throw new IllegalStateException(failure); }
         }
         @Override public void close() {

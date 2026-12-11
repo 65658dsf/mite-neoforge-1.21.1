@@ -19,7 +19,7 @@ public final class LunarWeatherRules {
         return Math.floorDiv(time, 24000L) + (Math.floorMod(time, 24000L) >= 18000L ? 2L : 1L);
     }
 
-    public static int lightningRarity(boolean bloodPeriod) { return bloodPeriod ? 20000 : 100000; }
+    public static int lightningRarity(boolean bloodPeriod) { return bloodPeriod ? 10_000 : 100_000; }
 
     public static boolean ordinaryRainAllowed(long start, long end) {
         return !LunarCalendar.state(start, true).harvestNight()

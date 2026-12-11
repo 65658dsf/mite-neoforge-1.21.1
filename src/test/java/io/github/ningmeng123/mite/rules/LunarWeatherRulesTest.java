@@ -58,8 +58,8 @@ class LunarWeatherRulesTest {
         assertTrue(weather.getFirst().thunderingAt(start + 12999L));
         assertFalse(weather.getFirst().thunderingAt(start + 13000L));
         assertTrue(LunarWeatherRules.schedule(0, 128).isEmpty());
-        assertEquals(20000, LunarWeatherRules.lightningRarity(true));
-        assertEquals(100000, LunarWeatherRules.lightningRarity(false));
+        assertEquals(10_000, LunarWeatherRules.lightningRarity(true));
+        assertEquals(100_000, LunarWeatherRules.lightningRarity(false));
     }
 
     @Test void sourceEndpointsKeepBloodBlueAndHarvestNightsFreeOfOrdinaryRain() {
