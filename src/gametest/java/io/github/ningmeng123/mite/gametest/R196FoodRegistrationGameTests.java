@@ -169,7 +169,7 @@ public final class R196FoodRegistrationGameTests {
         } catch (Exception exception) {
             throw new IllegalStateException("Cannot read the production food resource", exception);
         }
-        helper.assertValueEqual(foodRows.size(), 86, "The current production catalog includes six lemon ingestion profiles");
+        helper.assertValueEqual(foodRows.size(), 90, "The catalog includes six lemon foods and four additional edible seeds");
         helper.assertValueEqual(nonFoodRows.size(), 20, "Source materials and noningestible fluid vessels include six lava peers among20 explicit metadata entries");
         for (Expected expected : EXPECTED) {
             JsonObject row = (expected.profile() != null ? foodRows : nonFoodRows).get(expected.id().toString());

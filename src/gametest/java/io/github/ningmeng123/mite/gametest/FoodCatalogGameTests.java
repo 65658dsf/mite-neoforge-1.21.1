@@ -38,8 +38,8 @@ public final class FoodCatalogGameTests {
 
     @GameTest(template = "empty")
     public static void sourceFoodsCarryIndependentResourcesAndOpenTheServerQualifiedUsePath(GameTestHelper helper) {
-        helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size(), 62, "31 existing IDs and31 newly registered source foods preserve verified release values");
-        helper.assertValueEqual(MiteFoodCatalog.modernProfiles().size(), 28, "Adapted foods include four additional plantable seeds");
+        helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size(), 61, "Foods retaining their source values");
+        helper.assertValueEqual(MiteFoodCatalog.modernProfiles().size(), 29, "Adaptations include the strengthened enchanted golden apple");
         helper.assertValueEqual(MiteFoodCatalog.sourceProfiles().size() + MiteFoodCatalog.modernProfiles().size(), 90,
                 "The full catalog includes all edible seeds");
         verifyComponents(helper, MiteFoodCatalog.sourceProfiles());
@@ -162,15 +162,21 @@ public final class FoodCatalogGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void goldenAppleSubtypesHaveSourceEffectsWithoutNativeAbsorption(GameTestHelper helper) {
+    public static void enchantedGoldenAppleGrantsEightAbsorptionHeartsAndResistanceTwo(GameTestHelper helper) {
         helper.assertValueEqual(profile(Items.GOLDEN_APPLE), profile(Items.ENCHANTED_GOLDEN_APPLE), "Both apple subtypes share original S/N and micronutrients");
         helper.assertTrue(profile(Items.GOLDEN_APPLE).alwaysEdible(), "Golden apple remains inherently edible at full resources");
         helper.assertValueEqual(food(Items.GOLDEN_APPLE).effects().size(), 1, "Ordinary apple has exactly one original effect");
         checkEffect(helper, Items.GOLDEN_APPLE, MobEffects.REGENERATION, 1200, 0, 1F);
-        helper.assertValueEqual(food(Items.ENCHANTED_GOLDEN_APPLE).effects().size(), 3, "Enchanted apple has exactly three original effects");
+        helper.assertValueEqual(food(Items.ENCHANTED_GOLDEN_APPLE).effects().size(), 4, "Enchanted apple grants four effects");
         checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.REGENERATION, 1200, 1, 1F);
-        checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.DAMAGE_RESISTANCE, 1200, 0, 1F);
+        checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.DAMAGE_RESISTANCE, 1200, 1, 1F);
         checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.FIRE_RESISTANCE, 1200, 0, 1F);
+        checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.ABSORPTION, 2400, 3, 1F);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var apple = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+        helper.assertTrue(apple.finishUsingItem(helper.getLevel(), player).isEmpty(), "The serving is consumed");
+        helper.assertValueEqual(player.getAbsorptionAmount(), 16F, "Eight golden hearts are available to absorb damage");
+        helper.assertValueEqual(player.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier(), 1, "Resistance II is active on the player");
         helper.succeed();
     }
 

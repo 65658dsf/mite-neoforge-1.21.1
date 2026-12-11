@@ -4,7 +4,7 @@
   "reference_archive_sha256": "fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3",
   "notes": [
     "S/N means R196 satiation/nutrition, never modern saturation.",
-    "R196 source entries are copied from runtime-registry items; golden apple subtype 1 uses xy.onEaten.",
+    "R196 source entries are copied from runtime-registry items. Enchanted golden apples retain subtype 1 nutrition with strengthened effects.",
     "Modern entries are explicit adaptation, not R196 values.",
     "Known source cake is a block interaction: CAKE_SLICE supplies 2/2 protein and sugar166; item cake stays nonedible.",
     "Modern ominous bottle FOOD is unused by OminousBottleItem.finishUsingItem and is removed.",
@@ -715,7 +715,7 @@
     },
     {
       "id": "minecraft:enchanted_golden_apple",
-      "source_kind": "r196",
+      "source_kind": "user_adaptation",
       "source_id": 322,
       "source_subtype": 1,
       "satiation": 2,
@@ -738,7 +738,13 @@
         {
           "effect": "resistance",
           "duration_ticks": 1200,
-          "amplifier": 0,
+          "amplifier": 1,
+          "probability": 1
+        },
+        {
+          "effect": "absorption",
+          "duration_ticks": 2400,
+          "amplifier": 3,
           "probability": 1
         },
         {

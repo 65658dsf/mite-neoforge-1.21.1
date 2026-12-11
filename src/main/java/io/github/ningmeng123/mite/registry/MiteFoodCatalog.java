@@ -101,6 +101,7 @@ public final class MiteFoodCatalog {
             case "nausea" -> MobEffects.CONFUSION;
             case "hunger" -> MobEffects.HUNGER;
             case "regeneration" -> MobEffects.REGENERATION;
+            case "absorption" -> MobEffects.ABSORPTION;
             case "resistance" -> MobEffects.DAMAGE_RESISTANCE;
             case "fire_resistance" -> MobEffects.FIRE_RESISTANCE;
             default -> throw new IllegalArgumentException("Unknown food effect: " + name);
