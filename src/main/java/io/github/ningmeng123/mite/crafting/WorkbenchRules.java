@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.crafting;
 import io.github.ningmeng123.mite.block.MaterialFletchingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialSmithingTableBlock;
 import io.github.ningmeng123.mite.block.MaterialWorkbenchBlock;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
@@ -17,6 +18,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -107,12 +109,28 @@ public final class WorkbenchRules {
         if (armor != null && armor.materialProtection() > 2) return armor.materialDurability();
         return materialCapacity(MiteTools.requiredBenchMaterial(result));
     }
+    /** Check the actual single block so nugget packing and alloy recipes keep their own requirements. */
+    @Nullable
+    static String unpackingBench(CraftingInput input) {
+        if (input.ingredientCount() != 1 || !(input.getItem(0).getItem() instanceof BlockItem item)) return null;
+        Block block = item.getBlock();
+        if (block == Blocks.COAL_BLOCK) return "flint";
+        if (block == Blocks.LAPIS_BLOCK || block == Blocks.REDSTONE_BLOCK) return "copper";
+        if (block == Blocks.EMERALD_BLOCK) return "iron";
+        if (block == Blocks.DIAMOND_BLOCK) return "ancient_metal";
+        if (block == Blocks.NETHERITE_BLOCK) return "mithril";
+        return MiteMetalBlocks.material(block.defaultBlockState());
+    }
+
     public static boolean allows(AbstractContainerMenu menu, ItemStack result) {
         if (!correctStation(menu, result)) return false;
         Block bench = requiredWorkbench(result);
         if (bench != null) return menu instanceof CraftingMenu && menu instanceof WorkbenchAccess access
                 && access.mite$isWorkbench(bench);
         float required = required(result);
+        if (result.getCount() == 9 && (menu instanceof InventoryMenu || menu instanceof CraftingMenu)
+                && menu.getSlot(1).container instanceof CraftingContainer grid)
+            required = Math.max(required, materialCapacity(unpackingBench(grid.asCraftInput())));
         return required <= 0 || menu instanceof WorkbenchAccess access
                 && access.mite$workbenchCapacity() >= required;
     }

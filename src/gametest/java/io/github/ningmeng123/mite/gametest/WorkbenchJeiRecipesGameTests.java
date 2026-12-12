@@ -397,18 +397,47 @@ public final class WorkbenchJeiRecipesGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void mineralUnpackingHasNoInventoryPageAndShowsTheMinimumBench(GameTestHelper helper) {
+        var pages = WorkbenchJeiRecipes.build(helper.getLevel());
+        var expected = Map.ofEntries(
+                Map.entry("minecraft:coal", "flint"), Map.entry("minecraft:lapis_lazuli", "copper"),
+                Map.entry("minecraft:redstone", "copper"), Map.entry("minecraft:emerald", "iron"),
+                Map.entry("minecraft:diamond", "ancient_metal"), Map.entry("minecraft:netherite_ingot_from_netherite_block", "mithril"),
+                Map.entry("mite:silver_ingots_from_block", "silver"), Map.entry("mite:ancient_metal_ingots_from_block", "ancient_metal"),
+                Map.entry("mite:mithril_ingots_from_block", "mithril"), Map.entry("mite:adamantium_ingots_from_block", "adamantium"),
+                Map.entry("mite:vibranium_ingots_from_block", "vibranium"), Map.entry("minecraft:raw_copper", "copper"),
+                Map.entry("minecraft:raw_gold", "gold"), Map.entry("minecraft:raw_iron", "iron"),
+                Map.entry("mite:raw_silver", "silver"), Map.entry("mite:raw_mithril", "mithril"),
+                Map.entry("mite:raw_adamantium", "adamantium"));
+        var profiles = WorkbenchJeiRecipes.profiles();
+        expected.forEach((recipe, metal) -> {
+            float capacity = profiles.get("mite:" + metal + "_crafting_table").capacity();
+            Set<String> actual = pages.stream().filter(page -> page.source().id().toString().equals(recipe))
+                    .map(WorkbenchJeiRecipe::workstationId).collect(java.util.stream.Collectors.toSet());
+            var benches = ALL_TABLES.stream().filter(id -> profiles.get(id).capacity() >= capacity)
+                    .collect(java.util.stream.Collectors.toSet());
+            helper.assertValueEqual(actual, benches, "Exactly the matching and higher benches unpack " + recipe);
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void bulkBlockUnpackingPagesNeverTruncateNineIngotsToTheirEightItemStackLimit(GameTestHelper helper) {
         var pages = WorkbenchJeiRecipes.build(helper.getLevel());
         Map<Item, Item> blocks = Map.of(Items.COPPER_BLOCK, Items.COPPER_INGOT, Items.WAXED_COPPER_BLOCK, Items.COPPER_INGOT,
                 Items.IRON_BLOCK, Items.IRON_INGOT, Items.GOLD_BLOCK, Items.GOLD_INGOT);
         for (var conversion : blocks.entrySet()) {
-            WorkbenchJeiRecipe shown = pages.stream().filter(page -> page.workstationId().equals("mite:flint_crafting_table")
+            String station = conversion.getKey() == Items.IRON_BLOCK ? "mite:iron_crafting_table" : "mite:copper_crafting_table";
+            WorkbenchJeiRecipe shown = pages.stream().filter(page -> page.workstationId().equals(station)
                     && page.source().value() instanceof BulkMaterialRecipe && page.inputs().size() == 1
                     && page.inputs().getFirst().stream().anyMatch(stack -> stack.is(conversion.getKey()))).findFirst().orElseThrow();
+            helper.assertFalse(pages.stream().anyMatch(page -> page.source().id().equals(shown.source().id())
+                    && (page.workstationId().equals("minecraft:inventory") || page.workstationId().equals("mite:flint_crafting_table"))),
+                    "Unpacking is hidden from inventory and low-tier pages");
             helper.assertTrue(shown.output().is(conversion.getValue()), "The loaded material block produces its actual metal");
             helper.assertValueEqual(shown.output().getCount(), 9, "A complete one-block batch displays nine ingots");
             helper.assertValueEqual(shown.output().getMaxStackSize(), 8, "The special batch display keeps the normal eight-ingot transfer limit while showing all nine");
-            try (Fixture fixture = new Fixture(helper, "mite:flint_crafting_table")) {
+            try (Fixture fixture = new Fixture(helper, station)) {
                 fixture.menu.getSlot(1).set(new ItemStack(conversion.getKey()));
                 TimedCraftingTestSupport.craftOne(helper, fixture.player, fixture.menu, ClickType.PICKUP);
                 helper.assertValueEqual(fixture.player.getInventory().countItem(conversion.getValue()), 9, "The actual timed click delivers the full displayed nine-ingot batch");

@@ -72,7 +72,8 @@ public final class ContentCatalogGameTests {
             var recipe = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, unpack, helper.getLevel()).orElseThrow();
             var result = recipe.value().assemble(unpack, helper.getLevel().registryAccess());
             helper.assertTrue(result.is(ingot) && result.getCount() == 9 && result.getMaxStackSize() == 8, "Unpacking retains the full nine-ingot batch with an eight-ingot transfer cap");
-            helper.assertValueEqual(CraftingQuality.rule(recipe, result, unpack).requiredCapacity(), 0F, "Unpacking does not require metal equipment");
+            helper.assertValueEqual(CraftingQuality.rule(recipe, result, unpack).requiredCapacity(),
+                    WorkbenchRules.materialCapacity(metal), "Unpacking requires the corresponding workbench tier");
         }
         helper.succeed();
     }

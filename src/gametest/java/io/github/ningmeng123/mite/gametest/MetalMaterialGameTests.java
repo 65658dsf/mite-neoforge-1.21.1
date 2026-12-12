@@ -64,7 +64,16 @@ public final class MetalMaterialGameTests {
                     new Raw("mithril", MiteMaterials.RAW_MITHRIL.get(), MiteMetalBlocks.RAW_STORAGE.get("mithril").get().asItem(), "ancient_metal"),
                     new Raw("adamantium", MiteMaterials.RAW_ADAMANTIUM.get(), MiteMetalBlocks.RAW_STORAGE.get("adamantium").get().asItem(), "mithril"))) {
                 reset(player);
+                player.inventoryMenu.getCraftSlots().setItem(3, new ItemStack(raw.block()));
+                helper.assertTrue(player.inventoryMenu.getSlot(0).getItem().isEmpty()
+                        && !TimedCraftingController.start(player, player.inventoryMenu), "No inventory unpacking for " + raw.material());
+                player.inventoryMenu.clearCraftingContent();
                 player.containerMenu = menu;
+                level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get(raw.lower()).get().defaultBlockState());
+                menu.getSlot(5).set(new ItemStack(raw.block()));
+                helper.assertTrue(menu.getSlot(0).getItem().isEmpty() && !TimedCraftingController.start(player, menu),
+                        "Lower workbench cannot unpack " + raw.material());
+                clearCrafting(menu);
                 level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get(raw.material()).get().defaultBlockState());
                 for (int slot = 1; slot <= 9; slot++) menu.getSlot(slot).set(new ItemStack(raw.piece()));
                 helper.assertTrue(menu.getSlot(0).getItem().is(raw.block()), "Nine raw pieces pack " + raw.material());
@@ -75,6 +84,11 @@ public final class MetalMaterialGameTests {
                 helper.assertTrue(menu.getSlot(0).getItem().is(raw.piece()), "Matching tier unpacks " + raw.material());
                 menu.clicked(0, 40, ClickType.SWAP, player);
                 helper.assertTrue(menu.getSlot(9).getItem().is(raw.block()), "Offhand cannot take an unfinished raw batch");
+                helper.assertTrue(TimedCraftingController.start(player, menu), "Matching tier can start unpacking");
+                level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get(raw.lower()).get().defaultBlockState());
+                TimedCraftingController.tick(player);
+                helper.assertTrue(!TimedCraftingController.isActive(player) && menu.getSlot(9).getItem().is(raw.block()),
+                        "Downgrading the table cancels work without consuming the input");
                 level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("vibranium").get().defaultBlockState());
                 menu.slotsChanged(menu.getSlot(1).container);
                 TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
@@ -183,6 +197,7 @@ public final class MetalMaterialGameTests {
                     assertLegalStacks(helper, player.getInventory());
                     for (int slot = 0; slot <= 9; slot++) helper.assertTrue(menu.getSlot(slot).getItem().isEmpty(), "Bulk packing empties all ingredients and the result");
                 }
+                helper.getLevel().setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("iron").get().defaultBlockState());
                 for (BlockConversion block : blocks()) {
                     player.getInventory().clearContent();
                     menu.clearCraftingContent();
@@ -204,11 +219,16 @@ public final class MetalMaterialGameTests {
 
     @GameTest(template = "empty")
     public static void nativeBlockUnpackingLoadsAndNormalShiftRecipeBookConserveNine(GameTestHelper helper) {
+        BlockPos table = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockState old = helper.getLevel().getBlockState(table);
+        helper.getLevel().setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("iron").get().defaultBlockState());
         try (PlayerSession session = newServerPlayer(helper)) {
             ServerPlayer player = session.player();
+            CraftingMenu menu = new CraftingMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), table));
+            player.containerMenu = menu;
             for (BlockConversion block : blocks()) {
-                reset(player);
-                InventoryMenu menu = player.inventoryMenu;
+                player.getInventory().clearContent();
+                clearCrafting(menu);
                 CraftingInput input = CraftingInput.of(1, 1, List.of(new ItemStack(block.block())));
                 RecipeHolder<CraftingRecipe> recipe = recipeFor(helper, input);
                 helper.assertValueEqual(recipe.id(), ResourceLocation.withDefaultNamespace(block.recipe()), "Every original bulk recipe ID remains loaded");
@@ -218,17 +238,17 @@ public final class MetalMaterialGameTests {
                 Recipe<?> decoded = Recipe.CODEC.parse(ops, encoded).getOrThrow();
                 helper.assertTrue(decoded instanceof BulkMaterialRecipe && decoded.getResultItem(helper.getLevel().registryAccess()).getCount() == 9,
                         "Actual registered recipe codec accepts nine ingots without a STRICT_CODEC load error");
-                menu.getCraftSlots().setItem(0, new ItemStack(block.block(), 2));
+                menu.getSlot(1).set(new ItemStack(block.block(), 2));
                 TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.PICKUP);
                 helper.assertTrue(menu.getCarried().isEmpty(), "Completed manufacture routes the whole result to inventory, never an oversized cursor");
                 helper.assertValueEqual(count(player.getInventory(), block.ingot()), 9, "Normal manufacture stores the legal eight-plus-one split");
                 assertLegalStacks(helper, player.getInventory());
                 TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
                 helper.assertValueEqual(count(player.getInventory(), block.ingot()), 18, "Shift keeps the full next nine-ingot batch in inventory");
-                helper.assertTrue(menu.getCraftSlots().isEmpty(), "Exactly two blocks have been consumed");
+                helper.assertTrue(menu.getSlot(1).getItem().isEmpty(), "Exactly two blocks have been consumed");
                 assertLegalStacks(helper, player.getInventory());
 
-                reset(player);
+                player.getInventory().clearContent();
                 player.getInventory().setItem(0, new ItemStack(block.block(), 2));
                 player.awardRecipes(List.of(recipe));
                 menu.handlePlacement(true, recipe, player);
@@ -246,6 +266,10 @@ public final class MetalMaterialGameTests {
             var ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
             BulkMaterialRecipe invalid = new BulkMaterialRecipe("invalid", Ingredient.of(Items.DIRT), new ItemStack(Items.DIRT, 9));
             helper.assertTrue(Recipe.CODEC.encodeStart(ops, invalid).error().isPresent(), "Codec validation rejects unrelated item outputs");
+            menu.removed(player);
+            player.containerMenu = player.inventoryMenu;
+        } finally {
+            helper.getLevel().setBlockAndUpdate(table, old);
         }
         helper.succeed();
     }
@@ -254,7 +278,7 @@ public final class MetalMaterialGameTests {
     public static void resultSwapsCannotBypassTimingAndCompletedBatchesSplitLegallyInBothMenus(GameTestHelper helper) {
         BlockPos table = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockState old = helper.getLevel().getBlockState(table);
-        helper.getLevel().setBlockAndUpdate(table, TimedCraftingTestSupport.flintTable().defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("iron").get().defaultBlockState());
         try (PlayerSession session = newServerPlayer(helper)) {
             ServerPlayer player = session.player();
             for (boolean workbench : new boolean[]{false, true}) {
@@ -271,6 +295,11 @@ public final class MetalMaterialGameTests {
                             menu.clicked(0, target, ClickType.SWAP, player);
                             helper.assertValueEqual(count(player.getInventory(), block.ingot()), 0, "Hotbar/offhand result swaps cannot bypass manufacturing");
                             helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 2, "Rejected instant swaps consume nothing");
+                            if (!workbench) {
+                                helper.assertTrue(menu.getSlot(0).getItem().isEmpty() && !TimedCraftingController.start(player, menu),
+                                        "Backpack crafting cannot preview or start unpacking");
+                                continue;
+                            }
                             TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.PICKUP);
                             helper.assertValueEqual(count(player.getInventory(), block.ingot()), 9, "One completed period preserves the entire nine-ingot batch");
                             helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 1, "One period consumes one block, not one block per split");
@@ -298,7 +327,7 @@ public final class MetalMaterialGameTests {
     public static void fullInventoryTimedTransfersConserveCompletedBatchesAndRejectInstantSwaps(GameTestHelper helper) {
         BlockPos table = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockState old = helper.getLevel().getBlockState(table);
-        helper.getLevel().setBlockAndUpdate(table, TimedCraftingTestSupport.flintTable().defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("iron").get().defaultBlockState());
         try (PlayerSession session = newServerPlayer(helper)) {
             ServerPlayer player = session.player();
             for (boolean workbench : new boolean[]{false, true}) {
@@ -310,6 +339,12 @@ public final class MetalMaterialGameTests {
                     player.getInventory().clearContent();
                     for (int slot = 0; slot < 36; slot++) player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 4));
                     menu.getSlot(1).set(new ItemStack(Items.COPPER_BLOCK, 2));
+                    if (!workbench) {
+                        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+                        helper.assertFalse(TimedCraftingController.isActive(player), "A backpack cannot schedule unpacking");
+                        helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 2, "The backpack retains both blocks");
+                        continue;
+                    }
                     TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
                     helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 1, "A completed full-inventory manufacturing period consumes one block");
                     helper.assertValueEqual(count(player.getInventory(), Items.COPPER_INGOT), 0, "A full inventory has no illegal ingot stack");

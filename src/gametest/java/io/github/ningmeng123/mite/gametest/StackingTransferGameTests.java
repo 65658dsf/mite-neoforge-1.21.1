@@ -28,6 +28,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -644,6 +646,8 @@ public final class StackingTransferGameTests {
         final EmbeddedChannel channel;
         final AbstractContainerMenu menu;
         final CraftingContainer grid;
+        final BlockPos table;
+        final net.minecraft.world.level.block.state.BlockState original;
 
         CraftFixture(GameTestHelper helper, GameType mode) {
             this.helper = helper;
@@ -660,7 +664,10 @@ public final class StackingTransferGameTests {
             PlayerExperience.setTotal(player, 0);
             player.getFoodData().setFoodLevel(6);
             player.removeAllEffects();
-            menu = player.inventoryMenu;
+            table = helper.absolutePos(new BlockPos(1, 1, 1));
+            original = helper.getLevel().getBlockState(table);
+            helper.getLevel().setBlockAndUpdate(table, io.github.ningmeng123.mite.registry.MiteWorkbenches.TABLES.get("iron").get().defaultBlockState());
+            menu = new CraftingMenu(87, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), table));
             player.containerMenu = menu;
             grid = (CraftingContainer) menu.getSlot(1).container;
         }
@@ -677,6 +684,7 @@ public final class StackingTransferGameTests {
             try {
                 TimedCraftingController.cancel(player);
                 grid.clearContent();
+                helper.getLevel().setBlockAndUpdate(table, original);
                 player.getInventory().clearContent();
                 player.containerMenu = player.inventoryMenu;
                 player.server.getPlayerList().remove(player);

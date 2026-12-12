@@ -145,6 +145,15 @@ public final class CraftingQuality {
             if (recipe.value() instanceof ArmorDyeRecipe) return new TimedCraftingRecipes.Rule(100F, null, 0);
         }
         TimedCraftingRecipes.Rule known = TimedCraftingRecipes.get(recipe.id());
+        if (output.getCount() == 9 && known != null && known.requiredBench() == null) {
+            // Recipe catalog queries may have only the declared ingredient, without a live grid.
+            if (input.isEmpty() && recipe.value().getIngredients().size() == 1) {
+                var choices = recipe.value().getIngredients().getFirst().getItems();
+                if (choices.length == 1) input = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(choices[0]));
+            }
+            String bench = WorkbenchRules.unpackingBench(input);
+            if (bench != null) return new TimedCraftingRecipes.Rule(known.difficulty(), bench, known.sourceOrder());
+        }
         if (known != null) return known;
         if (output.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear)
             return new TimedCraftingRecipes.Rule(lowestDifficulty(output), spear.material.material, -1);

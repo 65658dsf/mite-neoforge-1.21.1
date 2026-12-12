@@ -60,7 +60,7 @@ public final class VibraniumCrafting {
             case "vibranium_nuggets_from_ingot" -> new TimedCraftingRecipes.Rule(INGOT_DIFFICULTY, null, -1);
             case "vibranium_crafting_table" -> new TimedCraftingRecipes.Rule(INGOT_DIFFICULTY + 205F, "adamantium", -1);
             case "vibranium_block" -> new TimedCraftingRecipes.Rule(9F * INGOT_DIFFICULTY, "vibranium", -1);
-            case "vibranium_ingots_from_block" -> new TimedCraftingRecipes.Rule(9F * INGOT_DIFFICULTY, "adamantium", -1);
+            case "vibranium_ingots_from_block" -> new TimedCraftingRecipes.Rule(9F * INGOT_DIFFICULTY, "vibranium", -1);
             case "vibranium_anvil" -> new TimedCraftingRecipes.Rule(31F * INGOT_DIFFICULTY, "vibranium", -1);
             default -> null;
         };
