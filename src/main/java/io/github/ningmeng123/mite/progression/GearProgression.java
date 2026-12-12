@@ -123,6 +123,8 @@ public final class GearProgression {
     }
 
     public static long nextLevelExperienceMillis(ItemStack stack, int level) {
+        if (R196EnchantmentCatalog.family(stack) == ToolFamily.PICKAXE)
+            return GearProgressionRules.pickaxeExperienceMillis(level);
         int armorSlot = stack.getItem() instanceof ArmorItem armor && !(armor instanceof AnimalArmorItem)
                 ? switch (armor.getType()) {
                     case HELMET -> 0;

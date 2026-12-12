@@ -20,6 +20,10 @@ public final class GearProgressionRules {
         return nextLevelExperienceMillis(null, currentLevel, false, -1);
     }
 
+    public static long pickaxeExperienceMillis(int currentLevel) {
+        return nextLevelExperienceMillis(currentLevel) * 13L / 10L;
+    }
+
     /** Material does not change the approved tool curve. */
     public static long nextLevelExperienceMillis(String material, int currentLevel) {
         return nextLevelExperienceMillis(currentLevel);

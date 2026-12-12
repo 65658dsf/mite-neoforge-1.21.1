@@ -110,13 +110,13 @@ public final class GearModifierClientSmoke {
                 REPORT.addProperty("server_to_client_component_sync", true);
                 REPORT.addProperty("sword_level", GearProgression.state(sword).level());
                 REPORT.addProperty("sword_modifier_ranks", GearProgression.state(sword).affixes().values().stream().mapToInt(Integer::intValue).sum());
-                check(GearProgression.nextLevelExperienceMillis(pickaxe, 1) == 150_000L,
-                        "The synchronized level-one iron pickaxe uses the approved one-hundred-fifty-point tool threshold");
-                String experienceLine = Component.translatable("tooltip.mite.gear_experience", "0", "150").getString();
+                check(GearProgression.nextLevelExperienceMillis(pickaxe, 1) == 195_000L,
+                        "A synchronized level-one iron pickaxe requires 195 experience");
+                String experienceLine = Component.translatable("tooltip.mite.gear_experience", "0", "195").getString();
                 check(pickaxe.getTooltipLines(Item.TooltipContext.of(mc.level), mc.player, TooltipFlag.NORMAL).stream()
                                 .anyMatch(line -> line.getString().equals(experienceLine)),
-                        "The real localized tooltip displays zero of one hundred fifty experience on the synchronized pickaxe");
-                REPORT.addProperty("iron_pickaxe_level_one_required_experience", 150);
+                        "The localized tooltip displays zero of 195 experience on the synchronized pickaxe");
+                REPORT.addProperty("iron_pickaxe_level_one_required_experience", 195);
                 REPORT.addProperty("iron_pickaxe_experience_tooltip", experienceLine);
                 check(GearModifier.values().length == 17, "All 17 source names exist");
                 for (GearModifier modifier : GearModifier.values())

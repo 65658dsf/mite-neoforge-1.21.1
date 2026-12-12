@@ -36,6 +36,7 @@ public final class GearExperienceThresholdGameTests {
 
     // Approved spreadsheet anchors at L0/1/10/24, kept independent of the production arithmetic.
     private static final int[] TOOL = {100, 150, 600, 1300};
+    private static final int[] PICKAXE = {130, 195, 780, 1690};
     private static final int[] WEAPON = {150, 250, 1150, 2550};
     private static final int[] HELMET = {40, 60, 240, 520};
     private static final int[] CHESTPLATE = {80, 120, 480, 1040};
@@ -52,6 +53,7 @@ public final class GearExperienceThresholdGameTests {
             helper.assertValueEqual(GearProgression.material(stack), definition.material(),
                     "The actual tool retains its registered material: " + definition.id());
             int[] requirements = switch (definition.family()) {
+                case PICKAXE -> PICKAXE;
                 case SWORD, DAGGER, KNIFE, CLUB, CUDGEL, BATTLE_AXE, WAR_HAMMER -> WEAPON;
                 default -> TOOL;
             };

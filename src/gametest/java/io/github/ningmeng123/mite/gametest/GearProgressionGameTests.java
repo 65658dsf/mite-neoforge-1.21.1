@@ -100,8 +100,8 @@ public final class GearProgressionGameTests {
                     original.save(helper.getLevel().registryAccess())).orElseThrow();
             helper.assertTrue(GearProgression.state(restored).equals(historical),
                     "Loading old gear does not rescale its level, stored experience, identity or historical ranks");
-            helper.assertValueEqual(GearProgression.nextLevelExperienceMillis(restored, 4), 300_000L,
-                    "The existing tool threshold is unchanged by reduced earning efficiency");
+            helper.assertValueEqual(GearProgression.nextLevelExperienceMillis(restored, 4), 390_000L,
+                    "The pickaxe threshold rises by 30% without rescaling existing progress");
             PlayerExperience.setTotal(session.player, 12_345);
             int playerExperience = session.player.totalExperience;
             int playerLevel = session.player.experienceLevel;
@@ -175,7 +175,7 @@ public final class GearProgressionGameTests {
         try (Session session = new Session(h)) {
             ScriptedRandom random = session.random(19, 1);
             ItemStack pickaxe = almostFullEfficiencyAndGeology(h);
-            GearProgression.award(pickaxe, 900_246, session.player);
+            GearProgression.award(pickaxe, 1_170_246, session.player);
             GearProgress after = GearProgression.state(pickaxe);
             h.assertTrue(after.level() == 3 && after.experienceMillis() == 123,
                     "One award crosses three levels and keeps the remainder even after the candidate pool empties");
@@ -191,7 +191,8 @@ public final class GearProgressionGameTests {
     @GameTest(template = "empty")
     public static void actualAwardsConsumeEachCategoryCurveAndCrossTheFifthLevelWithoutAnOldCurveJump(GameTestHelper h) {
         try (Session session = new Session(h)) {
-            for (Item item : List.of(Items.IRON_PICKAXE, Items.IRON_AXE, Items.SHIELD,
+            categoryAwards(h, session, Items.IRON_PICKAXE, 130, 195, 260, 390, 455);
+            for (Item item : List.of(Items.IRON_AXE, Items.SHIELD,
                     MiteTools.get("mite:iron_hatchet"), MiteTools.get("mite:iron_scythe")))
                 categoryAwards(h, session, item, 100, 150, 200, 300, 350);
             for (Item item : List.of(Items.IRON_SWORD, Items.WOODEN_SWORD, Items.BOW, Items.CROSSBOW,
@@ -419,9 +420,9 @@ public final class GearProgressionGameTests {
             h.assertTrue(GearProgression.state(pickaxe).level() == 0
                     && GearProgression.state(pickaxe).experienceMillis() == threshold - 1000,
                     "An empty candidate pool retains ordinary below-threshold experience");
-            GearProgression.award(pickaxe, 900_246, session.player);
+            GearProgression.award(pickaxe, 1_170_246, session.player);
             GearProgress partial = GearProgression.state(pickaxe);
-            h.assertTrue(partial.level() == 3 && partial.experienceMillis() == 99_123 && partial.affixes().equals(capped)
+            h.assertTrue(partial.level() == 3 && partial.experienceMillis() == 129_123 && partial.affixes().equals(capped)
                     && partial.id().equals(id), "An empty pool preserves old ranks, UUID and the remainder through several level-ups");
             GearProgression.award(pickaxe, Long.MAX_VALUE, session.player);
             GearProgress full = GearProgression.state(pickaxe);
@@ -437,7 +438,7 @@ public final class GearProgressionGameTests {
         try (Session session = new Session(h)) {
             ScriptedRandom random = session.random(20, 19);
             ItemStack pickaxe = almostFullEfficiencyAndGeology(h);
-            GearProgression.award(pickaxe, 900_000, session.player);
+            GearProgression.award(pickaxe, 1_170_000, session.player);
             GearProgress state = GearProgression.state(pickaxe);
             h.assertTrue(state.level() == 3 && state.experienceMillis() == 0, "One award advances three levels even after the second reward empties the pool");
             h.assertTrue(state.affixes().get(modifierId("tool/geology")) == 1
