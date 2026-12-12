@@ -427,6 +427,7 @@ public final class WorkbenchJeiRecipesGameTests {
         var loaded = helper.getLevel().getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
         Set<Class<?>> supported = Set.of(ShapedRecipe.class, ShapelessRecipe.class, FoodShapedRecipe.class,
                 FoodShapelessRecipe.class, BulkMaterialRecipe.class, WorkbenchDismantleRecipe.class,
+                io.github.ningmeng123.mite.crafting.MossyDungeonEyeRecipe.class,
                 io.github.ningmeng123.mite.crafting.RangedRodConversionRecipe.class,
                 io.github.ningmeng123.mite.crafting.UtilityShapelessRecipe.class,
                 io.github.ningmeng123.mite.crafting.StackBatchShapedRecipe.class,
