@@ -47,9 +47,10 @@ public final class GearProgressionTooltips {
                     : enchantments == null ? Component.literal(entry.getKey().toString())
                     : enchantments.get(ResourceKey.create(Registries.ENCHANTMENT, entry.getKey()))
                             .map(holder -> holder.value().description()).orElse(Component.literal(entry.getKey().toString()));
-            event.getToolTip().add(Component.translatable("tooltip.mite.gear_affix", name, entry.getValue()).withStyle(ChatFormatting.AQUA));
+            int rank = modifier == null ? entry.getValue() : modifier.level(event.getItemStack());
+            event.getToolTip().add(Component.translatable("tooltip.mite.gear_affix", name, rank).withStyle(ChatFormatting.AQUA));
             if (showDescriptions) {
-                Component description = description(entry.getKey(), name, entry.getValue());
+                Component description = description(entry.getKey(), name, rank);
                 if (description != null) event.getToolTip().add(Component.literal("  ").append(description).withStyle(ChatFormatting.DARK_GRAY));
             }
         });

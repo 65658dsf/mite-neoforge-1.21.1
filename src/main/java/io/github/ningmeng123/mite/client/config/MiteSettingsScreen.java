@@ -43,7 +43,7 @@ public final class MiteSettingsScreen extends Screen {
         static Category forConfigSection(String section) {
             return switch (section) {
                 case "monsters", "monster_spawning" -> CREATURES;
-                case "combat", "enchantments" -> COMBAT;
+                case "combat", "enchantments", "modifier_caps" -> COMBAT;
                 case "performance", "shader_restrictions" -> SYSTEM;
                 default -> WORLD;
             };
@@ -138,6 +138,7 @@ public final class MiteSettingsScreen extends Screen {
                     entry("mite.config.monsters", "monsters", key -> key.endsWith("_multiplier")));
             case COMBAT -> List.of(
                     entry("mite.config.combat", "combat", key -> !key.equals("better_combat_balance_migrated")),
+                    entry("mite.config.modifier_caps", "modifier_caps", key -> true),
                     entry("mite.config.registry_enchantments", EnchantmentSettingsScreen::new),
                     new CategoryEntry(Component.translatable("mite.config.enchantments"),
                             Component.translatable("mite.config.enchantments.tooltip"), MiteConfigClient.localEditable(),

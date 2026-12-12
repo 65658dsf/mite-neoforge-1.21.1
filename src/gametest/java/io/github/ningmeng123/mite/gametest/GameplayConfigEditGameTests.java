@@ -14,6 +14,9 @@ import io.github.ningmeng123.mite.config.MonsterArmorSettings;
 import io.github.ningmeng123.mite.network.GameplayConfigEditPayload;
 import io.github.ningmeng123.mite.network.GameplayConfigEditResultPayload;
 import io.github.ningmeng123.mite.network.GameplayConfigPayload;
+import io.github.ningmeng123.mite.progression.GearModifier;
+import io.github.ningmeng123.mite.progression.GearProgress;
+import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.rules.MonsterArmorRules;
 import io.github.ningmeng123.mite.rules.MonsterGrowthRules;
 import io.github.ningmeng123.mite.rules.MonsterSpawningSettings.Option;
@@ -36,6 +39,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.fml.loading.FMLPaths;
@@ -49,6 +54,41 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class GameplayConfigEditGameTests {
     private static final Gson GSON = new Gson();
     private GameplayConfigEditGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void modifierCapsControlRollsAndEffectsWithoutErasingSavedRanks(GameTestHelper helper) throws Exception {
+        try (var settings = new Settings(); var operator = new Operator(helper)) {
+            operator.permission(2);
+            var pick = new ItemStack(Items.IRON_PICKAXE);
+            var axe = new ItemStack(Items.IRON_AXE);
+            var haste = GearModifier.TOOL_EFFICIENCY;
+            var saved = new GearProgress(UUID.randomUUID(), 8, 0, Map.of(haste.id(), 8), 1);
+            pick.set(GearProgression.PROGRESS.get(), saved);
+            helper.assertValueEqual(haste.maximumLevel(pick), 5, "Pickaxes default to Haste V");
+            helper.assertValueEqual(haste.maximumLevel(axe), 10, "Other tools keep Haste X");
+            helper.assertValueEqual(haste.level(pick), 5, "Existing ranks obey the active limit");
+            helper.assertFalse(GearProgression.modifierCandidates(pick).contains(haste), "No more rolls above the cap");
+            for (Number bad : List.of(0, 2.5, 256))
+                helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay",
+                        GSON.toJson(Map.of("modifier_caps.pickaxe_efficiency", bad))) != null, "Reject invalid cap " + bad);
+            helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay",
+                    GSON.toJson(Map.of("modifier_caps.pickaxe_efficiency", 9, "modifier_caps.armor_immunity", 3))) == null,
+                    "An operator can edit individual tool and armor limits");
+            helper.assertValueEqual(haste.level(pick), 8, "Raising the limit restores the entire saved rank");
+            helper.assertValueEqual(GearProgression.state(pick), saved, "Settings never rewrite stored item data");
+            helper.assertTrue(GearProgression.modifierCandidates(pick).contains(haste), "A higher cap reopens the roll");
+            helper.assertValueEqual(GearModifier.ARMOR_IMMUNITY.maximumLevel(), 3, "Armor limits are independent");
+            helper.assertValueEqual(new TomlParser().parse(Files.readString(configPath())).get("modifier_caps.pickaxe_efficiency"),
+                    9, "The selected rank is persisted");
+            var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+            try {
+                GameplayConfigPayload.CODEC.encode(bytes, new GameplayConfigPayload(MiteConfig.localSnapshot()));
+                helper.assertValueEqual(GameplayConfigPayload.CODEC.decode(bytes).snapshot().modifierCaps(),
+                        MiteConfig.localSnapshot().modifierCaps(), "The client receives all modifier caps");
+            } finally { bytes.release(); }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void ordinaryPlayersAndRevokedOperatorsCannotWriteServerConfiguration(GameTestHelper helper) throws Exception {

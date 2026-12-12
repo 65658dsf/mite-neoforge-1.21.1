@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.progression;
 
 import io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat;
+import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import java.util.Arrays;
@@ -12,7 +13,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** The exact tool/armor modifier catalog from MITE-ITE 2.0.28. @author NingMeng123 */
+/** Tool and armor modifiers with configurable rank limits. @author NingMeng123 */
 public enum GearModifier {
     TOOL_EFFICIENCY("tool/efficiency", 20, 10, .25F),
     TOOL_AQUADYNAMIC("tool/aquadynamic", 10, 5, 1.25F),
@@ -32,13 +33,16 @@ public enum GearModifier {
     ARMOR_INDOMITABLE("armor/indomitable", 5, 4, .25F),
     ARMOR_IMMUNITY("armor/immunity", 3, 4, .15F);
 
+    public static final int DEFAULT_PICKAXE_HASTE_CAP = 5;
     private final ResourceLocation id;
+    private final String configKey;
     private final int weight;
     private final int maximumLevel;
     private final float addition;
 
     GearModifier(String path, int weight, int maximumLevel, float addition) {
         id = ResourceLocation.fromNamespaceAndPath("mite", "modifier/" + path);
+        configKey = path.replace('/', '_');
         this.weight = weight;
         this.maximumLevel = maximumLevel;
         this.addition = addition;
@@ -46,8 +50,20 @@ public enum GearModifier {
 
     public ResourceLocation id() { return id; }
     public int weight() { return weight; }
-    public int maximumLevel() { return maximumLevel; }
-    public int level(ItemStack stack) { return stack.isEmpty() ? 0 : GearProgression.state(stack).affixes().getOrDefault(id, 0); }
+    public String configKey() { return configKey; }
+    public int defaultMaximumLevel() { return maximumLevel; }
+    public int maximumLevel() { return MiteConfig.effectiveSnapshot().modifierCaps().getOrDefault(configKey(), maximumLevel); }
+    public int maximumLevel(ItemStack stack) {
+        if (this == TOOL_EFFICIENCY && R196EnchantmentCatalog.family(stack) == ToolFamily.PICKAXE)
+            return MiteConfig.effectiveSnapshot().modifierCaps().getOrDefault("pickaxe_efficiency", DEFAULT_PICKAXE_HASTE_CAP);
+        return maximumLevel();
+    }
+    /** Keep the saved rank intact so increasing the limit restores its effect. */
+    public int level(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        int rank = GearProgression.state(stack).affixes().getOrDefault(id, 0);
+        return rank == 0 ? 0 : Math.min(rank, maximumLevel(stack));
+    }
     public float value(ItemStack stack) { return addition * level(stack); }
     public Component displayName() { return Component.translatable("modifier.mite." + id.getPath().substring(9).replace('/', '.')); }
     public static GearModifier fromId(ResourceLocation id) {
@@ -91,7 +107,7 @@ public enum GearModifier {
     /** Rebuilt after every rank, including each upgrade in a single experience award. */
     public static List<GearModifier> candidates(ItemStack stack, Map<ResourceLocation, Integer> ranks) {
         return Arrays.stream(values()).filter(modifier -> modifier.applies(stack)
-                && ranks.getOrDefault(modifier.id, 0) < modifier.maximumLevel
+                && ranks.getOrDefault(modifier.id, 0) < modifier.maximumLevel(stack)
                 && (!modifier.protection() || Arrays.stream(values()).noneMatch(other -> other != modifier
                         && other.protection() && ranks.containsKey(other.id)))).toList();
     }

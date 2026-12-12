@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.config;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.progression.GearModifier;
 import io.github.ningmeng123.mite.rules.R196OreRules;
 import io.github.ningmeng123.mite.rules.OreHeightRange;
 import io.github.ningmeng123.mite.rules.GrowthFormula;
@@ -65,6 +66,7 @@ public final class MiteConfig {
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_SHADERS;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_RESOURCE_PACKS, BLOCK_XRAY_RESOURCE_PACKS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_ENCHANTMENTS, ENCHANTMENT_MAX_LEVELS, ENCHANTMENT_CHANCES;
+    public static final Map<String, ModConfigSpec.IntValue> MODIFIER_CAPS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> NATURAL_SPAWN_RATES;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> NATURAL_SPAWN_WEIGHTS;
     static final ModConfigSpec.ConfigValue<List<? extends String>> GRAVEL_RATES, MONSTER_ARMOR_PROGRESSION;
@@ -233,6 +235,20 @@ public final class MiteConfig {
         builder.translation("mite.config.structures").push("structures");
         UNDERWORLD_TRIALS = builder.translation("mite.config.underworld_trials").comment("Allow new underworld trial dungeons. Existing structures are retained.").define("underworld_trials", true);
         OVERWORLD_TRIALS = builder.translation("mite.config.overworld_trials").comment("Allow new overworld trial chambers. Existing structures are retained.").define("overworld_trials", true);
+        builder.pop();
+        builder.translation("mite.config.modifier_caps").push("modifier_caps");
+        var modifierCaps = new HashMap<String, ModConfigSpec.IntValue>();
+        modifierCaps.put("pickaxe_efficiency", builder.translation("mite.config.modifier_caps.pickaxe_efficiency")
+                .comment("Maximum Haste rank on pickaxes. Stored ranks are preserved.")
+                .defineInRange("pickaxe_efficiency", GearModifier.DEFAULT_PICKAXE_HASTE_CAP, 1, 255));
+        for (var modifier : GearModifier.values()) {
+            String key = modifier.configKey();
+            modifierCaps.put(key, builder.translation("mite.config.modifier_caps." + key)
+                    .comment(modifier == GearModifier.TOOL_EFFICIENCY ? "Maximum Haste rank on tools other than pickaxes."
+                            : "Maximum rank for " + modifier.id() + ". Stored ranks are preserved.")
+                    .defineInRange(key, modifier.defaultMaximumLevel(), 1, 255));
+        }
+        MODIFIER_CAPS = Map.copyOf(modifierCaps);
         builder.pop();
         builder.translation("mite.config.enchantments").push("enchantments");
         DISABLED_ENCHANTMENTS = builder.translation("mite.config.disabled_enchantments")
@@ -589,8 +605,10 @@ public final class MiteConfig {
             Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
             MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
             boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights,
-            Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier, MeleeReach meleeReach) {
+            Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier, MeleeReach meleeReach,
+            Map<String, Integer> modifierCaps) {
         public Snapshot {
+            modifierCaps = modifierCaps == null ? Map.of() : Map.copyOf(modifierCaps);
             if (meleeReach == null) meleeReach = MeleeReach.DEFAULT;
             ores = Map.copyOf(ores);
             caps = Map.copyOf(caps);
@@ -616,6 +634,22 @@ public final class MiteConfig {
             if (betterCombatAttackSpeedMultiplier == null || !Double.isFinite(betterCombatAttackSpeedMultiplier)
                     || !BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getSpec().test(betterCombatAttackSpeedMultiplier))
                 betterCombatAttackSpeedMultiplier = BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault();
+        }
+        public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
+                double reachMultiplier, double reachReduction, boolean underworldTrials,
+                boolean overworldTrials, Map<String, Integer> caps, Set<String> disabled,
+                MonsterGrowthRules.Settings monsterSettings, Map<String, Double> oreCandidates, Map<String, Double> oreChances,
+                Map<String, Double> overworldOreCandidates, Map<String, Double> overworldOreChances, Map<String, Double> overworldOres,
+                Map<String, Double> enchantmentChances, Map<String, Double> monsterSpawnRates,
+                Map<String, String> oreHeights, Map<String, String> overworldOreHeights,
+                MonsterSpawningSettings.Settings spawningSettings, Map<String, Double> monsterSpawnWeights,
+                boolean betterCombatMobs, Map<String, Double> netherOres, Map<String, String> netherOreHeights,
+                Double betterCombatDamageMultiplier, Double betterCombatAttackSpeedMultiplier, MeleeReach meleeReach) {
+            this(ores, growth, healthGrowth, damageGrowth, reachMultiplier, reachReduction,
+                    underworldTrials, overworldTrials, caps, disabled, monsterSettings, oreCandidates, oreChances,
+                    overworldOreCandidates, overworldOreChances, overworldOres, enchantmentChances, monsterSpawnRates,
+                    oreHeights, overworldOreHeights, spawningSettings, monsterSpawnWeights, betterCombatMobs, netherOres,
+                    netherOreHeights, betterCombatDamageMultiplier, betterCombatAttackSpeedMultiplier, meleeReach, Map.of());
         }
         public Snapshot(Map<String, Double> ores, double growth, double healthGrowth, double damageGrowth,
                 double reachMultiplier, double reachReduction, boolean underworldTrials,
@@ -825,6 +859,8 @@ public final class MiteConfig {
             healthMultiplier = local == null ? 1D : local.healthGrowth();
             damageMultiplier = local == null ? 1D : local.damageGrowth();
         }
+        var modifierCaps = new HashMap<String, Integer>();
+        MODIFIER_CAPS.forEach((key, setting) -> modifierCaps.put(key, value(setting)));
         return new Snapshot(ores, overall, healthMultiplier, damageMultiplier,
                 value(WEAPON_REACH_MULTIPLIER), value(WEAPON_REACH_REDUCTION),
                 value(UNDERWORLD_TRIALS), value(OVERWORLD_TRIALS), caps, new HashSet<>(value(DISABLED_ENCHANTMENTS)), growth, candidates, chances,
@@ -833,7 +869,8 @@ public final class MiteConfig {
                 readHeights(OVERWORLD_ORE_HEIGHTS, OVERWORLD_DEEPSLATE_ORE_HEIGHTS), readSpawningSettings(), spawnWeights,
                 value(BETTER_COMBAT_MOBS), netherMultipliers, readHeights(NETHER_ORE_HEIGHTS, Map.of()),
                 value(BETTER_COMBAT_DAMAGE_MULTIPLIER), value(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER),
-                new MeleeReach(value(MELEE_REACH_LEVEL_INTERVAL), value(MELEE_REACH_BONUS_PER_STEP), value(MELEE_REACH_BONUS_CAP)));
+                new MeleeReach(value(MELEE_REACH_LEVEL_INTERVAL), value(MELEE_REACH_BONUS_PER_STEP), value(MELEE_REACH_BONUS_CAP)),
+                modifierCaps);
     }
 
     private static MonsterSpawningSettings.Settings readSpawningSettings() {

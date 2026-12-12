@@ -195,6 +195,7 @@ public final class GameplayConfigEdits {
         values.put("combat.better_combat_damage_multiplier", MiteConfig.BETTER_COMBAT_DAMAGE_MULTIPLIER);
         values.put("combat.better_combat_attack_speed_multiplier", MiteConfig.BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER);
         values.put("combat.better_combat_mobs", MiteConfig.BETTER_COMBAT_MOBS);
+        MiteConfig.MODIFIER_CAPS.forEach((key, setting) -> values.put("modifier_caps." + key, setting));
         values.put("structures.underworld_trials", MiteConfig.UNDERWORLD_TRIALS);
         values.put("structures.overworld_trials", MiteConfig.OVERWORLD_TRIALS);
         values.put(MiteConfig.BLOCK_NIGHT_VISION_SHADERS_PATH, MiteConfig.BLOCK_NIGHT_VISION_SHADERS);

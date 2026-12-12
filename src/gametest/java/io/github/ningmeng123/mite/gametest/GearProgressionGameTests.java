@@ -179,7 +179,7 @@ public final class GearProgressionGameTests {
             GearProgress after = GearProgression.state(pickaxe);
             h.assertTrue(after.level() == 3 && after.experienceMillis() == 123,
                     "One award crosses three levels and keeps the remainder even after the candidate pool empties");
-            h.assertTrue(after.affixes().get(modifierId("tool/efficiency")) == 10
+            h.assertTrue(after.affixes().get(modifierId("tool/efficiency")) == 5
                     && after.affixes().get(modifierId("tool/geology")) == 1,
                     "The last efficiency rank and the single geology rank each consume one reached level");
             h.assertTrue(random.finished() && random.bounds.equals(List.of(22, 2)),
@@ -442,7 +442,7 @@ public final class GearProgressionGameTests {
             GearProgress state = GearProgression.state(pickaxe);
             h.assertTrue(state.level() == 3 && state.experienceMillis() == 0, "One award advances three levels even after the second reward empties the pool");
             h.assertTrue(state.affixes().get(modifierId("tool/geology")) == 1
-                    && state.affixes().get(modifierId("tool/efficiency")) == 10,
+                    && state.affixes().get(modifierId("tool/efficiency")) == 5,
                     "The rare geology reward and the last efficiency rank stop exactly at their individual caps");
             h.assertTrue(GearProgression.modifierCandidates(pickaxe).isEmpty(), "The newly saturated entries are no longer candidates");
             h.assertTrue(random.finished() && random.bounds.equals(List.of(22, 20)),
@@ -460,7 +460,7 @@ public final class GearProgressionGameTests {
                 GearProgression.award(pickaxe, GearProgression.nextLevelExperienceMillis(pickaxe, 0) * 2, session.player);
                 GearProgress state = GearProgression.state(pickaxe);
                 boolean common = roll < 20;
-                h.assertTrue(state.level() == 1 && state.affixes().get(modifierId("tool/efficiency")) == (common ? 10 : 9)
+                h.assertTrue(state.level() == 1 && state.affixes().get(modifierId("tool/efficiency")) == (common ? 5 : 4)
                         && state.affixes().getOrDefault(modifierId("tool/geology"), 0) == (common ? 0 : 1),
                         "Roll " + roll + " selects the exact twenty-slot common or two-slot rare interval");
                 h.assertTrue(random.finished() && random.bounds.equals(List.of(22)), "An upgrade uses one draw from its current total weight");
@@ -557,13 +557,13 @@ public final class GearProgressionGameTests {
 
     private static Map<ResourceLocation, Integer> cappedRanks(GameTestHelper h, ItemStack stack) {
         Map<ResourceLocation, Integer> result = new HashMap<>();
-        for (var candidate : GearProgression.modifierCandidates(stack)) result.put(candidate.id(), candidate.maximumLevel());
+        for (var candidate : GearProgression.modifierCandidates(stack)) result.put(candidate.id(), candidate.maximumLevel(stack));
         return result;
     }
     private static ItemStack almostFullEfficiencyAndGeology(GameTestHelper h) {
         ItemStack stack = new ItemStack(Items.IRON_PICKAXE);
         Map<ResourceLocation, Integer> ranks = cappedRanks(h, stack);
-        ranks.put(modifierId("tool/efficiency"), 9);
+        ranks.put(modifierId("tool/efficiency"), 4);
         ranks.remove(modifierId("tool/geology"));
         stack.set(GearProgression.PROGRESS.get(), new GearProgress(UUID.randomUUID(), 0, 0, ranks, 1));
         return stack;
