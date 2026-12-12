@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.worldgen.UnderworldSpawnerMobs;
 import io.github.ningmeng123.mite.worldgen.UnderworldTrialSpawnerAccess;
 import io.github.ningmeng123.mite.worldgen.UnderworldTrialSpawnerDataAccess;
 import java.util.Optional;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.SpawnData;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** The client cache is invalidated alongside the saved identity, including command-written NBT. @author NingMeng123 */
+/** Keeps trial display data consistent and prevents timed resets of completed modes. @author NingMeng123 */
 @Mixin(TrialSpawnerData.class)
 public abstract class UnderworldTrialSpawnerDataMixin implements UnderworldTrialSpawnerDataAccess {
     @Shadow protected Optional<SpawnData> nextSpawnData;
@@ -33,6 +34,13 @@ public abstract class UnderworldTrialSpawnerDataMixin implements UnderworldTrial
     }
 
     @Override public void mite$clearDisplay() { displayEntity = null; }
+
+    // Vanilla checks for an omen before this timer. A completed normal trial can still
+    // upgrade once, while a completed ominous trial no longer scans for players.
+    @Inject(method = "isCooldownFinished", at = @At("HEAD"), cancellable = true)
+    private void mite$preventTimedTrialReset(ServerLevel level, CallbackInfoReturnable<Boolean> cir) {
+        if (UnderworldSpawnerMobs.singleUseTrialModes(level)) cir.setReturnValue(false);
+    }
 
     @Inject(method = "getOrCreateDisplayEntity", at = @At("HEAD"))
     private void mite$normalizeSpinningEntity(TrialSpawner spawner, Level level, TrialSpawnerState state,

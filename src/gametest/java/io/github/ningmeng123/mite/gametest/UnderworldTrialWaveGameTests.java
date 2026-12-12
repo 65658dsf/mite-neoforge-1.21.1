@@ -18,7 +18,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.random.SimpleWeightedRandomList;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
@@ -45,22 +48,22 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Real trial ticks, living UUID tracking, death, reward ejection, cooldown and subsequent rounds. @author NingMeng123 */
+/** Real trial ticks, living UUID tracking, death, multiplayer rewards and permanent completion. @author NingMeng123 */
 @GameTestHolder("mite")
 @PrefixGameTestTemplate(false)
 public final class UnderworldTrialWaveGameTests {
     private static final int TIMEOUT = 800;
-    private static final int COOLDOWN = 120;
+    private static final int COOLDOWN = 160;
 
     private UnderworldTrialWaveGameTests() {}
 
     @GameTest(template = "empty", timeoutTicks = TIMEOUT)
-    public static void normalTrialTracksRealReplacementsThroughRewardsCooldownAndNextRound(GameTestHelper helper) {
+    public static void normalTrialAllowsExactlyOneOminousFollowup(GameTestHelper helper) {
         start(helper, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = TIMEOUT)
-    public static void ominousTrialTracksRealReplacementsThroughRewardsCooldownAndNextRound(GameTestHelper helper) {
+    public static void ominousTrialPaysAllParticipantsAndNeverRearms(GameTestHelper helper) {
         start(helper, true);
     }
 
@@ -79,7 +82,7 @@ public final class UnderworldTrialWaveGameTests {
         helper.runAtTickTime(TIMEOUT - 1, () -> {
             String diagnostic = fixture.diagnostic();
             fixture.close();
-            helper.fail("Trial wave did not complete its real reward/cooldown/reselection cycle; " + diagnostic);
+            helper.fail("Trial wave did not finish the expected normal and ominous rewards; " + diagnostic);
         });
     }
 
@@ -95,8 +98,8 @@ public final class UnderworldTrialWaveGameTests {
 
     /** Reads actual protected vanilla state, without replacing any state-machine calculation. */
     private static final class ObservedData extends TrialSpawnerData {
-        ObservedData(UUID player) {
-            super(Set.of(player), Set.of(), 0L, 0L, 0, Optional.empty(), Optional.empty());
+        ObservedData(List<UUID> players) {
+            super(Set.copyOf(players), Set.of(), 0L, 0L, 0, Optional.empty(), Optional.empty());
         }
         int total() { return totalMobsSpawned; }
         Set<UUID> current() { return Set.copyOf(currentMobs); }
@@ -114,7 +117,7 @@ public final class UnderworldTrialWaveGameTests {
 
     private static final class Wave implements AutoCloseable {
         final GameTestHelper helper;
-        final boolean ominous;
+        boolean ominous;
         final ServerLevel level;
         final ChunkPos chunk;
         final BlockPos position;
@@ -126,7 +129,8 @@ public final class UnderworldTrialWaveGameTests {
         final ObservedData data;
         final State state = new State();
         final TrialSpawner spawner;
-        boolean detect = true;
+        final List<UUID> players = new ArrayList<>(List.of(UUID.randomUUID(), UUID.randomUUID()));
+        int keys;
         boolean closed;
         int phase;
         long phaseAt;
@@ -172,15 +176,15 @@ public final class UnderworldTrialWaveGameTests {
                 if (event.isCanceled() || event.getLevel() != level || !area.contains(event.getEntity().position())) return;
                 Entity entity = event.getEntity();
                 spawned.add(entity);
+                if (entity instanceof ItemEntity item && item.getItem().is(Items.TRIAL_KEY)) keys += item.getItem().getCount();
                 if (entity instanceof Mob mob) {
                     mob.setNoAi(true);
                     mobs.add(mob);
                 }
             };
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, listener);
-            UUID player = UUID.randomUUID();
-            data = new ObservedData(player);
-            PlayerDetector detector = (access, selector, at, range, sight) -> detect ? List.of(player) : List.of();
+            data = new ObservedData(players);
+            PlayerDetector detector = (access, selector, at, range, sight) -> players;
             spawner = new TrialSpawner(config("minecraft:skeleton"), config("minecraft:zombie"), data,
                     COOLDOWN, 14, state, detector, PlayerDetector.EntitySelector.SELECT_FROM_LEVEL);
             spawner.overridePeacefulAndMobSpawnRule();
@@ -253,7 +257,6 @@ public final class UnderworldTrialWaveGameTests {
                     if (now - phaseAt < 8) return;
                     second.kill();
                     helper.assertTrue(!second.isAlive(), "The last real replacement is killed");
-                    detect = false;
                     phase = 4;
                 }
                 case 4 -> {
@@ -261,7 +264,7 @@ public final class UnderworldTrialWaveGameTests {
                             "Death of the final tracked UUID enters the native reward delay");
                     helper.assertTrue(data.current().isEmpty(), "Killed replacement UUIDs are removed from native tracking");
                     helper.assertValueEqual(data.total(), 0, "The native state machine resets the completed wave count");
-                    helper.assertTrue(data.cooldownEnd() == now + COOLDOWN, "The configured cooldown begins at completion");
+                    helper.assertTrue(data.cooldownEnd() == now + COOLDOWN, "Vanilla uses this timestamp to schedule the rewards");
                     finishedAt = now;
                     phase = 5;
                 }
@@ -272,34 +275,53 @@ public final class UnderworldTrialWaveGameTests {
                                 "Real server ticks preserve the original forty-tick reward delay");
                     }
                     if (state.value != TrialSpawnerState.COOLDOWN) return;
-                    long keys = spawned.stream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
-                            .filter(entity -> entity.getItem().is(Items.TRIAL_KEY)).mapToLong(entity -> entity.getItem().getCount()).sum();
-                    helper.assertTrue(keys > 0, "The original reward loot table ejects real trial-key ItemEntities");
-                    helper.assertTrue(data.noPlayers(), "Each registered participant receives its reward exactly once");
-                    helper.assertTrue(now < data.cooldownEnd(), "The spawner enters cooldown before its expiry");
+                    helper.assertValueEqual(keys, 2, "Both participants receive a real key before this mode closes");
+                    helper.assertTrue(data.noPlayers(), "No pending rewards remain");
+                    helper.assertFalse(spawner.canSpawnInLevel(level), "A completed mode has no countdown to another wave");
                     phase = 6;
                 }
                 case 6 -> {
-                    helper.assertValueEqual(mobs.size(), 2, "No duplicate mob appears during the native cooldown");
-                    if (state.value != TrialSpawnerState.WAITING_FOR_PLAYERS) return;
-                    helper.assertTrue(now >= finishedAt + COOLDOWN, "The full configured cooldown has elapsed");
-                    helper.assertTrue(data.next().isEmpty(), "Native cooldown reset clears the cached SpawnData");
-                    if (ominous) spawner.applyOminous(level, position);
-                    detect = true;
-                    phase = 7;
-                }
-                case 7 -> {
-                    if (data.total() == 0) return;
-                    helper.assertValueEqual(mobs.size(), 3, "The next trial round spawns one fresh replacement");
-                    if (!visible(mobs.getLast())) return;
-                    assertTracked(mobs.getLast(), 1);
-                    helper.assertTrue(data.next().isPresent(), "A new potential is selected after the old cache was cleared");
-                    helper.assertTrue(data.next().orElseThrow().getEntityToSpawn().getString("id").equals(expected()),
-                            "Reselection after a complete cooldown still uses the MITE identity");
+                    helper.assertTrue(state.value == TrialSpawnerState.COOLDOWN && data.noPlayers(),
+                            "Nearby players without an omen cannot reactivate a completed mode");
+                    helper.assertValueEqual(mobs.size(), 2, "No additional mobs appear for this mode");
+                    helper.assertValueEqual(keys, 2, "No extra rewards are ejected");
+                    if (now < finishedAt + COOLDOWN + 80 || (position.asLong() + now) % 20 != 0) return;
+                    approachWithBadOmen();
+                    if (!ominous) {
+                        ominous = true;
+                        mobs.clear();
+                        keys = 0;
+                        phase = 0;
+                        return;
+                    }
                     close();
                     helper.succeed();
                 }
                 default -> throw new IllegalStateException("Unknown trial phase " + phase);
+            }
+        }
+
+        @SuppressWarnings("removal")
+        private void approachWithBadOmen() {
+            ServerPlayer visitor = helper.makeMockServerPlayerInLevel();
+            try {
+                visitor.teleportTo(level, position.getX() + 3.5, position.getY(), position.getZ() + .5, 0, 0);
+                visitor.addEffect(new MobEffectInstance(MobEffects.BAD_OMEN, 1200));
+                players.set(0, visitor.getUUID());
+                spawner.tickServer(level, position, ominous);
+                if (ominous) {
+                    helper.assertTrue(state.value == TrialSpawnerState.COOLDOWN && data.noPlayers(),
+                            "Even a different player with Bad Omen cannot repeat an ominous trial");
+                    helper.assertTrue(visitor.hasEffect(MobEffects.BAD_OMEN), "An exhausted cage leaves the omen untouched");
+                } else {
+                    helper.assertTrue(state.value == TrialSpawnerState.ACTIVE && spawner.isOminous()
+                            && level.getBlockState(position).getValue(TrialSpawnerBlock.OMINOUS),
+                            "After normal completion, Bad Omen starts the ominous round on the same block");
+                    helper.assertTrue(!visitor.hasEffect(MobEffects.BAD_OMEN) && visitor.hasEffect(MobEffects.TRIAL_OMEN),
+                            "Vanilla converts Bad Omen to Trial Omen");
+                }
+            } finally {
+                level.getServer().getPlayerList().remove(visitor);
             }
         }
 

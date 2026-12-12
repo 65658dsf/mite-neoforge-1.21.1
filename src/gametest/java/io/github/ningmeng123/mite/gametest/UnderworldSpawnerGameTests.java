@@ -1,14 +1,17 @@
 package io.github.ningmeng123.mite.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.entity.MobKind;
 import io.github.ningmeng123.mite.registry.MiteMobs;
 import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import io.github.ningmeng123.mite.worldgen.UnderworldDungeonSpawns;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,18 +19,25 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.BaseSpawner;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.SpawnData;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
 import net.minecraft.world.level.block.state.BlockState;
@@ -188,6 +198,81 @@ public final class UnderworldSpawnerGameTests {
         helper.assertValueEqual(mapped.getList("Passengers",10).getCompound(0).getString("id"),"mite:longdead_guardian","Nested ancient lord rider is excluded too");
         helper.assertValueEqual(mapped.getString("CustomName"),"\"乘客\"","Passenger authored NBT survives");
         helper.assertValueEqual(lord.getString("id"),"mite:bone_lord","Shared input NBT was never mutated");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void trialOmenCanImmediatelyUpgradeOnlyACompletedNormalCage(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // The empty template is one block wide. Put the sight line above its barrier shell.
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 8, 0));
+        helper.onEachTick(() -> {
+            if ((pos.asLong() + level.getGameTime()) % 20 != 0) return;
+            var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "trial-visitor"), false);
+            var player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+            var connection = new Connection(PacketFlow.SERVERBOUND);
+            var channel = new EmbeddedChannel(connection);
+            try {
+                level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+                player.setGameMode(GameType.SURVIVAL);
+                player.teleportTo(level, pos.getX() + 1.5, pos.getY(), pos.getZ() + .5, 0, 0);
+                player.addEffect(new MobEffectInstance(MobEffects.TRIAL_OMEN, 1200));
+                helper.assertTrue(player.hasEffect(MobEffects.TRIAL_OMEN) && level.getPlayerByUUID(player.getUUID()) == player,
+                        "The server can resolve this visitor and their Trial Omen");
+                for (boolean ominous : new boolean[]{false, true}) {
+                    CompoundTag tag = trialTag("minecraft:skeleton", "minecraft:bogged", null);
+                    tag.putLong("cooldown_ends_at", level.getGameTime() + 36000);
+                    level.setBlock(pos, Blocks.TRIAL_SPAWNER.defaultBlockState().setValue(TrialSpawnerBlock.STATE,
+                            TrialSpawnerState.COOLDOWN).setValue(TrialSpawnerBlock.OMINOUS, ominous), 2);
+                    var cage = (TrialSpawnerBlockEntity) level.getBlockEntity(pos);
+                    cage.loadWithComponents(tag, level.registryAccess());
+                    var spawner = cage.getTrialSpawner();
+                    helper.assertTrue(spawner.getPlayerDetector().detect(level, spawner.getEntitySelector(), pos,
+                            spawner.getRequiredPlayerRange(), true).contains(player.getUUID()),
+                            "The survival visitor is in range and has line of sight to the spawner");
+                    spawner.tickServer(level, pos, ominous);
+                    helper.assertValueEqual(cage.getState(), ominous ? TrialSpawnerState.COOLDOWN : TrialSpawnerState.ACTIVE,
+                            "Native player detection accepts Trial Omen only after normal completion");
+                    helper.assertTrue(level.getBlockState(pos).getValue(TrialSpawnerBlock.OMINOUS), "The ominous flag is saved");
+                    level.removeBlock(pos, false);
+                }
+            } finally {
+                level.removeBlock(pos, false);
+                level.getServer().getPlayerList().remove(player);
+                channel.finishAndReleaseAll();
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void overworldTrialsRememberCompletedModesAcrossReload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        for (boolean ominous : new boolean[]{false, true}) {
+            CompoundTag tag = trialTag("minecraft:skeleton", "minecraft:bogged", null);
+            tag.putLong("cooldown_ends_at", level.getGameTime() - 1);
+            var closed = Blocks.TRIAL_SPAWNER.defaultBlockState().setValue(TrialSpawnerBlock.STATE, TrialSpawnerState.COOLDOWN)
+                    .setValue(TrialSpawnerBlock.OMINOUS, ominous);
+            level.setBlock(pos, closed, 2);
+            var original = (TrialSpawnerBlockEntity) level.getBlockEntity(pos);
+            original.loadWithComponents(tag, level.registryAccess());
+            CompoundTag saved = original.saveWithoutMetadata(level.registryAccess());
+            var savedState = level.getBlockState(pos);
+            level.removeBlock(pos, false);
+            level.setBlock(pos, savedState, 2);
+            var restored = (TrialSpawnerBlockEntity) level.getBlockEntity(pos);
+            restored.loadWithComponents(saved, level.registryAccess());
+            restored.getTrialSpawner().tickServer(level, pos, savedState.getValue(TrialSpawnerBlock.OMINOUS));
+            helper.assertValueEqual(level.getBlockState(pos), closed,
+                    "A completed trial retains its mode even if the cooldown expired while unloaded");
+            helper.assertTrue(restored.getTrialSpawner().spawnMob(level, pos).isEmpty(), "Direct spawns also stay disabled");
+            level.removeBlock(pos, false);
+        }
+        var fresh = trial(level, pos, trialTag("minecraft:skeleton", "minecraft:bogged", null));
+        fresh.getTrialSpawner().tickServer(level, pos, false);
+        helper.assertValueEqual(fresh.getState(), TrialSpawnerState.WAITING_FOR_PLAYERS,
+                "A different spawner at the same coordinates is still usable");
         helper.succeed();
     }
 

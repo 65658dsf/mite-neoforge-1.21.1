@@ -18,6 +18,10 @@ public final class UnderworldSpawnerMobs {
         return level != null && level.dimension().equals(MiteWorldDimensions.UNDERWORLD);
     }
 
+    public static boolean singleUseTrialModes(Level level) {
+        return level.dimension() == Level.OVERWORLD || applies(level);
+    }
+
     public static SpawnData remap(SpawnData source) {
         CompoundTag entity = remapEntity(source.getEntityToSpawn());
         return entity == source.getEntityToSpawn() ? source
