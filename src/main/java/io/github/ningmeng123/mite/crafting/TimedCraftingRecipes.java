@@ -70,6 +70,18 @@ public final class TimedCraftingRecipes {
                     });
                 }
             }
+            // A raw batch takes the same work as nine refined units of the corresponding metal.
+            for (String metal : java.util.List.of("copper", "gold", "iron", "silver", "mithril", "adamantium")) {
+                String namespace = switch (metal) {
+                    case "copper", "gold", "iron" -> "minecraft";
+                    default -> "mite";
+                };
+                var block = ResourceLocation.fromNamespaceAndPath(namespace, metal + "_block");
+                var raw = ResourceLocation.fromNamespaceAndPath(namespace, "raw_" + metal);
+                float difficulty = rules.get(block).difficulty();
+                rules.put(raw.withSuffix("_block"), new Rule(difficulty, null, -1));
+                rules.put(raw, new Rule(difficulty, metal, -1));
+            }
             return Map.copyOf(rules);
         } catch (Exception exception) {
             throw new IllegalStateException("Cannot load R196 timed crafting evidence", exception);

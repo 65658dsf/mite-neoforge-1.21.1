@@ -142,23 +142,23 @@ public final class StackingBatchRecipeGameTests {
     }
 
     @GameTest(template = "ranged_027")
-    public static void shapelessRawMetalInstantClicksConserveTheirWholeBatchAsLegalStacks(GameTestHelper helper) {
+    public static void shapelessConcretePowderInstantClicksConserveTheirWholeBatchAsLegalStacks(GameTestHelper helper) {
         for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.SWAP))
                 try (Fixture fixture = new Fixture(helper)) {
             fixture.load(false);
-            helper.assertValueEqual(fixture.menu.getSlot(0).getItem().getCount(), 9, "The real result slot retains every item before production completes");
+            helper.assertValueEqual(fixture.menu.getSlot(0).getItem().getCount(), 8, "The real result slot retains every item before production completes");
             helper.assertValueEqual(TimedCraftingController.period(fixture.player, fixture.menu), 0,
-                    "Native raw copper has no R196 counterpart, so the batch adapter does not invent a timing rule");
+                    "Native concrete powder has no R196 counterpart, so the batch adapter does not invent a timing rule");
             fixture.menu.clicked(0, 0, click, fixture.player);
             helper.assertFalse(TimedCraftingController.isActive(fixture.player), "The unchanged immediate recipe path creates no manufacturing session");
             helper.assertTrue(fixture.grid.isEmpty(), "One real " + click + " consumes exactly one native batch's ingredients");
-            assertConservedAndBounded(helper, fixture, Items.RAW_COPPER, 9, "Immediate " + click);
+            assertConservedAndBounded(helper, fixture, Items.WHITE_CONCRETE_POWDER, 8, "Immediate " + click);
         }
         helper.succeed();
     }
 
     @GameTest(template = "ranged_027")
-    public static void immediateBatchOverflowWithFullInventoriesConservesEveryRawMetalInBothGameModes(GameTestHelper helper) {
+    public static void immediateBatchOverflowWithFullInventoriesConservesEveryConcretePowderInBothGameModes(GameTestHelper helper) {
         for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE))
                 try (Fixture fixture = new Fixture(helper)) {
             fixture.player.setGameMode(mode); fixture.load(false);
@@ -166,14 +166,14 @@ public final class StackingBatchRecipeGameTests {
                 fixture.player.getInventory().setItem(slot, new ItemStack(Items.IRON_SWORD));
             fixture.menu.clicked(0, 0, ClickType.PICKUP, fixture.player);
             helper.assertTrue(fixture.grid.isEmpty(), "A full backpack still consumes only one complete immediate batch");
-            assertConservedAndBounded(helper, fixture, Items.RAW_COPPER, 9,
+            assertConservedAndBounded(helper, fixture, Items.WHITE_CONCRETE_POWDER, 8,
                     "Full-backpack " + mode + " ordinary click");
         }
         helper.succeed();
     }
 
     @GameTest(template = "ranged_027")
-    public static void rightClickThrowAndOffhandSwapConsumeExactlyOneCompleteInstantRawMetalBatch(GameTestHelper helper) {
+    public static void rightClickThrowAndOffhandSwapConsumeExactlyOneCompleteInstantConcretePowderBatch(GameTestHelper helper) {
         record Action(ClickType type, int button) {}
         for (Action action : List.of(new Action(ClickType.PICKUP, 1),
                 new Action(ClickType.THROW, 0), new Action(ClickType.THROW, 1), new Action(ClickType.SWAP, 40)))
@@ -181,56 +181,56 @@ public final class StackingBatchRecipeGameTests {
             fixture.load(false, 2);
             fixture.menu.clicked(0, action.button(), action.type(), fixture.player);
             helper.assertValueEqual(fixture.grid.getItem(0).getCount(), 1, "One " + action + " removes exactly one item from the first input stack");
-            helper.assertTrue(fixture.menu.getSlot(0).getItem().is(Items.RAW_COPPER),
+            helper.assertTrue(fixture.menu.getSlot(0).getItem().is(Items.WHITE_CONCRETE_POWDER),
                     "The unconsumed second batch retains a matching result preview");
             helper.assertFalse(TimedCraftingController.isActive(fixture.player), "The result click does not schedule another instant batch");
             if (action.type() == ClickType.PICKUP) helper.assertValueEqual(fixture.menu.getCarried().getCount(), 1,
                     "The explicit right-click batch adaptation leaves one legal item on the cursor");
             if (action.type() == ClickType.THROW) helper.assertTrue(fixture.menu.getCarried().isEmpty(), "Throwing a recipe batch leaves the cursor empty");
-            if (action.type() == ClickType.SWAP) helper.assertTrue(fixture.player.getInventory().getItem(40).is(Items.RAW_COPPER),
+            if (action.type() == ClickType.SWAP) helper.assertTrue(fixture.player.getInventory().getItem(40).is(Items.WHITE_CONCRETE_POWDER),
                     "The native offhand swap places a legal first stack in the actual offhand slot");
-            assertConservedAndBounded(helper, fixture, Items.RAW_COPPER, 9, action.toString());
+            assertConservedAndBounded(helper, fixture, Items.WHITE_CONCRETE_POWDER, 8, action.toString());
         }
         helper.succeed();
     }
 
     @GameTest(template = "ranged_027")
-    public static void instantRawMetalQuickMoveWithOneFreeSlotStoresOneLegalStackAndDropsOnlyItsExactRemainder(GameTestHelper helper) {
+    public static void instantConcretePowderQuickMoveWithOneFreeSlotStoresOneLegalStackAndDropsOnlyItsExactRemainder(GameTestHelper helper) {
         for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE))
                 try (Fixture fixture = new Fixture(helper)) {
             fixture.player.setGameMode(mode); fixture.load(false, 2);
             for (int slot = 0; slot < fixture.player.getInventory().items.size(); slot++)
                 fixture.player.getInventory().setItem(slot, slot == 35 ? ItemStack.EMPTY : new ItemStack(Items.IRON_SWORD));
             fixture.menu.clicked(0, 0, ClickType.QUICK_MOVE, fixture.player);
-            Item output = Items.RAW_COPPER;
+            Item output = Items.WHITE_CONCRETE_POWDER;
             helper.assertValueEqual(fixture.grid.getItem(0).getCount(), 1, "The successful partial Shift transfer consumes exactly one input batch, and cannot consume the blocked next batch");
             helper.assertValueEqual(fixture.player.getInventory().countItem(output), 4,
                     "The only free inventory slot receives precisely its source-limited capacity");
             int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, fixture.player.getBoundingBox().inflate(3),
                     entity -> entity.getItem().is(output)).stream().mapToInt(entity -> entity.getItem().getCount()).sum();
-            helper.assertValueEqual(dropped, 5, "Only the undelivered batch remainder is dropped, with no second debit");
-            assertConservedAndBounded(helper, fixture, output, 9, "One-free-slot Shift " + mode);
+            helper.assertValueEqual(dropped, 4, "Only the undelivered batch remainder is dropped, with no second debit");
+            assertConservedAndBounded(helper, fixture, output, 8, "One-free-slot Shift " + mode);
         }
         helper.succeed();
     }
 
     @GameTest(template = "ranged_027")
-    public static void blockedInstantRawMetalQuickMoveAndOccupiedCursorLeaveAllIngredientsAndResultsUntouched(GameTestHelper helper) {
+    public static void blockedInstantConcretePowderQuickMoveAndOccupiedCursorLeaveAllIngredientsAndResultsUntouched(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper)) {
             fixture.load(false, 2);
             for (int slot = 0; slot < fixture.player.getInventory().items.size(); slot++)
                 fixture.player.getInventory().setItem(slot, new ItemStack(Items.IRON_SWORD));
             fixture.menu.clicked(0, 0, ClickType.QUICK_MOVE, fixture.player);
             helper.assertValueEqual(fixture.grid.getItem(0).getCount(), 2, "A fully blocked Shift transfer cannot consume either input batch");
-            assertConservedAndBounded(helper, fixture, Items.RAW_COPPER, 0, "No-free-slot Shift");
+            assertConservedAndBounded(helper, fixture, Items.WHITE_CONCRETE_POWDER, 0, "No-free-slot Shift");
             fixture.menu.setCarried(new ItemStack(Items.IRON_SWORD));
             for (ClickType type : List.of(ClickType.PICKUP, ClickType.THROW)) {
                 fixture.menu.clicked(0, 0, type, fixture.player);
                 helper.assertValueEqual(fixture.grid.getItem(0).getCount(), 2, "An incompatible occupied cursor prevents " + type + " from consuming a batch");
                 helper.assertTrue(fixture.menu.getCarried().is(Items.IRON_SWORD), "Blocked batch output preserves the unrelated cursor item");
-                assertConservedAndBounded(helper, fixture, Items.RAW_COPPER, 0, "Occupied cursor " + type);
+                assertConservedAndBounded(helper, fixture, Items.WHITE_CONCRETE_POWDER, 0, "Occupied cursor " + type);
             }
-            Item output = Items.RAW_COPPER;
+            Item output = Items.WHITE_CONCRETE_POWDER;
             int cap = 4;
             fixture.menu.setCarried(new ItemStack(output, cap));
             fixture.menu.clicked(0, 0, ClickType.PICKUP, fixture.player);
@@ -317,7 +317,8 @@ public final class StackingBatchRecipeGameTests {
     public static void optionalWorkbenchViewerShowsFullNativeBatchWithItsActualStackLimit(GameTestHelper helper) {
         var pages = WorkbenchJeiRecipes.build(helper.getLevel());
         for (String id : List.of("minecraft:birch_door", "minecraft:raw_copper")) {
-            var page = pages.stream().filter(candidate -> candidate.workstationId().equals("mite:flint_crafting_table")
+            String station = id.endsWith("birch_door") ? "mite:flint_crafting_table" : "mite:copper_crafting_table";
+            var page = pages.stream().filter(candidate -> candidate.workstationId().equals(station)
                     && candidate.source().id().equals(ResourceLocation.parse(id))).findFirst().orElseThrow();
             boolean doors = id.endsWith("birch_door");
             helper.assertValueEqual(page.output().getCount(), doors ? 3 : 9, "JEI displays the complete native batch rather than clipping it to an inventory stack");
@@ -359,8 +360,11 @@ public final class StackingBatchRecipeGameTests {
         void load(boolean doors, int batches) {
             grid.clearContent();
             if (doors) for (int slot : new int[]{0, 1, 3, 4, 6, 7}) grid.setItem(slot, new ItemStack(Items.BIRCH_PLANKS, batches));
-            else grid.setItem(0, new ItemStack(Items.RAW_COPPER_BLOCK, batches));
-            helper.assertTrue(menu.getSlot(0).getItem().is(doors ? Items.BIRCH_DOOR : Items.RAW_COPPER), "The actual recipe manager matches the unchanged native recipe pattern");
+            else {
+                grid.setItem(0, new ItemStack(Items.WHITE_DYE, batches));
+                for (int slot = 1; slot < 9; slot++) grid.setItem(slot, new ItemStack(slot < 5 ? Items.SAND : Items.GRAVEL, batches));
+            }
+            helper.assertTrue(menu.getSlot(0).getItem().is(doors ? Items.BIRCH_DOOR : Items.WHITE_CONCRETE_POWDER), "The actual recipe manager matches the unchanged native recipe pattern");
         }
 
         @Override public void close() {
@@ -368,7 +372,7 @@ public final class StackingBatchRecipeGameTests {
                 TimedCraftingController.cancel(player); grid.clearContent(); player.getInventory().clearContent();
                 menu.setCarried(ItemStack.EMPTY);
                 helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3), entity ->
-                        entity.getItem().is(Items.BIRCH_DOOR) || entity.getItem().is(Items.RAW_COPPER)).forEach(ItemEntity::discard);
+                        entity.getItem().is(Items.BIRCH_DOOR) || entity.getItem().is(Items.WHITE_CONCRETE_POWDER)).forEach(ItemEntity::discard);
                 player.containerMenu = player.inventoryMenu; player.server.getPlayerList().remove(player);
             } finally { helper.getLevel().setBlockAndUpdate(table, original); channel.finishAndReleaseAll(); }
         }

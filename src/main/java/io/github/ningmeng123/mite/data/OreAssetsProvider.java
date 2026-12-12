@@ -44,7 +44,12 @@ public final class OreAssetsProvider implements DataProvider {
             newMetalCooking(work, cache, raw, ingredient, "mite:" + metal + "_ingot", false);
             newMetalCooking(work, cache, raw, ingredient, "mite:" + metal + "_ingot", true);
             tag(work, cache, "item", "raw_materials/" + metal, "mite:" + raw);
+            for (String registry : List.of("block", "item"))
+                tag(work, cache, registry, "storage_blocks/" + raw, "mite:" + raw + "_block");
         }
+        for (String registry : List.of("block", "item"))
+            tag(work, cache, registry, "storage_blocks", "#c:storage_blocks/raw_silver",
+                    "#c:storage_blocks/raw_mithril", "#c:storage_blocks/raw_adamantium");
         tag(work, cache, "item", "raw_materials", "#c:raw_materials/silver", "#c:raw_materials/mithril", "#c:raw_materials/adamantium");
         for (String metal : List.of("copper", "iron", "gold")) {
             JsonObject ingredient = tagged("raw_materials/" + metal);

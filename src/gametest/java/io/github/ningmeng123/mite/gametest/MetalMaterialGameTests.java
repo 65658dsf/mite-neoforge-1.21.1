@@ -3,7 +3,10 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import io.github.ningmeng123.mite.crafting.BulkMaterialRecipe;
+import io.github.ningmeng123.mite.crafting.TimedCraftingController;
 import io.github.ningmeng123.mite.registry.MiteMaterials;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
+import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +47,47 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class MetalMaterialGameTests {
     private record Metal(String name, Item nugget, Item ingot, String namespace) {}
     private record BlockConversion(String recipe, Item block, Item ingot) {}
+
+    @GameTest(template = "empty")
+    public static void allRawMetalsPackAndUnpackOnlyAfterTheFullPeriod(GameTestHelper helper) {
+        record Raw(String material, Item piece, Item block, String lower) {}
+        var table = helper.absolutePos(new BlockPos(1, 1, 1));
+        var level = helper.getLevel();
+        var old = level.getBlockState(table);
+        try (PlayerSession session = newServerPlayer(helper)) {
+            var player = session.player();
+            var menu = new CraftingMenu(1, player.getInventory(), ContainerLevelAccess.create(level, table));
+            for (Raw raw : List.of(new Raw("copper", Items.RAW_COPPER, Items.RAW_COPPER_BLOCK, "obsidian"),
+                    new Raw("gold", Items.RAW_GOLD, Items.RAW_GOLD_BLOCK, "obsidian"),
+                    new Raw("iron", Items.RAW_IRON, Items.RAW_IRON_BLOCK, "copper"),
+                    new Raw("silver", MiteMaterials.RAW_SILVER.get(), MiteMetalBlocks.RAW_STORAGE.get("silver").get().asItem(), "obsidian"),
+                    new Raw("mithril", MiteMaterials.RAW_MITHRIL.get(), MiteMetalBlocks.RAW_STORAGE.get("mithril").get().asItem(), "ancient_metal"),
+                    new Raw("adamantium", MiteMaterials.RAW_ADAMANTIUM.get(), MiteMetalBlocks.RAW_STORAGE.get("adamantium").get().asItem(), "mithril"))) {
+                reset(player);
+                player.containerMenu = menu;
+                level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get(raw.material()).get().defaultBlockState());
+                for (int slot = 1; slot <= 9; slot++) menu.getSlot(slot).set(new ItemStack(raw.piece()));
+                helper.assertTrue(menu.getSlot(0).getItem().is(raw.block()), "Nine raw pieces pack " + raw.material());
+                TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.PICKUP);
+                helper.assertValueEqual(player.getInventory().countItem(raw.block()), 1, "Exactly one block is delivered");
+                player.getInventory().clearContent();
+                menu.getSlot(9).set(new ItemStack(raw.block()));
+                helper.assertTrue(menu.getSlot(0).getItem().is(raw.piece()), "Matching tier unpacks " + raw.material());
+                menu.clicked(0, 40, ClickType.SWAP, player);
+                helper.assertTrue(menu.getSlot(9).getItem().is(raw.block()), "Offhand cannot take an unfinished raw batch");
+                level.setBlockAndUpdate(table, MiteWorkbenches.TABLES.get("vibranium").get().defaultBlockState());
+                menu.slotsChanged(menu.getSlot(1).container);
+                TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
+                helper.assertValueEqual(player.getInventory().countItem(raw.piece()), 9, "Higher tier returns all nine raw pieces");
+                assertLegalStacks(helper, player.getInventory());
+            }
+            menu.removed(player);
+            player.containerMenu = player.inventoryMenu;
+        } finally {
+            level.setBlockAndUpdate(table, old);
+        }
+        helper.succeed();
+    }
 
     private static List<Metal> metals() {
         return List.of(

@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.data;
 
 import com.google.gson.JsonParser;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,8 +19,9 @@ public final class MaterialAssetsProvider implements DataProvider {
     @Override
     public CompletableFuture<?> run(CachedOutput cache) {
         List<CompletableFuture<?>> work = new ArrayList<>();
-        for (String metal : io.github.ningmeng123.mite.registry.MiteMetalBlocks.STORAGE.keySet()) {
-            String name = metal + "_block";
+        for (var block : java.util.stream.Stream.concat(MiteMetalBlocks.STORAGE.values().stream(),
+                MiteMetalBlocks.RAW_STORAGE.values().stream()).toList()) {
+            String name = block.getId().getPath();
             save(work, cache, "assets/mite/blockstates/" + name + ".json", "{\"variants\":{\"\":{\"model\":\"mite:block/" + name + "\"}}}");
             save(work, cache, "assets/mite/models/block/" + name + ".json", "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"mite:block/" + name + "\"}}");
             save(work, cache, "assets/mite/models/item/" + name + ".json", "{\"parent\":\"mite:block/" + name + "\"}");

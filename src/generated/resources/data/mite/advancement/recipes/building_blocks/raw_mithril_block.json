@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_raw_metal": {
+      "conditions": {
+        "items": [
+          {
+            "items": "mite:raw_mithril"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "mite:raw_mithril_block"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_raw_metal"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "mite:raw_mithril_block"
+    ]
+  }
+}

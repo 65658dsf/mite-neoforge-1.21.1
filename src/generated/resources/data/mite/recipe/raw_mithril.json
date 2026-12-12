@@ -1,0 +1,14 @@
+{
+  "type": "mite:stacking_shapeless",
+  "category": "misc",
+  "group": "raw_mithril",
+  "ingredients": [
+    {
+      "item": "mite:raw_mithril_block"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "mite:raw_mithril"
+  }
+}

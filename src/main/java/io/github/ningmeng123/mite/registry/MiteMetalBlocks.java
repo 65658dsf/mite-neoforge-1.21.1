@@ -31,6 +31,13 @@ public final class MiteMetalBlocks {
             STORAGE.put(material, block);
             ITEMS.registerSimpleBlockItem(block, material.equals("vibranium") ? new Item.Properties().stacksTo(4).fireResistant() : new Item.Properties().stacksTo(4));
         }
+        for (String material : new String[] {"silver", "mithril", "adamantium"}) {
+            var block = BLOCKS.registerSimpleBlock("raw_" + material + "_block",
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.RAW_IRON_BLOCK));
+            RAW_STORAGE.put(material, block);
+            var properties = new Item.Properties().stacksTo(4);
+            ITEMS.registerSimpleBlockItem(block, material.equals("adamantium") ? properties.fireResistant() : properties);
+        }
     }
     private MiteMetalBlocks() {}
     public static void register(IEventBus bus) {
