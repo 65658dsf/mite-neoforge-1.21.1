@@ -26,17 +26,16 @@ public final class SourceBlockMaterialExperience {
         String metal = MiteMetalBlocks.material(state);
         if (metal == null) metal = MiteDecorativeContent.material(state.getBlock());
         if (metal != null) return GearModifierRules.materialHarvestLevel(metal);
-        if (state.is(Blocks.IRON_BLOCK) || state.is(Blocks.IRON_BARS) || state.is(Blocks.IRON_DOOR)
+        if (state.is(Blocks.IRON_BARS) || state.is(Blocks.IRON_DOOR)
                 || state.is(Blocks.IRON_TRAPDOOR) || state.is(Blocks.CHAIN)) return 3;
-        if (state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE)) return 2;
+        if (state.is(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE)) return 2;
         if (state.is(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE)) return 3;
         if (state.is(Blocks.EMERALD_BLOCK)) return 3;
         if (state.is(Blocks.DIAMOND_BLOCK)) return 4;
         if (state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)) return 3;
         if (state.is(Blocks.REDSTONE_BLOCK)) return 2;
         String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        if (name.contains("copper") || name.equals("raw_iron_block") || name.equals("raw_gold_block"))
-            return name.contains("iron") ? 3 : 2;
+        if (name.contains("copper")) return 2;
         // Modern pickaxe rock families follow stone; wood, plants, glass, earth and clay retain material level zero.
         return state.is(BlockTags.MINEABLE_WITH_PICKAXE) ? 2 : 0;
     }

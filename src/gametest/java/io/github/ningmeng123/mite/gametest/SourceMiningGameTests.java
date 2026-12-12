@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.mining.ToolHarvestRules;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -37,6 +38,43 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 /** Actual mining progress and server removal eligibility, rather than only drop flags. @author NingMeng123 */
 @GameTestHolder("mite") @PrefixGameTestTemplate(false)
 public final class SourceMiningGameTests {
+    @GameTest(template = "empty")
+    public static void matchingAndHigherPickaxesHarvestMetalStorage(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setOnGround(true);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var blocks = new ArrayList<>(List.of(Blocks.COPPER_BLOCK, Blocks.WAXED_COPPER_BLOCK, Blocks.GOLD_BLOCK,
+                Blocks.IRON_BLOCK, Blocks.RAW_COPPER_BLOCK, Blocks.RAW_IRON_BLOCK, Blocks.RAW_GOLD_BLOCK));
+        MiteMetalBlocks.STORAGE.values().forEach(block -> blocks.add(block.get()));
+        MiteMetalBlocks.RAW_STORAGE.values().forEach(block -> blocks.add(block.get()));
+        for (var block : blocks) {
+            var state = block.defaultBlockState();
+            int minimum = switch (MiteMetalBlocks.material(state)) {
+                case "copper", "silver", "gold" -> 2;
+                case "iron", "ancient_metal" -> 3;
+                case "mithril" -> 4;
+                case "adamantium" -> 5;
+                case "vibranium" -> 6;
+                default -> throw new AssertionError(block);
+            };
+            for (var tool : MiteTools.definitions()) {
+                if (tool.family() != io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily.PICKAXE) continue;
+                var stack = new ItemStack(MiteTools.get(tool.id()));
+                player.setItemSlot(EquipmentSlot.MAINHAND, stack);
+                boolean allowed = tool.harvestLevel() >= minimum;
+                helper.assertTrue(ToolHarvestRules.isBlocked(player, state) != allowed,
+                        "Tier check for " + tool.id() + " on " + block);
+                helper.assertTrue((state.getDestroyProgress(player, helper.getLevel(), pos) > 0) == allowed,
+                        "Mining progress for " + tool.id() + " on " + block);
+                helper.assertTrue(stack.isCorrectToolForDrops(state) == allowed && player.hasCorrectToolForDrops(state) == allowed,
+                        "Loot eligibility for " + tool.id() + " on " + block);
+            }
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+            helper.assertTrue(ToolHarvestRules.isBlocked(player, state), "Axes cannot harvest " + block);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void iceAndSnowAllowHandBreakingWhileSnowKeepsItsDropToolRequirement(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);

@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.registry.MiteTools.Definition;
 import io.github.ningmeng123.mite.registry.MiteTags;
 import io.github.ningmeng123.mite.registry.MiteOreBlocks;
 import io.github.ningmeng123.mite.registry.MiteFurnaces;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolProfile;
@@ -105,13 +106,16 @@ public final class R196ToolItem extends Item implements EquipmentDurability.Prof
         if (level < 4) deny(rules, List.of(MiteOreBlocks.ADAMANTIUM_ORE.get(), MiteOreBlocks.DEEPSLATE_ADAMANTIUM_ORE.get()));
         if (level < 3) deny(rules, List.of(MiteOreBlocks.MITHRIL_ORE.get(), MiteOreBlocks.DEEPSLATE_MITHRIL_ORE.get()));
         if (level < 4) deny(rules, List.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE,
-                Blocks.DIAMOND_BLOCK, Blocks.ANCIENT_DEBRIS, Blocks.NETHERITE_BLOCK));
+                Blocks.DIAMOND_BLOCK, Blocks.ANCIENT_DEBRIS));
         if (level < 3) deny(rules, List.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN,
                 Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE, Blocks.EMERALD_BLOCK,
-                Blocks.IRON_BLOCK, Blocks.ANVIL, Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL));
-        if (definition.family() == ToolFamily.PICKAXE || definition.family() == ToolFamily.WAR_HAMMER)
+                Blocks.ANVIL, Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL));
+        if (definition.family() == ToolFamily.PICKAXE || definition.family() == ToolFamily.WAR_HAMMER) {
+            var blockedStorage = MiteMetalBlocks.aboveHarvestLevel(level);
+            if (!blockedStorage.isEmpty()) deny(rules, blockedStorage);
             // Source clay materials do not require a minimum harvest level.
             rules.add(Tool.Rule.minesAndDrops(List.of(MiteFurnaces.CLAY_OVEN.get(), MiteFurnaces.LARGE_CLAY_OVEN.get()), definition.speed()));
+        }
         if (level < 2 && (definition.family() == ToolFamily.PICKAXE || definition.family() == ToolFamily.WAR_HAMMER))
             rules.add(new Tool.Rule(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOrCreateTag(BlockTags.MINEABLE_WITH_PICKAXE),
                 Optional.of(1.0F), Optional.of(false)));

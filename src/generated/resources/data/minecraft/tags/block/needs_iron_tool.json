@@ -1,7 +1,6 @@
 {
   "values": [
-    "mite:silver_block",
-    "minecraft:copper_block",
+    "mite:ancient_metal_block",
     "mite:copper_strongbox",
     "mite:silver_strongbox",
     "mite:golden_strongbox",

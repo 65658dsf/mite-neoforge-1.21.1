@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.data;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.registry.MiteFletchingTables;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteTags;
 import io.github.ningmeng123.mite.registry.MiteResourceBlocks;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
@@ -42,12 +43,17 @@ public final class MiteBlockTagsProvider extends BlockTagsProvider {
         }
         tag(BlockTags.SMALL_FLOWERS).add(io.github.ningmeng123.mite.registry.MiteDecorativeContent.DAHLIA.get());
         tag(BlockTags.FLOWER_POTS).add(io.github.ningmeng123.mite.registry.MiteDecorativeContent.POTTED_DAHLIA.get());
-        io.github.ningmeng123.mite.registry.MiteMetalBlocks.STORAGE.forEach((material, block) -> {
-            tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get());
-            if (material.equals("silver")) tag(BlockTags.NEEDS_IRON_TOOL).add(block.get());
-            else tag(BlockTags.NEEDS_DIAMOND_TOOL).add(block.get());
-        });
-        tag(BlockTags.NEEDS_IRON_TOOL).add(Blocks.COPPER_BLOCK);
+        for (var storage : java.util.List.of(MiteMetalBlocks.STORAGE, MiteMetalBlocks.RAW_STORAGE)) {
+            storage.forEach((material, block) -> {
+                tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get());
+                tag(switch (MiteMetalBlocks.requiredHarvest(material)) {
+                    case 2 -> BlockTags.NEEDS_STONE_TOOL;
+                    case 3 -> BlockTags.NEEDS_IRON_TOOL;
+                    default -> BlockTags.NEEDS_DIAMOND_TOOL;
+                }).add(block.get());
+            });
+        }
+        tag(BlockTags.NEEDS_STONE_TOOL).add(Blocks.COPPER_BLOCK);
         // arw accepts copper, silver, mithril and adamantium bases; ancient metal is absent from that whitelist.
         tag(BlockTags.BEACON_BASE_BLOCKS).add(Blocks.COPPER_BLOCK,
                 io.github.ningmeng123.mite.registry.MiteMetalBlocks.STORAGE.get("silver").get(),

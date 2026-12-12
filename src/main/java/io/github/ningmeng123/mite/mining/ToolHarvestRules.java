@@ -1,12 +1,14 @@
 package io.github.ningmeng123.mite.mining;
 
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.rules.OreBlockRules;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,12 +28,17 @@ public final class ToolHarvestRules {
             return tool == null ? !player.getMainHandItem().isCorrectToolForDrops(state)
                     : tool.harvestLevel() < decorative || tool.family() != ToolFamily.PICKAXE && tool.family() != ToolFamily.WAR_HAMMER;
         }
-        String storage = io.github.ningmeng123.mite.registry.MiteMetalBlocks.material(state);
+        String storage = MiteMetalBlocks.material(state);
         if (storage != null && !player.isCreative() && !player.isSpectator()) {
-            var definition = MiteTools.definition(player.getMainHandItem());
-            if (definition != null) return definition.harvestLevel() < io.github.ningmeng123.mite.registry.MiteMetalBlocks.requiredHarvest(storage)
+            var held = player.getMainHandItem();
+            var definition = MiteTools.definition(held);
+            int required = MiteMetalBlocks.requiredHarvest(storage);
+            if (definition != null) return definition.harvestLevel() < required
                     || definition.family() != ToolFamily.PICKAXE && definition.family() != ToolFamily.WAR_HAMMER;
-            return !player.getMainHandItem().isCorrectToolForDrops(state);
+            // Vanilla tool tags stop distinguishing tiers above diamond.
+            if (held.is(Items.DIAMOND_PICKAXE)) return required > MiteMetalBlocks.requiredHarvest("diamond");
+            if (held.is(Items.NETHERITE_PICKAXE)) return required > MiteMetalBlocks.requiredHarvest("netherite");
+            return !held.isCorrectToolForDrops(state);
         }
         if (!player.isCreative() && !player.isSpectator() && OreBlockRules.isManaged(state)) {
             var definition = MiteTools.definition(player.getMainHandItem());

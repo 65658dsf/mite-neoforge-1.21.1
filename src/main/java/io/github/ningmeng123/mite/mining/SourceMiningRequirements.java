@@ -21,9 +21,8 @@ public final class SourceMiningRequirements {
         if (state.getBlock() instanceof io.github.ningmeng123.mite.block.RunestoneBlock) return 3;
         if (state.is(MiteFurnaces.CLAY_OVEN.get()) || state.is(MiteFurnaces.LARGE_CLAY_OVEN.get()) || state.is(MiteFurnaces.SANDSTONE_FURNACE.get())) return 0;
         if (state.is(MiteFurnaces.OBSIDIAN_FURNACE.get())) return 3;
-        if (state.is(Blocks.IRON_DOOR) || state.is(Blocks.IRON_BARS) || state.is(Blocks.GOLD_BLOCK)) return 3;
-        if (state.is(Blocks.IRON_BLOCK) || state.is(Blocks.EMERALD_BLOCK)) return 4;
-        if (state.is(Blocks.DIAMOND_BLOCK)) return 5;
+        if (state.is(Blocks.IRON_DOOR) || state.is(Blocks.IRON_BARS) || state.is(Blocks.EMERALD_BLOCK)) return 3;
+        if (state.is(Blocks.DIAMOND_BLOCK)) return 4;
         int decorative = MiteDecorativeContent.requiredHarvest(state.getBlock());
         if (decorative > 0) return decorative;
         String storage = MiteMetalBlocks.material(state);

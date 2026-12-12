@@ -53,7 +53,7 @@ public final class ContentCatalogGameTests {
         String[] metals = {"silver", "ancient_metal", "mithril", "adamantium"};
         float[] hardness = {4.8F, 19.2F, 76.8F, 307.2F};
         float[] difficulty = {3600F, 14400F, 57600F, 230400F};
-        int[] harvest = {3, 4, 5, 6};
+        int[] harvest = {2, 3, 4, 5};
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         for (int i = 0; i < metals.length; i++) {
             String metal = metals[i];
@@ -61,7 +61,7 @@ public final class ContentCatalogGameTests {
             var ingot = BuiltInRegistries.ITEM.get(ResourceLocation.parse("mite:" + metal + "_ingot"));
             helper.assertValueEqual(new ItemStack(block).getMaxStackSize(), 4, "Source storage stacks to four");
             helper.assertValueEqual(block.defaultBlockState().getDestroySpeed(helper.getLevel(), pos), hardness[i], "Source material-dependent hardness");
-            helper.assertValueEqual(MiteMetalBlocks.requiredHarvest(metal), harvest[i], "Source storage needs one more harvest tier than its material");
+            helper.assertValueEqual(MiteMetalBlocks.requiredHarvest(metal), harvest[i], "Storage can be harvested at its own material tier");
             var pack = CraftingInput.of(3, 3, java.util.Collections.nCopies(9, new ItemStack(ingot)));
             var packing = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, pack, helper.getLevel()).orElseThrow();
             var packed = packing.value().assemble(pack, helper.getLevel().registryAccess());
