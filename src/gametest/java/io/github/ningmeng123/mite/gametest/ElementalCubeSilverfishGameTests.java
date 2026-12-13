@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -104,6 +105,34 @@ public final class ElementalCubeSilverfishGameTests {
         h.succeed();
     }
     @GameTest(template="empty") public static void earthIgnoresFireLavaDrowning(GameTestHelper h) { R196Elemental e=earth(h); h.assertTrue(e.isInvulnerableTo(e.damageSources().inFire()) && e.isInvulnerableTo(e.damageSources().lava()) && !e.canDrownInFluidType(net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value()),"Mineral body cannot burn, melt or drown"); h.succeed(); }
+    @GameTest(template = "empty")
+    public static void silverfishUseSourceInputAndGroundAcceleration(GameTestHelper h) {
+        var feet = h.absolutePos(new BlockPos(3, 3, 3));
+        h.getLevel().setBlock(feet.below(), Blocks.STONE.defaultBlockState(), 2);
+        for (var type : List.of(EntityType.SILVERFISH, MiteMobs.type(MobKind.COPPERSPINE),
+                MiteMobs.type(MobKind.HOARY_SILVERFISH), MiteMobs.type(MobKind.NETHERSPAWN))) {
+            Mob fish = type.create(h.getLevel());
+            for (double speed : new double[] {1D, .8D}) {
+                fish.moveTo(feet.getX() + .5D, feet.getY(), feet.getZ() + .5D, 0F, 0F);
+                fish.setNoGravity(true);
+                fish.setOnGround(true);
+                fish.setDeltaMovement(Vec3.ZERO);
+                fish.getMoveControl().setWantedPosition(fish.getX(), fish.getY(), fish.getZ() + 5D, speed);
+                fish.getMoveControl().tick();
+                near(h, fish.getAttributeBaseValue(Attributes.MOVEMENT_SPEED), .6D, type + " source movement attribute");
+                near(h, fish.getSpeed(), .1D, type + " ground acceleration");
+                near(h, fish.zza, .6D * speed, type + " forward input includes navigation speed");
+                double start = fish.getZ();
+                fish.travel(new Vec3(0D, 0D, fish.zza * .98F));
+                near(h, fish.getZ() - start, .1D * .6D * speed * .98D, type + " ground displacement");
+                fish.stopInPlace();
+                near(h, fish.zza, 0D, type + " stopped forward input");
+                near(h, fish.getSpeed(), 0D, type + " stopped acceleration");
+                fish.load(fish.saveWithoutId(new CompoundTag()));
+            }
+        }
+        h.succeed();
+    }
     @GameTest(template="empty") public static void snowballQuenchesMagmaEarth(GameTestHelper h) throws Exception { R196Elemental e=earth(h); e.convertToMagma(); Snowball ball=new Snowball(h.getLevel(),player(h)); var impact=Snowball.class.getDeclaredMethod("onHitEntity",net.minecraft.world.phys.EntityHitResult.class); impact.setAccessible(true); impact.invoke(ball,new net.minecraft.world.phys.EntityHitResult(e)); h.assertTrue(!e.isMagma(),"Native impact quench runs even if mineral gate rejects hit"); h.succeed(); }
     @GameTest(template="empty") public static void fireSourceAttributes(GameTestHelper h) { R196FireElemental e=(R196FireElemental)mob(h,MobKind.FIRE_ELEMENTAL); near(h,e.getMaxHealth(),20,"40 in source is range, not health"); near(h,e.getAttributeValue(Attributes.FOLLOW_RANGE),40,"Fire range"); near(h,e.getAttributeValue(Attributes.ATTACK_DAMAGE),5,"Fire attack"); h.assertTrue(!e.healsWithTime() && !e.biologicallyAlive(),"Source fire biological flags"); h.succeed(); }
     @GameTest(template="empty") public static void dryFireReceivesSourceWaterPulse(GameTestHelper h) { R196FireElemental e=(R196FireElemental)mob(h,MobKind.FIRE_ELEMENTAL); e.tickCount=Math.floorMod(-e.getId()*47,40); float before=e.getHealth(); h.assertTrue(!e.isInWaterOrRain(),"Dry test fixture"); e.aiStep(); near(h,e.getHealth(),before-1,"Confirmed R196 unconditional water pulse"); h.succeed(); }

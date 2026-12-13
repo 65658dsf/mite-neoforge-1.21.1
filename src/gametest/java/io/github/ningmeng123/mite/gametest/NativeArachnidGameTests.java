@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.gametest;
 
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.MobKind;
 import io.github.ningmeng123.mite.entity.NativeArachnidEvents;
 import io.github.ningmeng123.mite.entity.R196Bat;
@@ -58,6 +59,15 @@ public final class NativeArachnidGameTests {
         Cow entity=new Cow(EntityType.COW,h.getLevel()); entity.moveTo(position); entity.setNoAi(true); entity.setNoGravity(true);
         entity.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); entity.setHealth(100); h.getLevel().addFreshEntity(entity); return entity;
     }
+    private static Cow webTarget(GameTestHelper h,Spider spider) {
+        Cow target=cow(h,spider.position().add(5,0,0));
+        var rider=h.makeMockPlayer(GameType.SURVIVAL);
+        rider.moveTo(target.position());
+        h.assertTrue(rider.startRiding(target,true),"Survival rider keeps the spider within active range");
+        spider.setTarget(target);
+        h.assertFalse(HostileAiRange.sleeping(spider),"Web clock requires active AI");
+        return target;
+    }
     private static void clock(Spider spider,int offsetTime) { spider.tickCount=offsetTime-spider.getId()*47; }
     private static List<R196Web> webs(Spider spider) {
         return spider.level().getEntitiesOfClass(R196Web.class,spider.getBoundingBox().inflate(8),web -> web.getOwner()==spider);
@@ -79,7 +89,7 @@ public final class NativeArachnidGameTests {
     }
     @GameTest(template="ranged_027") public static void webClockUsesFiveHundredAndTwoHundredOffsetTicksAndSharedSavedStock(GameTestHelper h) {
         for(boolean cave:new boolean[]{false,true}) {
-            Spider spider=spider(h,cave); Cow target=cow(h,spider.position().add(5,0,0)); spider.setTarget(target);
+            Spider spider=spider(h,cave); Cow target=webTarget(h,spider);
             SourceVanillaMobLoot.setWebStock(spider,2); int interval=cave ? 200 : 500;
             clock(spider,interval-1); NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(spider));
             h.assertValueEqual(webs(spider).size(),0,"No throw one source offset tick early");
@@ -96,7 +106,7 @@ public final class NativeArachnidGameTests {
         h.succeed();
     }
     @GameTest(template="ranged_027") public static void nativeWebRayRejectsWaterWallsAndNearestInterveningCreature(GameTestHelper h) {
-        Spider spider=spider(h,false); Cow target=cow(h,spider.position().add(5,0,0)); SourceVanillaMobLoot.setWebStock(spider,2);
+        Spider spider=spider(h,false); Cow target=webTarget(h,spider); SourceVanillaMobLoot.setWebStock(spider,2);
         Cow intervening=cow(h,spider.position().add(2,0,0));
         h.assertTrue(!NativeArachnidEvents.clearThrowRay(spider,target),"Nearest entity must be the chosen target"); intervening.discard();
         BlockPos middle=BlockPos.containing(spider.getX()+2,spider.getY(),spider.getZ());
@@ -104,7 +114,7 @@ public final class NativeArachnidGameTests {
         h.assertTrue(!NativeArachnidEvents.clearThrowRay(spider,target),"Source thrown-web selection ray includes liquids");
         h.getLevel().setBlock(middle,Blocks.STONE.defaultBlockState(),3); h.getLevel().setBlock(middle.above(),Blocks.STONE.defaultBlockState(),3);
         h.assertTrue(!NativeArachnidEvents.clearThrowRay(spider,target),"Both head and quarter-height rays blocked by wall");
-        spider.setTarget(target); clock(spider,500); NativeArachnidEvents.tickSource(spider);
+        clock(spider,500); NativeArachnidEvents.tickSource(spider);
         h.assertValueEqual(SourceVanillaMobLoot.webStock(spider),2,"Failed qualification does not consume ammo");
         h.getLevel().setBlock(middle,Blocks.AIR.defaultBlockState(),3); h.getLevel().setBlock(middle.above(),Blocks.AIR.defaultBlockState(),3); target.discard(); h.succeed();
     }
@@ -145,7 +155,9 @@ public final class NativeArachnidGameTests {
     }
     @GameTest(template="ranged_027") public static void dayPeaceRequiresActualOutdoorRouteAndRetaliationAndCaveAlwaysHostile(GameTestHelper h) {
         BrightSpider spider=new BrightSpider(h.getLevel()); BlockPos origin=h.absolutePos(new BlockPos(2,3,2)).atY(h.getLevel().getMaxBuildHeight()-8);
-        spider.moveTo(origin.getCenter()); var player=h.makeMockPlayer(GameType.SURVIVAL); spider.setTarget(player);
+        spider.moveTo(origin.getCenter()); var player=h.makeMockPlayer(GameType.SURVIVAL);
+        player.moveTo(spider.position().add(3,0,0)); spider.setTarget(player);
+        h.assertFalse(HostileAiRange.sleeping(spider),"Daylight behavior requires a nearby target");
         SourceVanillaMobLoot.setWebStock(spider,0); // Initialize its constructor-equivalent stock before the independent peaceful draw seed.
         h.assertTrue(NativeArachnidEvents.isOutdoors(spider) && NativeArachnidEvents.peacefulHere(spider),"Bright open sky permits ordinary source peaceful behavior");
         long seed=0; while(new Random(seed).nextInt(100)!=0) seed++;

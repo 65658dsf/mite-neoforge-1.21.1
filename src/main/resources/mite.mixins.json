@@ -332,6 +332,7 @@
     "NativeMobEquipmentMixin",
     "NativeMobEquipmentEnchantmentsMixin",
     "NativeArachnidMixin",
+    "SourceArthropodMovementMixin",
     "NativeCaveSpiderPoisonMixin",
     "NativeSpiderFinalizationMixin",
     "Livestock032AnimalMixin",
