@@ -1,5 +1,8 @@
 package io.github.ningmeng123.mite.entity;
 
+import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
+import io.github.ningmeng123.mite.item.EquipmentDurability;
+import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import io.github.ningmeng123.mite.rules.R196MobRules;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -11,6 +14,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -110,7 +114,17 @@ public class R196Elemental extends Monster implements R196Mob {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         if (super.isInvulnerableTo(source)) return true;
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypes.LAVA) || source.is(DamageTypes.DROWN)) return true;
-        if (isClay() && !isHardenedClay()) return false;
+        if (isClay() && (source.getEntity() != null || source.getDirectEntity() != null)) {
+            // Validate the actual melee hit before looking at the hand. A shooter can switch tools mid-flight.
+            if (!(source.getDirectEntity() instanceof LivingEntity attacker) || attacker != source.getEntity()
+                    || !(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
+                    || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return true;
+            ItemStack held = attacker instanceof Player player ? BetterCombatPlayerReach.attackingWeapon(player) : MobCombat.weapon(source);
+            var profile = EquipmentDurability.toolProfile(held);
+            // Mattocks share the shovel tag but have their own tool family.
+            return profile != null ? profile.family() != ToolFamily.SHOVEL : !held.is(ItemTags.SHOVELS);
+        }
+        if (isNormalClay()) return false;
         if (source.is(DamageTypes.FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
         if (source.getDirectEntity() instanceof IronGolem) return false;
         ItemStack tool = MobCombat.weapon(source);

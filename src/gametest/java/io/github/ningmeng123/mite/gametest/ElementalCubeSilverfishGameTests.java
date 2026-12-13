@@ -11,6 +11,7 @@ import io.github.ningmeng123.mite.entity.R196FireElemental;
 import io.github.ningmeng123.mite.entity.R196Silverfish;
 import io.github.ningmeng123.mite.mixin.ItemCorrosionAccess;
 import io.github.ningmeng123.mite.registry.MiteMobs;
+import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUtilityContent;
 import io.github.ningmeng123.mite.registry.MiteWeaponContent;
 import java.util.List;
@@ -73,6 +74,35 @@ public final class ElementalCubeSilverfishGameTests {
     @GameTest(template="empty") public static void earthMaterialHeatPersist(GameTestHelper h) { R196Elemental e=earth(h); e.setMaterial(Blocks.END_STONE,false); e.convertToMagma(); CompoundTag tag=new CompoundTag(); e.addAdditionalSaveData(tag); R196Elemental restored=earth(h); restored.readAdditionalSaveData(tag); h.assertTrue(restored.isMagma() && restored.materialBlock()==Blocks.END_STONE && restored.heat()==1000,"Source material+heat save independently"); h.succeed(); }
     @GameTest(template="empty") public static void earthDamageGate(GameTestHelper h) { R196Elemental e=earth(h); Player p=player(h); h.assertTrue(e.isInvulnerableTo(e.damageSources().playerAttack(p)),"Unarmed cannot damage rock"); p.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_PICKAXE)); h.assertTrue(!e.isInvulnerableTo(e.damageSources().playerAttack(p)),"Effective rock tool is admitted"); h.assertTrue(!e.isInvulnerableTo(e.damageSources().fall()),"Source explicitly admits fall"); h.succeed(); }
     @GameTest(template="empty") public static void clayDoesNotUseRockGate(GameTestHelper h) { R196Elemental e=(R196Elemental)mob(h,MobKind.CLAY_GOLEM); h.assertTrue(!e.isInvulnerableTo(e.damageSources().generic()),"Normal clay takes ordinary damage"); e.convertToMagma(); h.assertTrue(e.isInvulnerableTo(e.damageSources().generic()),"Fired clay gets material gate"); h.succeed(); }
+    @GameTest(template = "empty")
+    public static void clayGolemOnlyTakesAttacksFromShovels(GameTestHelper h) {
+        Player attacker = player(h);
+        var hit = attacker.damageSources().playerAttack(attacker);
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SHARPNESS), 3);
+        for (boolean fired : List.of(false, true)) {
+            var clay = (R196Elemental)mob(h, MobKind.CLAY_GOLEM);
+            if (fired) clay.convertToMagma();
+            float before = clay.getHealth();
+            for (var stack : List.of(ItemStack.EMPTY, new ItemStack(Items.IRON_SWORD), sword,
+                    new ItemStack(Items.IRON_PICKAXE), new ItemStack(MiteTools.get("copper_mattock")))) {
+                attacker.setItemSlot(EquipmentSlot.MAINHAND, stack);
+                h.assertFalse(clay.hurt(hit, 8F), "Clay rejects non-shovel attacks with " + stack);
+            }
+            var arrow = new Arrow(EntityType.ARROW, h.getLevel());
+            attacker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SHOVEL));
+            h.assertFalse(clay.hurt(attacker.damageSources().arrow(arrow, attacker), 8F), "Switching to a shovel cannot qualify a projectile");
+            near(h, clay.getHealth(), before, "Rejected attacks leave health intact");
+            for (var shovel : List.of(Items.WOODEN_SHOVEL, Items.IRON_SHOVEL, MiteTools.get("copper_shovel"))) {
+                attacker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(shovel));
+                clay.invulnerableTime = 0;
+                before = clay.getHealth();
+                h.assertTrue(clay.hurt(hit, 6F) && clay.getHealth() < before, "Clay accepts " + shovel);
+            }
+            h.assertFalse(clay.isInvulnerableTo(clay.damageSources().genericKill()), "Administrative kill still works");
+        }
+        h.succeed();
+    }
     @GameTest(template="empty") public static void earthIgnoresFireLavaDrowning(GameTestHelper h) { R196Elemental e=earth(h); h.assertTrue(e.isInvulnerableTo(e.damageSources().inFire()) && e.isInvulnerableTo(e.damageSources().lava()) && !e.canDrownInFluidType(net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value()),"Mineral body cannot burn, melt or drown"); h.succeed(); }
     @GameTest(template="empty") public static void snowballQuenchesMagmaEarth(GameTestHelper h) throws Exception { R196Elemental e=earth(h); e.convertToMagma(); Snowball ball=new Snowball(h.getLevel(),player(h)); var impact=Snowball.class.getDeclaredMethod("onHitEntity",net.minecraft.world.phys.EntityHitResult.class); impact.setAccessible(true); impact.invoke(ball,new net.minecraft.world.phys.EntityHitResult(e)); h.assertTrue(!e.isMagma(),"Native impact quench runs even if mineral gate rejects hit"); h.succeed(); }
     @GameTest(template="empty") public static void fireSourceAttributes(GameTestHelper h) { R196FireElemental e=(R196FireElemental)mob(h,MobKind.FIRE_ELEMENTAL); near(h,e.getMaxHealth(),20,"40 in source is range, not health"); near(h,e.getAttributeValue(Attributes.FOLLOW_RANGE),40,"Fire range"); near(h,e.getAttributeValue(Attributes.ATTACK_DAMAGE),5,"Fire attack"); h.assertTrue(!e.healsWithTime() && !e.biologicallyAlive(),"Source fire biological flags"); h.succeed(); }

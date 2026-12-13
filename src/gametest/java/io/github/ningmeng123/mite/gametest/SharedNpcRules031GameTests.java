@@ -108,8 +108,8 @@ public final class SharedNpcRules031GameTests {
         h.assertTrue(neth.hurt(neth.damageSources().arrow(arrow,attacker),4),"Netherspawn fire-only immunity must retain ordinary burning-arrow physical hit");
         h.assertValueEqual(neth.getHealth(),4F,"Burning arrow does source physical damage to Netherspawn");
         var clay=(R196Elemental)MiteMobs.type(MobKind.CLAY_GOLEM).create(h.getLevel()); clay.setHealth(30);
-        h.assertTrue(clay.hurt(clay.damageSources().arrow(arrow,attacker),4),"Normal clay is not immune to physical burning arrow");
-        h.assertValueEqual(clay.getHealth(),26F,"Mud clay lacks hardened stone tool gate"); h.succeed();
+        h.assertFalse(clay.hurt(clay.damageSources().arrow(arrow,attacker),4),"Burning arrows cannot bypass the shovel requirement");
+        h.assertValueEqual(clay.getHealth(),30F,"Clay rejects projectile damage"); h.succeed();
     }
     private static Cow absorbingCow(GameTestHelper h,float amount) {
         Cow cow=EntityType.COW.create(h.getLevel()); cow.setHealth(20);
