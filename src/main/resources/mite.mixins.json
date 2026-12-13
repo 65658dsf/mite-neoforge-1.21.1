@@ -36,6 +36,7 @@
     "ConfiguredEnchantmentMixin",
     "ConfiguredEnchantmentSelectionMixin",
     "ConfiguredItemEnchantmentsMixin",
+    "SavedEnchantmentLevelsMixin",
     "ConfiguredRandomEnchantmentMixin",
     "ConfiguredVillagerEnchantmentMixin",
     "RangedAttributeAccess",

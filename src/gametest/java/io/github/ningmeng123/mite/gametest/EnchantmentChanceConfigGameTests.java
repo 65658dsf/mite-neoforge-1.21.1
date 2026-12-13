@@ -70,7 +70,8 @@ public final class EnchantmentChanceConfigGameTests {
             helper.assertValueEqual(MiteConfig.enchantmentChancePercent("minecraft:efficiency"), 100D,
                     "An omitted override preserves vanilla candidate selection");
             helper.assertValueEqual(published.caps(), caps, "Probability saving preserves explicit level caps");
-            helper.assertValueEqual(published.disabled(), disabled, "Probability saving preserves disabled effects");
+            helper.assertValueEqual(published.disabled(), Set.of("minecraft:unbreaking", "minecraft:mending"),
+                    "Published rules preserve the explicit disable and the built-in Mending ban");
 
             var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
             try {

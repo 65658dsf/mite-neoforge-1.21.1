@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ningmeng123.mite.enchantment.EnchantmentLevelRules;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +57,7 @@ final class EnchantmentCatalogFile {
     static Map<String, Definition> merge(Map<String, Definition> previous, Collection<Definition> observed) {
         Map<String, Definition> merged = new TreeMap<>(previous);
         for (Definition definition : observed) merged.put(definition.id(), definition);
+        merged.remove(EnchantmentLevelRules.RETIRED_ATTACK_SPEED);
         return Map.copyOf(merged);
     }
 

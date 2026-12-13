@@ -217,11 +217,6 @@
       "descriptionJson": "{\"translate\":\"enchantment.mite.arrow_recovery\"}"
     },
     {
-      "id": "mite:attack_speed",
-      "defaultMaxLevel": 3,
-      "descriptionJson": "{\"translate\":\"enchantment.mite.attack_speed\"}"
-    },
-    {
       "id": "mite:butchering",
       "defaultMaxLevel": 3,
       "descriptionJson": "{\"translate\":\"enchantment.mite.butchering\"}"
@@ -255,6 +250,11 @@
       "id": "mite:harvesting",
       "defaultMaxLevel": 5,
       "descriptionJson": "{\"translate\":\"enchantment.mite.harvesting\"}"
+    },
+    {
+      "id": "mite:lunge",
+      "defaultMaxLevel": 3,
+      "descriptionJson": "{\"translate\":\"enchantment.mite.lunge\"}"
     },
     {
       "id": "mite:piercing",

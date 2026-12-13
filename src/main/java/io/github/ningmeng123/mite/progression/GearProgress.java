@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.progression;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.ningmeng123.mite.enchantment.EnchantmentLevelRules;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,7 +19,7 @@ public record GearProgress(UUID id, int level, long experienceMillis, Map<Resour
             Codec.LONG.validate(value -> value >= 0 ? com.mojang.serialization.DataResult.success(value)
                     : com.mojang.serialization.DataResult.error(() -> "Negative gear experience"))
                     .optionalFieldOf("experience_millis", 0L).forGetter(GearProgress::experienceMillis),
-            Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(1, 255))
+            EnchantmentLevelRules.migrateLevels(Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(1, 255)))
                     .optionalFieldOf("affixes", Map.of()).forGetter(GearProgress::affixes),
             Codec.intRange(1, 1).optionalFieldOf("version", 1).forGetter(GearProgress::version)
     ).apply(instance, GearProgress::new));

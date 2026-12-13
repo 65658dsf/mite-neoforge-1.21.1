@@ -20,7 +20,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.ConstantInt;
@@ -52,6 +54,37 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ConfiguredEnchantmentGameTests {
     private ConfiguredEnchantmentGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void retiredAttackSpeedLeavesOtherSavedEnchantmentsIntact(GameTestHelper helper) {
+        var access = helper.getLevel().registryAccess();
+        String retired = "mite:attack_speed";
+        helper.assertFalse(access.registryOrThrow(Registries.ENCHANTMENT).containsKey(ResourceLocation.parse(retired)),
+                "Rapid Strikes is absent from the registry");
+        var sharpness = holder(helper, Enchantments.SHARPNESS);
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(sharpness, 2);
+        for (var stack : List.of(sword, book(sharpness, 2))) {
+            CompoundTag saved = (CompoundTag)stack.save(access);
+            String component = stack.is(Items.ENCHANTED_BOOK) ? "minecraft:stored_enchantments" : "minecraft:enchantments";
+            CompoundTag levels = saved.getCompound("components").getCompound(component).getCompound("levels");
+            helper.assertTrue(levels.contains("minecraft:sharpness"), "The fixture uses the saved enchantment map");
+            levels.putInt(retired, 3);
+            var restored = ItemStack.parse(access, saved).orElseThrow();
+            helper.assertTrue(restored.is(stack.getItem()), "The original item survives");
+            var remaining = EnchantmentHelper.getEnchantmentsForCrafting(restored);
+            helper.assertValueEqual(remaining.size(), 1, "Only the retired enchantment was removed");
+            helper.assertValueEqual(remaining.getLevel(sharpness), 2, "Sharpness II survives");
+            helper.assertTrue(levels.contains(retired), "Decoding leaves the caller's tag intact");
+        }
+        var other = ResourceLocation.parse("other:attack_speed");
+        var gear = new GearProgress(UUID.randomUUID(), 3, 42L, Map.of(ResourceLocation.parse(retired), 3, other, 3), 1);
+        sword.set(GearProgression.PROGRESS.get(), gear);
+        var restored = GearProgression.state(ItemStack.parse(access, sword.save(access)).orElseThrow());
+        helper.assertValueEqual(restored, new GearProgress(gear.id(), 3, 42L, Map.of(other, 3), 1),
+                "Legacy affix migration preserves progress and unrelated modifiers");
+        helper.succeed();
+    }
 
     private static Holder<Enchantment> holder(GameTestHelper helper, ResourceKey<Enchantment> key) {
         return helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(key);

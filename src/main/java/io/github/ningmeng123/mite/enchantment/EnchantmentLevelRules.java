@@ -1,0 +1,25 @@
+package io.github.ningmeng123.mite.enchantment;
+
+import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
+import com.mojang.serialization.DynamicOps;
+
+/** Permanent enchantment changes shared by saved items and gameplay settings. @author NingMeng123 */
+public final class EnchantmentLevelRules {
+    public static final String RETIRED_ATTACK_SPEED = "mite:attack_speed";
+
+    private EnchantmentLevelRules() {}
+
+    /** Remove the retired key before registry lookup, preserving every other entry on equipment and books. */
+    public static <A> Codec<A> migrateLevels(Codec<A> original) {
+        return Codec.of(original, new Decoder<>() {
+            @Override public <T> DataResult<Pair<A, T>> decode(DynamicOps<T> ops, T input) {
+                var levels = ops.getMap(input).result().orElse(null);
+                if (levels != null && levels.get(RETIRED_ATTACK_SPEED) != null) input = ops.remove(input, RETIRED_ATTACK_SPEED);
+                return original.decode(ops, input);
+            }
+        });
+    }
+}

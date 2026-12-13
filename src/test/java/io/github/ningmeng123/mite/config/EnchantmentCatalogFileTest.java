@@ -55,6 +55,12 @@ class EnchantmentCatalogFileTest {
             assertThrows(IOException.class, () -> EnchantmentCatalogFile.read(new StringReader(input)), input);
     }
 
+    @Test void retiredAttackSpeedCannotReturnFromAnOlderCatalog() {
+        var retired = definition("mite:attack_speed", 3);
+        var keep = definition("other:attack_speed", 4);
+        assertEquals(Map.of(keep.id(), keep), EnchantmentCatalogFile.merge(Map.of(), List.of(retired, keep)));
+    }
+
     private static String document(String id, String level, String description) {
         return "{\"schema\":1,\"enchantments\":[{\"id\":\"" + id + "\",\"defaultMaxLevel\":" + level
                 + ",\"descriptionJson\":" + new com.google.gson.Gson().toJson(description) + "}]}";

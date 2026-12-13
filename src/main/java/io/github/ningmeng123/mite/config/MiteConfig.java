@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.config;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.enchantment.EnchantmentLevelRules;
 import io.github.ningmeng123.mite.progression.GearModifier;
 import io.github.ningmeng123.mite.rules.R196OreRules;
 import io.github.ningmeng123.mite.rules.OreHeightRange;
@@ -514,13 +515,19 @@ public final class MiteConfig {
         return percent != null && Double.isFinite(percent) && percent >= 0D && percent <= 100D;
     }
 
+    private static Map<String, Integer> enchantmentLevelOverrides(Map<String, Integer> caps) {
+        var overrides = new HashMap<>(caps);
+        overrides.remove(EnchantmentLevelRules.RETIRED_ATTACK_SPEED);
+        return Map.copyOf(overrides);
+    }
+
     private static Map<String, Double> enchantmentChanceOverrides(Map<String, Double> chances) {
         if (chances == null) return Map.of();
         var overrides = new HashMap<String, Double>();
         chances.forEach((id, percent) -> {
             if (!validEnchantmentId(id) || !validEnchantmentChance(percent))
                 throw new IllegalArgumentException("Invalid enchantment chance override: " + id + "=" + percent);
-            if (percent < 100D) overrides.put(id, percent);
+            if (percent < 100D && !id.equals(EnchantmentLevelRules.RETIRED_ATTACK_SPEED)) overrides.put(id, percent);
         });
         return Map.copyOf(overrides);
     }
@@ -588,7 +595,8 @@ public final class MiteConfig {
         return effectiveSnapshot().caps().getOrDefault(resourceId, fallback);
     }
     public static boolean enchantmentEnabled(String resourceId) {
-        return !resourceId.equals("minecraft:mending") && !effectiveSnapshot().disabled().contains(resourceId);
+        return !resourceId.equals("minecraft:mending") && !resourceId.equals(EnchantmentLevelRules.RETIRED_ATTACK_SPEED)
+                && !effectiveSnapshot().disabled().contains(resourceId);
     }
     /** Candidate admission percentage; vanilla weighting and compatibility still select the result. */
     public static double enchantmentChancePercent(String resourceId) {
@@ -611,8 +619,9 @@ public final class MiteConfig {
             modifierCaps = modifierCaps == null ? Map.of() : Map.copyOf(modifierCaps);
             if (meleeReach == null) meleeReach = MeleeReach.DEFAULT;
             ores = Map.copyOf(ores);
-            caps = Map.copyOf(caps);
+            caps = enchantmentLevelOverrides(caps);
             disabled = java.util.stream.Stream.concat(disabled.stream(), java.util.stream.Stream.of("minecraft:mending"))
+                    .filter(id -> !id.equals(EnchantmentLevelRules.RETIRED_ATTACK_SPEED))
                     .collect(java.util.stream.Collectors.toUnmodifiableSet());
             monsterSettings = monsterSettings == null ? MonsterGrowthRules.DEFAULTS : monsterSettings;
             oreCandidates = oreCandidates == null ? Map.of() : Map.copyOf(oreCandidates);
@@ -918,11 +927,12 @@ public final class MiteConfig {
     public static void saveEnchantments(Map<String, Integer> caps, Set<String> disabled, Map<String, Double> chances) {
         var chanceOverrides = enchantmentChanceOverrides(chances);
         var entries = new ArrayList<String>();
-        caps.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> entries.add(entry.getKey() + "=" + entry.getValue()));
+        enchantmentLevelOverrides(caps).entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> entries.add(entry.getKey() + "=" + entry.getValue()));
         var chanceEntries = chanceOverrides.entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getKey() + "=" + entry.getValue()).toList();
         ENCHANTMENT_MAX_LEVELS.set(entries);
-        DISABLED_ENCHANTMENTS.set(disabled.stream().sorted().toList());
+        DISABLED_ENCHANTMENTS.set(disabled.stream().filter(id -> !id.equals(EnchantmentLevelRules.RETIRED_ATTACK_SPEED)).sorted().toList());
         ENCHANTMENT_CHANCES.set(chanceEntries);
         refreshEnchantmentRules();
         SPEC.save();

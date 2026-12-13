@@ -18,7 +18,6 @@
     "mite:piercing",
     "mite:harvesting",
     "mite:butchering",
-    "mite:endurance",
-    "mite:attack_speed"
+    "mite:endurance"
   ]
 }
