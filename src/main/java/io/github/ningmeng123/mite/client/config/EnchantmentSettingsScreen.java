@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.client.config;
 import io.github.ningmeng123.mite.config.EnchantmentCatalog;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.config.GameplayConfigEdits;
+import io.github.ningmeng123.mite.enchantment.EnchantmentLevelRules;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -135,7 +136,7 @@ public final class EnchantmentSettingsScreen extends Screen {
                 failure = null;
                 try {
                     int level = Integer.parseInt(text);
-                    if (level < 0 || level > 255) throw new NumberFormatException();
+                    if (level < 0 || level > EnchantmentLevelRules.ceiling(id)) throw new NumberFormatException();
                     if (level == 0) caps.remove(id); else caps.put(id, level);
                     invalidMaximums.remove(id);
                     maximum.setTextColor(EditBox.DEFAULT_TEXT_COLOR);
@@ -237,7 +238,7 @@ public final class EnchantmentSettingsScreen extends Screen {
         Component original = entry.defaultMaxLevel() > 0
                 ? Component.literal(Integer.toString(entry.defaultMaxLevel()))
                 : Component.translatable("mite.config.enchantment_unknown_maximum");
-        maximum.setTooltip(Tooltip.create(Component.translatable("mite.config.maximum.tooltip", original)
+        maximum.setTooltip(Tooltip.create(Component.translatable("mite.config.maximum.tooltip", original, EnchantmentLevelRules.ceiling(entry.id()))
                 .append("\n").append(Component.translatable(caps.containsKey(entry.id())
                         ? "mite.config.enchantment_override" : "mite.config.enchantment_automatic"))));
     }

@@ -592,7 +592,7 @@ public final class GameplayConfigClientAudit implements DataProvider {
                 String value = language.getValue().get(key);
                 check(value != null && !value.isBlank() && !value.equals(key), "Missing native-parsed " + language.getKey() + " translation: " + key);
             }
-            for (var format : Map.of("mite.config.page", 3, "mite.config.maximum.tooltip", 1, "mite.config.invalid_maximums", 1,
+            for (var format : Map.of("mite.config.page", 3, "mite.config.maximum.tooltip", 2, "mite.config.invalid_maximums", 1,
                     "mite.config.invalid_enchantment_entries", 1, "mite.config.enchantment_chance.tooltip", 0,
                     "mite.config.enchantment_chances.tooltip", 0, "mite.config.enchantment_reset.tooltip", 0,
                     "mite.config.enchantment_hint", 0, "mite.config.ore_dimension.selected", 1).entrySet()) {

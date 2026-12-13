@@ -518,6 +518,8 @@ public final class MiteConfig {
     private static Map<String, Integer> enchantmentLevelOverrides(Map<String, Integer> caps) {
         var overrides = new HashMap<>(caps);
         overrides.remove(EnchantmentLevelRules.RETIRED_ATTACK_SPEED);
+        overrides.computeIfPresent(EnchantmentLevelRules.EXTEND,
+                (id, level) -> Math.min(level, EnchantmentLevelRules.ceiling(id)));
         return Map.copyOf(overrides);
     }
 
@@ -592,7 +594,7 @@ public final class MiteConfig {
     public static boolean overworldTrialsEnabled() { return effectiveSnapshot().overworldTrials(); }
 
     public static int enchantmentMaxLevel(String resourceId, int fallback) {
-        return effectiveSnapshot().caps().getOrDefault(resourceId, fallback);
+        return Math.min(EnchantmentLevelRules.ceiling(resourceId), effectiveSnapshot().caps().getOrDefault(resourceId, fallback));
     }
     public static boolean enchantmentEnabled(String resourceId) {
         return !resourceId.equals("minecraft:mending") && !resourceId.equals(EnchantmentLevelRules.RETIRED_ATTACK_SPEED)

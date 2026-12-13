@@ -53,6 +53,27 @@ public final class EnchantmentChanceConfigGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "mite")
+    public static void legacyEnchantmentSettingsRespectRetirementsAndHardCaps(GameTestHelper helper) {
+        try (var ignored = new Settings()) {
+            String retired = "mite:attack_speed", extend = "modern_ite:extend", other = "other:attack_speed";
+            MiteConfig.ENCHANTMENT_MAX_LEVELS.set(List.of(retired + "=3", extend + "=7", other + "=7"));
+            MiteConfig.DISABLED_ENCHANTMENTS.set(List.of(retired, other));
+            MiteConfig.ENCHANTMENT_CHANCES.set(List.of(retired + "=50", other + "=50"));
+            MiteConfig.refreshEnchantmentRules();
+            var snapshot = MiteConfig.localSnapshot();
+            helper.assertValueEqual(snapshot.caps(), Map.of(extend, 2, other, 7), "Constrain only the affected IDs");
+            helper.assertValueEqual(snapshot.disabled(), Set.of("minecraft:mending", other), "Retired IDs stay out of the editor");
+            helper.assertValueEqual(snapshot.enchantmentChances(), Map.of(other, 50D), "Preserve another mod's setting");
+            helper.assertFalse(MiteConfig.enchantmentEnabled(retired), "An old reference cannot restore the effect");
+            MiteConfig.saveEnchantments(Map.of(retired, 3, extend, 7), Set.of(retired), Map.of(retired, 50D));
+            helper.assertValueEqual(MiteConfig.ENCHANTMENT_MAX_LEVELS.get(), List.of(extend + "=2"), "Saved upper bound");
+            helper.assertTrue(MiteConfig.DISABLED_ENCHANTMENTS.get().isEmpty() && MiteConfig.ENCHANTMENT_CHANCES.get().isEmpty(),
+                    "Saving a legacy draft clears the retired settings");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "mite")
     public static void chanceOverridesSurviveSaveReloadPacketExportAndLegacyEditors(GameTestHelper helper) throws Exception {
         try (var ignored = new Settings()) {
             var caps = Map.of("minecraft:sharpness", 3);

@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.api.MiteExtensions;
+import io.github.ningmeng123.mite.enchantment.EnchantmentLevelRules;
 import io.github.ningmeng123.mite.rules.MonsterGrowthRules;
 import io.github.ningmeng123.mite.rules.MonsterSpawningSettings;
 import io.github.ningmeng123.mite.rules.R196OreRules.Dimension;
@@ -141,7 +142,7 @@ public final class GameplayConfigEdits {
         if (draft.caps() == null || draft.disabled() == null || draft.chances() == null) return false;
         for (var entry : draft.caps().entrySet())
             if (!MiteConfig.validEnchantmentId(entry.getKey()) || entry.getValue() == null
-                    || entry.getValue() < 1 || entry.getValue() > 255) return false;
+                    || entry.getValue() < 1 || entry.getValue() > EnchantmentLevelRules.ceiling(entry.getKey())) return false;
         if (!draft.disabled().stream().allMatch(MiteConfig::validEnchantmentId)) return false;
         for (var entry : draft.chances().entrySet())
             if (!MiteConfig.validEnchantmentId(entry.getKey()) || entry.getValue() == null

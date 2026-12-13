@@ -77,11 +77,12 @@ public final class ConfiguredEnchantmentGameTests {
             helper.assertValueEqual(remaining.getLevel(sharpness), 2, "Sharpness II survives");
             helper.assertTrue(levels.contains(retired), "Decoding leaves the caller's tag intact");
         }
+        var extend = ResourceLocation.parse("modern_ite:extend");
         var other = ResourceLocation.parse("other:attack_speed");
-        var gear = new GearProgress(UUID.randomUUID(), 3, 42L, Map.of(ResourceLocation.parse(retired), 3, other, 3), 1);
+        var gear = new GearProgress(UUID.randomUUID(), 3, 42L, Map.of(ResourceLocation.parse(retired), 3, extend, 5, other, 3), 1);
         sword.set(GearProgression.PROGRESS.get(), gear);
         var restored = GearProgression.state(ItemStack.parse(access, sword.save(access)).orElseThrow());
-        helper.assertValueEqual(restored, new GearProgress(gear.id(), 3, 42L, Map.of(other, 3), 1),
+        helper.assertValueEqual(restored, new GearProgress(gear.id(), 3, 42L, Map.of(extend, 2, other, 3), 1),
                 "Legacy affix migration preserves progress and unrelated modifiers");
         helper.succeed();
     }

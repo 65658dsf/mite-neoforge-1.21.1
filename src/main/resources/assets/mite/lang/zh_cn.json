@@ -1372,7 +1372,7 @@
   "mite.config.client_assisted_pathfinding.tooltip": "多人游戏中，玩家的客户端为追击自己的僵尸计算候选路线。双方开启后生效，服务端逐段核验。",
   "mite.config.ai_load_reduction.tooltip": "错开动物寻找食物、水和怪物寻路等高开销扫描，降低服务器负载；可能延迟部分 AI 决策。",
   "mite.config.maximum": "上限",
-  "mite.config.maximum.tooltip": "原始上限：%s。未编辑的数值沿用原规则；输入 1–255 指定上限，0 清除上限覆盖。还原会清除覆盖并重新启用该附魔。",
+  "mite.config.maximum.tooltip": "默认上限为 %s。输入 1–%s 设置上限，输入 0 清除自定义上限。还原会清除自定义上限并重新启用该附魔。",
   "mite.config.enchantment_chance": "出现概率 (%)",
   "mite.config.enchantment_chance.tooltip": "随机附魔的候选参与概率：0–100，支持小数。100%% 保留原有参与规则，0%% 不参与随机附魔。最终结果仍受当前附魔路径的权重、等级要求和附魔互斥影响；100%% 不代表必定出现。仅控制随机获取，不禁用已有附魔的效果。",
   "mite.config.enchantment_reset.tooltip": "恢复该附魔的默认等级上限、启用状态和随机候选参与概率；保存后生效。",
