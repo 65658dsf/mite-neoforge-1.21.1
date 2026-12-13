@@ -52,7 +52,7 @@ public final class GhostSpiderWolfCreeperGameTests {
         double[][] rows={
             {20,5,.28,40,10},{20,5,.25,40,10},{20,4,.23,40,10},{18,5,1,28,15},{20,4,.4,16,15},{16,5,.4,16,10},{6,1,.8,28,5},{20,2,.25,32,15},{20,5,.23,40,10},{20,5,.25,40,15},
             {6,1,.8,28,8},{30,7,.26,40,15},{30,12,.2,20,15},{1,2,.1,16,2},{1,3,.1,16,3},{1,3,.1,16,4},{1,4,.1,16,5},{3,1,.7,16,5},{6,2,.7,16,10},{12,6,.29,40,15},
-            {24,8,.29,40,25},{3,1,.7,16,10},{8,3,.6,32,10},{8,3,.6,32,10},{8,3,.6,32,10},{30,6,.2,20,15},{20,5,.26,40,15},{24,8,.27,40,30},{6,3,.8,28,10}};
+            {24,8,.29,40,25},{3,1,.7,16,10},{8,3,.6,32,10},{8,3,.6,32,10},{8,3,.6,32,10},{30,6,.2,20,15},{20,5,.26,40,15},{24,8,.27,40,30},{6,2.1,.8,28,10}};
         h.assertTrue(MobKind.values().length==29,"Actual nt512..540 source registry count");
         for (MobKind kind:MobKind.values()) {
             Mob e=mob(h,kind); if (e instanceof R196Cube cube) cube.setSize(1,true);
@@ -78,12 +78,45 @@ public final class GhostSpiderWolfCreeperGameTests {
     @GameTest(template="empty") public static void hurtStalkerCannotDisableLight(GameTestHelper h) { R196Undead e=(R196Undead)mob(h,MobKind.INVISIBLE_STALKER); e.hurtTime=2; BlockPos pos=e.blockPosition().east(); h.getLevel().setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState()); h.getLevel().setBlockAndUpdate(pos,Blocks.TORCH.defaultBlockState()); h.assertTrue(!e.disableLight() && h.getLevel().getBlockState(pos).is(Blocks.TORCH),"Source hurt timer gates extinguishing"); h.succeed(); }
     @GameTest(template="empty") public static void spiderPoisonDurationsAreDistinct(GameTestHelper h) { for (MobKind kind:List.of(MobKind.WOOD_SPIDER,MobKind.BLACK_WIDOW_SPIDER,MobKind.DEMON_SPIDER)) { var e=mob(h,kind); Cow c=cow(h); e.doHurtTarget(c); var poison=c.getEffect(MobEffects.POISON); int expected=kind==MobKind.WOOD_SPIDER ? 240 : kind==MobKind.BLACK_WIDOW_SPIDER ? 960 : 480; h.assertTrue(poison!=null && poison.getDuration()==expected && poison.getAmplifier()==0,"Independent source spider poison durations"); if (kind==MobKind.DEMON_SPIDER) h.assertTrue(c.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier()==5,"Demon combines stun and poison"); } h.succeed(); }
     @GameTest(template="empty") public static void phaseHasEvasionStockAndNoWebStock(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); h.assertTrue(e.evasions()>=2 && e.evasions()<=4 && e.webStock()==0,"Source2..4charges and web0"); h.succeed(); }
+    @GameTest(template = "empty")
+    public static void phaseSpiderDealsSeventyPercentAfterReload(GameTestHelper h) {
+        Mob spider = mob(h, MobKind.PHASE_SPIDER);
+        near(h, spider.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.1D, "Phase damage before reload");
+        var saved = spider.saveWithoutId(new CompoundTag());
+        spider.discard();
+        Mob restored = MiteMobs.type(MobKind.PHASE_SPIDER).create(h.getLevel());
+        restored.load(saved);
+        h.getLevel().addFreshEntity(restored);
+        near(h, restored.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.1D, "Reduction applies once after reload");
+        Cow target = cow(h);
+        float before = target.getHealth();
+        h.assertTrue(restored.doHurtTarget(target), "Phase spider lands a melee hit");
+        near(h, before - target.getHealth(), MonsterDayScaling.attackBase(restored, 3D) * .7D, "Actual phase damage includes calendar growth");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void phaseTeleportWorksBelowZero(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); BlockPos anchor=e.blockPosition(); int y=Math.max(h.getLevel().getMinBuildHeight()+5,-40); for (BlockPos p:BlockPos.betweenClosed(anchor.getX()-2,y,anchor.getZ()-2,anchor.getX()+2,y+3,anchor.getZ()+2)) h.getLevel().setBlockAndUpdate(p,Blocks.AIR.defaultBlockState()); h.getLevel().setBlockAndUpdate(new BlockPos(anchor.getX(),y-1,anchor.getZ()),Blocks.STONE.defaultBlockState()); h.assertTrue(e.teleportToSource(anchor.getX()+.5,y,anchor.getZ()+.5) && e.getY()<0,"Modern min-height adaptation admits negativeY and valid standing space"); h.succeed(); }
     @GameTest(template="empty") public static void phaseNeverTeleportsPastMinHeight(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); h.assertTrue(!e.teleportToSource(e.getX()+4,h.getLevel().getMinBuildHeight(),e.getZ()),"Source lower-bound adapted to dimension minimum"); h.succeed(); }
     @GameTest(template="empty") public static void phaseExcludedFireDoesNotConsumeEvasion(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); int before=e.evasions(); e.hurt(e.damageSources().inFire(),1); h.assertTrue(e.evasions()==before,"Source fire exception never attempts evasion"); h.succeed(); }
     @GameTest(template="empty") public static void phaseStockSurvivesEntitySave(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); CompoundTag tag=new CompoundTag(); e.addAdditionalSaveData(tag); R196Spider restored=(R196Spider)mob(h,MobKind.PHASE_SPIDER); restored.readAdditionalSaveData(tag); h.assertTrue(restored.evasions()==e.evasions(),"Source evasions are entity state, not regenerated upon load"); h.succeed(); }
     @GameTest(template="empty") public static void phaseAbsoluteDamageNeverAttemptsEvasion(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); int before=e.evasions(); h.assertTrue(e.hurt(e.damageSources().genericKill(),1000) && e.isDeadOrDying(),"Absolute source damage bypasses teleport immunity"); h.assertTrue(e.evasions()==before,"Absolute hit preserves unused evasion count"); h.succeed(); }
-    @GameTest(template="empty") public static void phaseRecoversOnlyAtHundredOffsetTicks(GameTestHelper h) { R196Spider e=(R196Spider)mob(h,MobKind.PHASE_SPIDER); CompoundTag tag=new CompoundTag(); e.addAdditionalSaveData(tag); tag.putInt("max_num_evasions",4); tag.putInt("num_evasions",1); e.readAdditionalSaveData(tag); e.tickCount=Math.floorMod(-e.getId()*47,100)+1; e.tick(); h.assertTrue(e.evasions()==1,"Ordinary tick cannot regenerate a charge"); e.tickCount=Math.floorMod(-e.getId()*47,100); e.tick(); h.assertTrue(e.evasions()==2,"Exactly one charge restored at100offsetticks"); h.succeed(); }
+    @GameTest(template = "empty")
+    public static void phaseRecoversOnlyAtHundredOffsetTicks(GameTestHelper h) {
+        R196Spider e = (R196Spider)mob(h, MobKind.PHASE_SPIDER);
+        CompoundTag tag = new CompoundTag();
+        e.addAdditionalSaveData(tag);
+        tag.putInt("max_num_evasions", 4);
+        tag.putInt("num_evasions", 1);
+        e.readAdditionalSaveData(tag);
+        e.setTarget(player(h));
+        h.assertFalse(HostileAiRange.sleeping(e), "A nearby player keeps phase recovery active");
+        e.tickCount = Math.floorMod(-e.getId() * 47, 100) + 1;
+        e.tick();
+        h.assertValueEqual(e.evasions(), 1, "Ordinary tick cannot regenerate a charge");
+        e.tickCount = Math.floorMod(-e.getId() * 47, 100);
+        e.tick();
+        h.assertValueEqual(e.evasions(), 2, "Exactly one charge restored at 100 offset ticks");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void webPredictsFourTicksOfMovement(GameTestHelper h) { Cow c=cow(h); BlockPos origin=c.blockPosition(); c.setDeltaMovement(.5,0,0); BlockPos lead=origin.east(2); h.getLevel().removeBlock(lead,false); h.assertTrue(R196Web.impact(c,false) && h.getLevel().getBlockState(lead).is(Blocks.COBWEB),"Source entity hit first tries four-tick horizontal lead"); h.succeed(); }
     @GameTest(template="empty") public static void webOnlyReplacesSingleSnowLayer(GameTestHelper h) { Player p=player(h); BlockPos pos=h.absolutePos(new BlockPos(2,3,2)); h.getLevel().setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState()); h.getLevel().setBlockAndUpdate(pos,Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS,2)); h.assertTrue(!R196Web.place(h.getLevel(),pos,false,p),"Source cannot overwrite thick snow"); h.getLevel().setBlockAndUpdate(pos,Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS,1)); h.assertTrue(R196Web.place(h.getLevel(),pos,false,p),"Source replaces only1layer"); h.succeed(); }
     @GameTest(template="empty") public static void burningWebIgnitesFiveSeconds(GameTestHelper h) { Cow c=cow(h); R196Web.impact(c,true); h.assertTrue(c.getRemainingFireTicks()==100,"Source web impact adds five seconds"); h.succeed(); }

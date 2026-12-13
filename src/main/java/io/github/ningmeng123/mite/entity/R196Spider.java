@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.registry.MiteMobs;
 import io.github.ningmeng123.mite.rules.R196MobRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,6 +13,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -31,10 +34,14 @@ import net.minecraft.world.phys.Vec3;
 
 /** Arachnid web stock, distinct toxins and phase movement are saved entity behavior. @author NingMeng123 */
 public final class R196Spider extends Spider implements R196Mob {
+    private static final AttributeModifier PHASE_DAMAGE = new AttributeModifier(ResourceLocation.parse("mite:phase_spider_damage"),
+            -.3D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private final MobKind kind;
     private int webs, evasions, maximumEvasions;
     public R196Spider(EntityType<? extends R196Spider> type, Level level, MobKind kind) {
         super(type, level); this.kind = kind; xpReward = R196MobRules.entry(kind).experience();
+        // Apply once to the grown attack, including spiders loaded with the old base damage.
+        if (kind == MobKind.PHASE_SPIDER) getAttribute(Attributes.ATTACK_DAMAGE).addTransientModifier(PHASE_DAMAGE);
         if (!level.isClientSide) {
             if (kind == MobKind.PHASE_SPIDER) maximumEvasions = evasions = random.nextInt(3) + 2;
             else { webs = random.nextInt(4); if (webs > 0 && kind != MobKind.DEMON_SPIDER) webs--; }
