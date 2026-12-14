@@ -44,7 +44,10 @@ public final class PlayerFoodEvents {
     }
 
     @SubscribeEvent public static void afterPlayerTick(PlayerTickEvent.Post event) {
-        sync(event.getEntity(),false);
+        Player player = event.getEntity();
+        // The last point can be consumed mid-sprint without another sprint-toggle packet.
+        if (player.isSprinting() && FoodConsumption.needsFoodForAction(player)) player.setSprinting(false);
+        sync(player,false);
     }
     @SubscribeEvent public static void loggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         SENT.remove(event.getEntity().getUUID());

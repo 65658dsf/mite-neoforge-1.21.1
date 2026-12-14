@@ -20,13 +20,21 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BlockToolModificationEvent;
 
 /** Persistent farmland fertilization, living crop treatment and source growth modifiers. @author NingMeng123 */
 @EventBusSubscriber(modid = Mite.MOD_ID)
 public final class FoodAgriculture {
     public static final BooleanProperty FERTILIZED = BooleanProperty.create("mite_fertilized");
     private FoodAgriculture() {}
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void checkTilling(BlockToolModificationEvent event) {
+        // Both vanilla hoes and MITE hoes/mattocks query this before changing soil or spending durability.
+        if (event.getItemAbility() == ItemAbilities.HOE_TILL && event.getPlayer() != null
+                && FoodConsumption.needsFoodForAction(event.getPlayer())) event.setCanceled(true);
+    }
     public static boolean fertilized(BlockState soil) { return soil.hasProperty(FERTILIZED) && soil.getValue(FERTILIZED); }
     public static boolean humid(Level level, BlockPos pos) {
         return level.getBiome(pos).value().getModifiedClimateSettings().downfall() > .85F;

@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.gametest;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.survival.AgriculturalEnchantments;
+import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.FoodAgriculture;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -135,6 +136,34 @@ public final class AgriculturalEnchantmentsGameTests {
                 tool.getItem().useOn(context);
                 h.assertTrue(f.level.getBlockState(f.pos).is(Blocks.FARMLAND), "The real tool-use path creates farmland");
                 h.assertTrue(FoodAgriculture.fertilized(f.level.getBlockState(f.pos)), "Fertility V amends the state actually placed by the tool");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void emptyFoodBarBlocksTillingBeforeFertilityDurabilityAndExhaustion(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            var player = h.makeMockPlayer(GameType.SURVIVAL);
+            for (var item : java.util.List.of(Items.STONE_HOE, MiteTools.get("mite:copper_hoe"), MiteTools.get("mite:iron_mattock"))) {
+                var tool = enchanted(h, new ItemStack(item), false, 5);
+                player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+                f.set(f.pos, Blocks.DIRT.defaultBlockState());
+                var context = context(player, f.pos);
+                player.getFoodData().setFoodLevel(0);
+                for (int nutrition : new int[]{4, 0}) {
+                    ((DualFoodData)player.getFoodData()).mite$setNutrition(nutrition);
+                    float exhaustion = player.getFoodData().getExhaustionLevel();
+                    h.assertTrue(f.level.getBlockState(f.pos).getToolModifiedState(context, ItemAbilities.HOE_TILL, true) == null,
+                            "The tool preview matches the hunger restriction for " + item);
+                    h.assertFalse(tool.useOn(context).consumesAction(), "Hungry tilling is rejected for " + item);
+                    h.assertTrue(f.level.getBlockState(f.pos).is(Blocks.DIRT), "No soil conversion or fertilization");
+                    h.assertValueEqual(tool.getDamageValue(), 0, "No durability cost");
+                    h.assertValueEqual(player.getFoodData().getExhaustionLevel(), exhaustion, "No exhaustion cost");
+                }
+                player.getFoodData().setFoodLevel(1);
+                h.assertTrue(tool.useOn(context).consumesAction() && FoodAgriculture.fertilized(f.level.getBlockState(f.pos)),
+                        "One food point restores tilling with Fertility V for " + item);
             }
         }
         h.succeed();

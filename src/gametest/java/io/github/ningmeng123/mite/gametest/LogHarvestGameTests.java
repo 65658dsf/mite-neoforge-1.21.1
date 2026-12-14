@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.mining.LogHarvestRules;
 import io.github.ningmeng123.mite.registry.MiteItems;
+import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
@@ -195,6 +196,30 @@ public final class LogHarvestGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void emptySatiationStopsEvenAQualifiedAxeBeforeRemovalAndWear(GameTestHelper helper) {
+        BlockPos pos = target(helper);
+        try (BlockFixture fixture = new BlockFixture(helper, pos); PlayerSession session = newServerPlayer(helper)) {
+            ServerPlayer player = session.player();
+            fixture.placeLog();
+            ItemStack hatchet = player.getMainHandItem();
+            BlockState log = helper.getLevel().getBlockState(pos);
+            helper.assertTrue(log.getDestroyProgress(player, helper.getLevel(), pos) > 0, "A fed player can start chopping");
+            player.getFoodData().setFoodLevel(0);
+            for (int nutrition : new int[]{4, 0}) {
+                ((DualFoodData)player.getFoodData()).mite$setNutrition(nutrition);
+                helper.assertValueEqual(log.getDestroyProgress(player, helper.getLevel(), pos), 0F, "No progress without satiation");
+                helper.assertFalse(player.gameMode.destroyBlock(pos), "The final server check also rejects a hungry harvest");
+                fixture.assertIntactAndNoDrops("The tree remains intact");
+                helper.assertValueEqual(hatchet.getDamageValue(), 0, "The rejected break costs no durability");
+            }
+            player.getFoodData().setFoodLevel(1);
+            helper.assertTrue(player.gameMode.destroyBlock(pos), "One food point restores logging immediately");
+            helper.assertValueEqual(fixture.logDrops(), 1, "The approved break produces the original drop once");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void swappingToolsBeforeStopCannotCompleteOrBypassDelayedMining(GameTestHelper helper) {
         BlockPos position = target(helper);
         try (BlockFixture fixture = new BlockFixture(helper, position)) {
@@ -242,6 +267,7 @@ public final class LogHarvestGameTests {
             ServerPlayer player = session.player();
             fixture.placeLog();
             player.setGameMode(GameType.CREATIVE);
+            player.getFoodData().setFoodLevel(0);
             player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             helper.assertFalse(LogHarvestRules.isBlocked(player, Blocks.OAK_LOG.defaultBlockState()), "Creative bypasses only the new gate");
             helper.assertTrue(player.gameMode.destroyBlock(position), "Creative can actually remove a log empty-handed");
@@ -258,6 +284,8 @@ public final class LogHarvestGameTests {
             helper.assertFalse(player.gameMode.destroyBlock(position), "A qualified tool alone does not grant adventure permission");
             AdventureModePredicate canBreakLog = new AdventureModePredicate(List.of(BlockPredicate.Builder.block().of(Blocks.OAK_LOG).build()), true);
             hatchet.set(DataComponents.CAN_BREAK, canBreakLog);
+            helper.assertFalse(player.gameMode.destroyBlock(position), "Adventure permission cannot bypass an empty food bar");
+            player.getFoodData().setFoodLevel(1);
             helper.assertTrue(player.gameMode.destroyBlock(position), "A qualified axe with explicit adventure permission can harvest");
             helper.assertValueEqual(hatchet.getDamageValue(), 160, "Adventure permission retains normal tool wear");
             fixture.placeLog();

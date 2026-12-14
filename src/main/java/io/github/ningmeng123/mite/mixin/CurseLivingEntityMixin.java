@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.mixin;
 import io.github.ningmeng123.mite.curse.CursePlayerEffects;
 import io.github.ningmeng123.mite.curse.PlayerCurses;
 import io.github.ningmeng123.mite.curse.R196Curse;
+import io.github.ningmeng123.mite.survival.FoodConsumption;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -17,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class CurseLivingEntityMixin {
     @ModifyVariable(method = "setSprinting", at = @At("HEAD"), argsOnly = true)
     private boolean mite$cannotRun(boolean sprinting) {
-        return sprinting && !((Object)this instanceof Player player
-                && PlayerCurses.has(player, R196Curse.CANNOT_RUN, true));
+        if (!sprinting || !((Object)this instanceof Player player)) return sprinting;
+        return !FoodConsumption.needsFoodForAction(player) && !PlayerCurses.has(player, R196Curse.CANNOT_RUN, true);
     }
 
     @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true)

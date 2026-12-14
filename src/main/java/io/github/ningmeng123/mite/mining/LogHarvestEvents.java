@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mining;
 
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.survival.FoodConsumption;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.EventPriority;
@@ -32,7 +33,8 @@ public final class LogHarvestEvents {
         // This event precedes vanilla's range check. Do not load arbitrary requested chunks for a hint.
         if (player.canInteractWithBlock(event.getPos(), 1.0) && player.serverLevel().hasChunkAt(event.getPos())
                 && LogHarvestRules.isBlocked(player, player.serverLevel().getBlockState(event.getPos()))) {
-            player.displayClientMessage(Component.translatable("message.mite.log_requires_axe"), true);
+            player.displayClientMessage(Component.translatable(FoodConsumption.needsFoodForAction(player)
+                    ? "message.mite.log_requires_food" : "message.mite.log_requires_axe"), true);
         }
         // START is feedback only; ABORT/STOP retain vanilla cleanup and the final break event is authoritative.
     }

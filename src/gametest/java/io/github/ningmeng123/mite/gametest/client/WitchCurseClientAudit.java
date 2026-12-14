@@ -113,12 +113,12 @@ public final class WitchCurseClientAudit implements DataProvider {
 
             ClassNode local = transformed("net/minecraft/client/player/LocalPlayer", targets);
             MethodNode eligibility = method(local, "hasEnoughFoodToStartSprinting");
-            MethodNode sprint = merged(local, "LocalPlayerFoodMixin", "mite$sprintWhileEnergyRemains");
+            MethodNode sprint = merged(local, "LocalPlayerFoodMixin", "mite$sprintWhileFed");
             check(calls(eligibility, local.name, sprint.name) == 1, "The actual local sprint eligibility has the existing food override");
             check(calls(sprint, ROOT + "curse/PlayerCurses", "has") == 0,
                     "Ordinary forward-walk eligibility polling cannot prematurely reveal cannot-run");
-            check(calls(sprint, ROOT + "survival/FoodConsumption", "hasEnergy") == 1,
-                    "Uncursed low-food sprint policy remains wired to source energy");
+            check(calls(sprint, ROOT + "survival/FoodConsumption", "needsFoodForAction") == 1,
+                    "Local sprint eligibility checks visible satiation");
             check(calls(sprint, "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable", "setReturnValue") == 1,
                     "The actual injected result is returned through the cancellable native entrypoint");
             ClassNode living = transformed("net/minecraft/world/entity/LivingEntity", targets);
@@ -126,6 +126,8 @@ public final class WitchCurseClientAudit implements DataProvider {
             MethodNode curseSprint = merged(living, "io.github.ningmeng123.mite.mixin.CurseLivingEntityMixin", "mite$cannotRun");
             check(calls(toggle, living.name, curseSprint.name) == 1,
                     "Actual inherited sprint toggle applies the shared curse guard once");
+            check(calls(curseSprint, ROOT + "survival/FoodConsumption", "needsFoodForAction") == 1,
+                    "The shared sprint toggle enforces the same food restriction");
             check(calls(curseSprint, ROOT + "curse/PlayerCurses", "has") == 1
                     && field(curseSprint, ROOT + "curse/R196Curse", "CANNOT_RUN", Opcodes.GETSTATIC),
                     "Only the attempted toggle checks and reveals cannot-run on client and server");

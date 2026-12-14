@@ -29,6 +29,27 @@ public final class NutritionGameTests {
     private NutritionGameTests() {}
 
     @GameTest(template = "empty")
+    public static void sprintRequiresSatiationAndStopsWhenTheLastPointIsSpent(GameTestHelper helper) {
+        for (var mode : GameType.values()) {
+            Player player = helper.makeMockPlayer(mode);
+            boolean exempt = mode == GameType.CREATIVE || mode == GameType.SPECTATOR;
+            setEnergy(player, 0, 4);
+            player.setSprinting(true);
+            helper.assertValueEqual(player.isSprinting(), exempt, "Nutrition alone cannot start sprinting in " + mode);
+            setEnergy(player, 1, 0);
+            player.setSprinting(true);
+            helper.assertTrue(player.isSprinting(), "One food point allows sprinting in " + mode);
+            setEnergy(player, 0, 4);
+            player.tick();
+            helper.assertValueEqual(player.isSprinting(), exempt, "Running out of food stops an existing sprint in " + mode);
+            setEnergy(player, 0, 0);
+            player.setSprinting(true);
+            helper.assertValueEqual(player.isSprinting(), exempt, "An empty bar blocks repeat attempts in " + mode);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void foodAndNutritionStartAtSixAndShareCapacityWithoutRefilling(GameTestHelper helper) {
         Player player = player(helper);
         FoodData food = player.getFoodData();

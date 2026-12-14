@@ -1,6 +1,8 @@
 package io.github.ningmeng123.mite.mining;
 
 import io.github.ningmeng123.mite.registry.MiteTags;
+import io.github.ningmeng123.mite.survival.FoodConsumption;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,8 +14,9 @@ public final class LogHarvestRules {
     }
 
     public static boolean isBlocked(Player player, BlockState state) {
-        return !player.isCreative() && !player.isSpectator()
-                && state.is(MiteTags.LOGS_REQUIRING_AXE)
+        boolean requiresAxe = state.is(MiteTags.LOGS_REQUIRING_AXE);
+        if ((requiresAxe || state.is(BlockTags.LOGS)) && FoodConsumption.needsFoodForAction(player)) return true;
+        return requiresAxe && !player.isCreative() && !player.isSpectator()
                 && !hasQualifiedAxe(player.getMainHandItem(), state);
     }
 

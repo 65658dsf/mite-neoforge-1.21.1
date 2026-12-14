@@ -279,6 +279,7 @@
   "item.mite.mossy_dungeon_eye": "Mossy Dungeon Eye",
   "item.mite.mossy_dungeon_eye.not_found": "No spawner dungeon found nearby",
   "message.mite.log_requires_axe": "Requires a flint hatchet or a better axe",
+  "message.mite.log_requires_food": "You are too hungry to chop wood.",
   "item.mite.obsidian_hatchet": "Obsidian Hatchet",
   "item.mite.copper_hatchet": "Copper Hatchet",
   "item.mite.silver_hatchet": "Silver Hatchet",

@@ -21,6 +21,10 @@ public final class FoodConsumption {
     public static boolean hasEnergy(Player p) {
         return p.getFoodData().getFoodLevel()>0 || ((DualFoodData)p.getFoodData()).mite$getNutrition()>0;
     }
+    /** Sprinting, logging and tilling require visible satiation even when nutrition remains. */
+    public static boolean needsFoodForAction(Player player) {
+        return player.getFoodData().getFoodLevel() <= 0 && !player.isCreative() && !player.isSpectator();
+    }
     public static boolean canIngest(Player p, ItemStack stack) {
         return canIngest(p,MiteFoodCatalog.profile(stack)) && CurseIngestion.allowed(p, stack);
     }
