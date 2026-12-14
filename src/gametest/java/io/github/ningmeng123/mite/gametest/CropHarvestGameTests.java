@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.registry.MiteFoodPlants;
 import io.github.ningmeng123.mite.survival.CropHarvest;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -34,6 +36,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -43,7 +46,28 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class CropHarvestGameTests {
     @GameTest(template="empty")
-    public static void allSourceCropsReturnSeedsOnlyBeforeSproutingAndFoodOnlyWhenMature(GameTestHelper h) {
+    public static void bareHandSurvivalBreakDropsWheatAndOneReplantingSeed(GameTestHelper h) {
+        try (var f = new Fixture(h);
+                var spawned = new SpawnedEntityCapture(f.level, entity -> entity instanceof ItemEntity
+                        && entity.getBoundingBox().intersects(new AABB(f.pos).inflate(1)))) {
+            var player = new FakePlayer(f.level, new GameProfile(UUID.randomUUID(), "CropHarvester"));
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            player.moveTo(f.pos.getCenter());
+            player.setOnGround(true);
+            h.assertTrue(player.getMainHandItem().isEmpty(), "The survival harvest uses bare hands");
+            var wheat = ((CropBlock)Blocks.WHEAT).getStateForAge(7);
+            f.set(f.pos, wheat);
+            h.assertTrue(wheat.getDestroyProgress(player, f.level, f.pos) > 0, "Bare hands can harvest wheat");
+            h.assertTrue(player.gameMode.destroyBlock(f.pos) && f.level.isEmptyBlock(f.pos), "Survival removes the wheat");
+            var drops = spawned.live(ItemEntity.class).stream().map(ItemEntity::getItem).toList();
+            h.assertValueEqual(count(drops, Items.WHEAT), 1, "The original grain still drops");
+            h.assertValueEqual(count(drops, Items.WHEAT_SEEDS), 1, "The harvest can be replanted");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void healthyCropsReturnPlantingItemsAtAgeZeroAndProduceAtMaturity(GameTestHelper h) {
         try(var f=new Fixture(h)) {
             for(var block:List.of(Blocks.WHEAT,Blocks.CARROTS,Blocks.POTATOES,MiteFoodPlants.ONIONS.get())) {
                 var crop=(CropBlock)block;
@@ -55,7 +79,8 @@ public final class CropHarvestGameTests {
                     else if(age<7)h.assertValueEqual(total,block==Blocks.POTATOES?1:0,"Only source potatoes return poison when prematurely harvested");
                     else if(block==Blocks.WHEAT) {
                         h.assertValueEqual(count(drops,Items.WHEAT),1,"Mature source wheat is exactly one grain");
-                        h.assertValueEqual(total,1,"Mature source wheat adds no modern seed bonus");
+                        h.assertValueEqual(count(drops,Items.WHEAT_SEEDS),1,"Mature wheat returns one seed to the player");
+                        h.assertValueEqual(total,2,"One grain and one seed are the entire unenchanted harvest");
                     } else h.assertTrue(total==2||total==3,"Mature source roots produce two or three vegetables");
                     if(block==Blocks.POTATOES&&age>0&&age<7)
                         h.assertValueEqual(count(drops,Items.POISONOUS_POTATO),1,"Immature potato output is poison, not food");
@@ -79,7 +104,9 @@ public final class CropHarvestGameTests {
             }
             for(var reason:List.of(CropHarvest.Reason.SNOW,CropHarvest.Reason.DROUGHT)) {
                 h.assertValueEqual(count(f.loot(Blocks.WHEAT.defaultBlockState(),reason,ItemStack.EMPTY),Items.WHEAT_SEEDS),1,"Source snow preserves a stage-zero seed");
-                h.assertValueEqual(count(f.loot(((CropBlock)Blocks.WHEAT).getStateForAge(7),reason,ItemStack.EMPTY),Items.WHEAT),1,"Source drought/snow retain mature wheat yield");
+                var drops=f.loot(((CropBlock)Blocks.WHEAT).getStateForAge(7),reason,ItemStack.EMPTY);
+                h.assertValueEqual(count(drops,Items.WHEAT),1,"Source drought/snow retain mature wheat yield");
+                h.assertValueEqual(count(drops,Items.WHEAT_SEEDS),0,"Weather does not grant a player replanting seed");
             }
         } h.succeed();
     }
@@ -156,8 +183,8 @@ public final class CropHarvestGameTests {
         Fixture(GameTestHelper h){this.h=h;level=h.getLevel();pos=h.absolutePos(new BlockPos(2,3,2));set(pos.below(),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));}
         void set(BlockPos p,BlockState state){saved.putIfAbsent(p,level.getBlockState(p));level.setBlock(p,state,2);}
         List<ItemStack> loot(BlockState state,CropHarvest.Reason reason,ItemStack tool){
-            var builder=new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN,Vec3.atCenterOf(pos)).withParameter(LootContextParams.TOOL,tool)
-                    .withParameter(LootContextParams.THIS_ENTITY,h.makeMockPlayer(GameType.SURVIVAL));
+            var builder=new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN,Vec3.atCenterOf(pos)).withParameter(LootContextParams.TOOL,tool);
+            if(reason==CropHarvest.Reason.PLAYER)builder.withParameter(LootContextParams.THIS_ENTITY,h.makeMockPlayer(GameType.SURVIVAL));
             List<ItemStack> result=new ArrayList<>();CropHarvest.withReason(reason,level,pos,()->result.addAll(state.getDrops(builder)));return result;
         }
         @Override public void close(){level.getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(1)).forEach(ItemEntity::discard);saved.forEach((p,s)->level.setBlock(p,s,2));}

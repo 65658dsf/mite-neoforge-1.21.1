@@ -116,7 +116,17 @@ public final class CropAssetsProvider implements DataProvider {
                 count.add("count", binomial); count.addProperty("add", true);
                 mature.getAsJsonArray("functions").add(count);
             }
-            pools.add(pool(mature, stateCondition(block, "7", false, false)));
+            JsonObject ripe = stateCondition(block, "7", false, false);
+            pools.add(pool(mature, ripe));
+            if (crop.equals("wheat")) {
+                // Return one seed for replanting on player harvests only. Weather keeps the R196 grain yield.
+                JsonObject player = object("condition", "minecraft:entity_properties");
+                player.addProperty("entity", "this");
+                player.add("predicate", object("type", "minecraft:player"));
+                JsonObject replant = pool(item(seed, 1), ripe);
+                replant.getAsJsonArray("conditions").add(player);
+                pools.add(replant);
+            }
             if (crop.equals("potatoes")) {
                 JsonObject unhealthy = object("condition", "minecraft:any_of"); JsonArray terms = new JsonArray();
                 terms.add(stateCondition(block, null, true, false));
