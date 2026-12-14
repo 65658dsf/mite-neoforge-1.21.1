@@ -30,6 +30,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite")
 @PrefixGameTestTemplate(false)
 public final class MonsterBirthScalingGameTests {
+    private static final ResourceLocation LEGACY_BONUS = ResourceLocation.parse("mite:hostile_dimension_birth");
     private static final List<Holder<Attribute>> COMPARED_ATTRIBUTES = List.of(Attributes.MOVEMENT_SPEED, Attributes.FOLLOW_RANGE,
             Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS, Attributes.KNOCKBACK_RESISTANCE, Attributes.ATTACK_SPEED,
             Attributes.ATTACK_KNOCKBACK);
@@ -37,7 +38,7 @@ public final class MonsterBirthScalingGameTests {
     private MonsterBirthScalingGameTests() {}
 
     @GameTest(template = "empty")
-    public static void hostileBirthInTheNetherAndUnderworldBoostsCombatStatsAndPreservesCaps(GameTestHelper helper) {
+    public static void netherAndUnderworldBoostOnlyHealthAndDamage(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper)) {
             fixture.day(1L);
             Mob normal = fixture.spawnZombie(fixture.overworld);
@@ -47,8 +48,10 @@ public final class MonsterBirthScalingGameTests {
                 health(helper, mob, normal.getMaxHealth() * 1.5F, normal.getMaxHealth() * 1.5F);
                 for (var key : COMPARED_ATTRIBUTES) {
                     if (normal.getAttribute(key) == null) continue;
-                    double expected = key.value().sanitizeValue(normal.getAttributeValue(key) * 1.5D);
-                    close(helper, mob.getAttributeValue(key), expected, "One birth modifier for " + key);
+                    close(helper, mob.getAttributeValue(key), normal.getAttributeValue(key),
+                            "No birth bonus in " + mob.level().dimension() + " for " + key);
+                    helper.assertFalse(mob.getAttributes().hasModifier(key, LEGACY_BONUS),
+                            "No hidden modifier on zero-valued attributes either");
                 }
                 close(helper, mob.getAttributeValue(Attributes.SCALE), normal.getAttributeValue(Attributes.SCALE), "Body scale remains native");
                 mob.setHealth(mob.getMaxHealth() * .5F);
@@ -83,6 +86,43 @@ public final class MonsterBirthScalingGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void bothHostileDimensionsRemoveLegacyBonusesWithoutAffectingOtherModifiers(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            fixture.day(1L);
+            Mob normal = fixture.spawnZombie(fixture.overworld);
+            var bonus = new AttributeModifier(LEGACY_BONUS, .5D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            var other = new AttributeModifier(ResourceLocation.parse("mite_test:extra_speed"), .05D,
+                    AttributeModifier.Operation.ADD_VALUE);
+            double speed = normal.getAttributeValue(Attributes.MOVEMENT_SPEED) + other.amount();
+            for (var level : List.of(fixture.nether, fixture.underworld)) {
+                Mob born = fixture.spawnZombie(level);
+                born.getAttribute(Attributes.MOVEMENT_SPEED).addPermanentModifier(other);
+                for (var key : COMPARED_ATTRIBUTES) {
+                    var attribute = born.getAttribute(key);
+                    if (attribute != null) attribute.addPermanentModifier(bonus);
+                }
+                born.setHealth(born.getMaxHealth() * .5F);
+                var saved = born.saveWithoutId(new CompoundTag());
+                born.discard();
+                Mob loaded = fixture.zombie(level);
+                loaded.load(saved);
+                helper.assertTrue(loaded.getAttributes().hasModifier(Attributes.MOVEMENT_SPEED, LEGACY_BONUS),
+                        "Legacy speed bonus was persisted");
+                fixture.loadedJoin(loaded);
+                for (var key : COMPARED_ATTRIBUTES) {
+                    helper.assertFalse(loaded.getAttributes().hasModifier(key, LEGACY_BONUS), "Removed legacy modifier for " + key);
+                }
+                close(helper, loaded.getAttributeValue(Attributes.MOVEMENT_SPEED), speed, "Unrelated speed modifier survives");
+                Mob moved = fixture.move(loaded, fixture.overworld);
+                close(helper, moved.getAttributeValue(Attributes.MOVEMENT_SPEED), speed, "Travel keeps the original speed");
+                health(helper, moved, normal.getMaxHealth() * 1.5F, normal.getMaxHealth() * .75F);
+                close(helper, MonsterDayScaling.attackMultiplier(moved), 1.5D, "Damage bonus survives migration and travel");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void day300WardenRetainsItsFullGrowthThroughDamageAndReload(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper)) {
             fixture.day(300);
@@ -112,17 +152,17 @@ public final class MonsterBirthScalingGameTests {
             Mob born = fixture.spawnZombie(fixture.nether);
             born.setHealth(born.getMaxHealth() * .5F);
             float normalMaximum = normal.getMaxHealth(), bornMaximum = born.getMaxHealth();
-            double bornSpeed = born.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            double normalSpeed = normal.getAttributeValue(Attributes.MOVEMENT_SPEED);
             CompoundTag saved = born.saveWithoutId(new CompoundTag());
             born.discard();
             Mob loaded = fixture.zombie(fixture.nether);
             loaded.load(saved);
             fixture.loadedJoin(loaded);
             health(helper, loaded, bornMaximum, bornMaximum * .5F);
-            close(helper, loaded.getAttributeValue(Attributes.MOVEMENT_SPEED), bornSpeed, "Loading retains one speed modifier");
+            close(helper, loaded.getAttributeValue(Attributes.MOVEMENT_SPEED), normalSpeed, "Loading keeps native speed");
             Mob transferred = fixture.move(loaded, fixture.overworld);
             health(helper, transferred, bornMaximum, bornMaximum * .5F);
-            close(helper, transferred.getAttributeValue(Attributes.MOVEMENT_SPEED), bornSpeed, "Travel retains the birth modifier");
+            close(helper, transferred.getAttributeValue(Attributes.MOVEMENT_SPEED), normalSpeed, "Travel keeps native speed");
 
             Mob tourist = fixture.move(normal, fixture.underworld);
             health(helper, tourist, normalMaximum, normalMaximum);
