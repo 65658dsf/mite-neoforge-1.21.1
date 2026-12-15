@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.entity.MonsterDayScaling;
 import io.github.ningmeng123.mite.mixin.MobSpawnTypeAccessor;
+import io.github.ningmeng123.mite.worldgen.BloodMoonInvasionData;
 import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,11 +14,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
@@ -36,6 +39,29 @@ public final class MonsterBirthScalingGameTests {
             Attributes.ATTACK_KNOCKBACK);
 
     private MonsterBirthScalingGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void silverfishKeepOnlyTheFixedBirthBonusAcrossDates(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            fixture.day(1L);
+            Mob surface = fixture.spawn(EntityType.SILVERFISH, fixture.overworld);
+            float maximum = surface.getMaxHealth() * 1.5F;
+            double damage = melee(helper, fixture, surface) * 1.5D;
+            for (var level : List.of(fixture.nether, fixture.underworld)) {
+                fixture.day(65L);
+                Mob born = fixture.spawn(EntityType.SILVERFISH, level);
+                health(helper, born, maximum, maximum);
+                born.setHealth(maximum / 2F);
+                fixture.day(300L);
+                MonsterDayScaling.refresh(born);
+                health(helper, born, maximum, maximum / 2F);
+                close(helper, melee(helper, fixture, born), damage, "Only the fixed birth bonus affects melee");
+                close(helper, arrow(helper, fixture, born), 9D, "Only the fixed birth bonus affects owned damage");
+                close(helper, MonsterDayScaling.attackMultiplier(born), 1.5D, "Birth bonus remains independent of the day");
+            }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void netherAndUnderworldBoostOnlyHealthAndDamage(GameTestHelper helper) {
@@ -191,8 +217,11 @@ public final class MonsterBirthScalingGameTests {
             Mob underworld = fixture.spawnZombie(fixture.underworld);
             var meleeBonus = new AttributeModifier(ResourceLocation.fromNamespaceAndPath("mite_test", "birth_melee_bonus"),
                     2D, AttributeModifier.Operation.ADD_VALUE);
-            for (Mob mob : List.of(normal, nether, underworld))
+            for (Mob mob : List.of(normal, nether, underworld)) {
+                // Compare the same attack in all dimensions, regardless of the spawn equipment roll.
+                mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                 mob.getAttribute(Attributes.ATTACK_DAMAGE).addTransientModifier(meleeBonus);
+            }
             double normalMelee = melee(helper, fixture, normal);
             double normalArrow = arrow(helper, fixture, normal);
             for (Mob mob : List.of(nether, underworld)) {
@@ -229,7 +258,7 @@ public final class MonsterBirthScalingGameTests {
     private static final class Fixture implements AutoCloseable {
         private final GameTestHelper helper;
         private final ServerLevel overworld, nether, underworld;
-        private final long previousTime;
+        private final long previousTime, previousHighestDay;
         private final List<Mob> mobs = new ArrayList<>();
 
         Fixture(GameTestHelper helper) {
@@ -238,6 +267,7 @@ public final class MonsterBirthScalingGameTests {
             overworld = server.overworld(); nether = server.getLevel(Level.NETHER); underworld = server.getLevel(MiteWorldDimensions.UNDERWORLD);
             helper.assertTrue(nether != null && underworld != null, "Both hostile dimensions are present");
             previousTime = overworld.getDayTime();
+            previousHighestDay = BloodMoonInvasionData.get(overworld).highestDay();
         }
 
         void day(long value) { overworld.setDayTime((value - 1L) * 24_000L + 6_000L); }
@@ -299,6 +329,7 @@ public final class MonsterBirthScalingGameTests {
         @Override public void close() {
             mobs.forEach(Mob::discard);
             overworld.setDayTime(previousTime);
+            BloodMoonInvasionData.get(overworld).restoreProgress(previousHighestDay);
         }
     }
 }

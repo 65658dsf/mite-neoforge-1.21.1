@@ -14,7 +14,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Slime;
 import snownee.jade.api.EntityAccessor;
@@ -34,8 +33,7 @@ public enum MonsterAttackJadeProvider implements IEntityComponentProvider, IServ
     @Override public int getDefaultPriority() { return 100; }
 
     private static boolean supports(Entity entity) {
-        return entity instanceof Mob mob && mob.isAlive()
-                && (mob.getType().getCategory() == MobCategory.MONSTER || MonsterDayScaling.handles(mob));
+        return entity instanceof Mob mob && mob.isAlive() && MonsterDayScaling.isMonster(mob);
     }
 
     @Override public boolean shouldRequestData(EntityAccessor accessor) {

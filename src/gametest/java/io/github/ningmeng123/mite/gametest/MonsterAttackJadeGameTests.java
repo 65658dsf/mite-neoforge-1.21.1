@@ -41,8 +41,14 @@ public final class MonsterAttackJadeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void cubesShowCalendarGrowthOnContactDamage(GameTestHelper helper) {
+    public static void cubesShowContactDamageWithoutCalendarGrowth(GameTestHelper helper) {
         if (jadeAvailable(helper)) RuntimeChecks.cubeAttack(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void hostileBatsAndSilverfishStillShowTheirNativeAttack(GameTestHelper helper) {
+        if (jadeAvailable(helper)) RuntimeChecks.exemptMelee(helper);
         helper.succeed();
     }
 
@@ -159,14 +165,33 @@ public final class MonsterAttackJadeGameTests {
                         for (long time : new long[]{32L * 24_000L, 0L}) {
                             overworld.setDayTime(time);
                             PROVIDER.appendServerData(data, accessor);
-                            close(helper, snapshot(helper, accessor), entry.getValue() + (time == 0L ? 0D : 3.2D),
-                                    "Jade shows the grown contact amount for vanilla and MITE cubes on the current day");
+                            close(helper, snapshot(helper, accessor), entry.getValue(),
+                                    "Jade shows the same contact damage for vanilla and MITE cubes on every day");
                         }
                     } finally { cube.discard(); }
                 }
             } finally {
                 overworld.setDayTime(previousTime);
             }
+        }
+
+        private static void exemptMelee(GameTestHelper helper) {
+            var overworld = helper.getLevel().getServer().overworld();
+            long previousTime = overworld.getDayTime();
+            try {
+                overworld.setDayTime(64L * 24_000L);
+                for (MobKind kind : List.of(MobKind.VAMPIRE_BAT, MobKind.NIGHTWING, MobKind.COPPERSPINE)) {
+                    Mob attacker = mob(helper, MiteMobs.type(kind));
+                    try {
+                        CompoundTag data = new CompoundTag();
+                        var accessor = accessor(attacker, data);
+                        helper.assertTrue(PROVIDER.shouldRequestData(accessor), "Jade still requests data for " + kind);
+                        PROVIDER.appendServerData(data, accessor);
+                        close(helper, snapshot(helper, accessor), attacker.getAttributeValue(Attributes.ATTACK_DAMAGE),
+                                "Jade shows the unscaled attack for " + kind);
+                    } finally { attacker.discard(); }
+                }
+            } finally { overworld.setDayTime(previousTime); }
         }
 
         private static void invalidPayloads(GameTestHelper helper) {

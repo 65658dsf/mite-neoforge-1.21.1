@@ -23,7 +23,7 @@ public final class MonsterBirthScaling {
     private MonsterBirthScaling() {}
 
     static void join(Mob mob, ServerLevel level, boolean loadedFromDisk) {
-        if (!MonsterDayScaling.handles(mob)) return;
+        if (!MonsterDayScaling.supportsDamageScaling(mob)) return;
         var data = mob.getPersistentData();
         if (!data.contains(BIRTH_BONUS)) {
             // Record neutral origins as well so later dimension joins do not change this decision.

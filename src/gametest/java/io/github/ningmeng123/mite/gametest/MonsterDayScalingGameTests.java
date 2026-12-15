@@ -29,6 +29,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -223,16 +224,72 @@ public final class MonsterDayScalingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void hostileSourceBatsShareGrowthWhileAnimalsNativeBatsAndPlayersKeepTheirAttributes(GameTestHelper helper) {
+    public static void batsSlimesAndSilverfishIgnoreCalendarHealthAndDamage(GameTestHelper helper) {
+        try (Progress ignored = new Progress(helper)) {
+            List<EntityType<?>> types = new ArrayList<>(List.of(EntityType.BAT, EntityType.SLIME,
+                    EntityType.MAGMA_CUBE, EntityType.SILVERFISH));
+            for (MobKind kind : MobKind.values()) {
+                switch (kind.family()) {
+                    case BAT, CUBE, SILVERFISH -> types.add(MiteMobs.type(kind));
+                }
+            }
+            for (var type : types) {
+                set(helper, 1L);
+                Mob attacker = mob(helper, type);
+                NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(attacker, helper.getLevel(), false));
+                float maximum = attacker.getMaxHealth();
+                attacker.setHealth(maximum / 2F);
+                set(helper, 300L);
+                MonsterDayScaling.refresh(attacker);
+                health(helper, attacker, maximum, maximum / 2F);
+                helper.assertFalse(MonsterDayScaling.handles(attacker), "No calendar melee scaling for " + type);
+                helper.assertFalse(attacker.getPersistentData().contains(MonsterDayScaling.DATA_KEY), "No calendar snapshot for " + type);
+                close(helper, MonsterDayScaling.attackMultiplier(attacker), 1D, "Neutral calendar multiplier for " + type);
+                close(helper, MonsterDayScaling.attackBase(attacker, 3D), 3D, "Unchanged innate attack for " + type);
+                if (type == EntityType.BAT) continue;
+                Mob target = cow(helper);
+                if (attacker instanceof Slime) {
+                    hit(helper, target, target.damageSources().mobAttack(attacker), 4F, 4F);
+                } else {
+                    double attack = attacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                    helper.assertTrue(attacker.doHurtTarget(target), "Melee lands for " + type);
+                    close(helper, target.getMaxHealth() - target.getHealth(), attack, "Actual melee damage for " + type);
+                }
+                hit(helper, target, target.damageSources().explosion(attacker, attacker), 6F, 6F);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void exemptFamiliesLoseSavedCalendarGrowthButKeepWoundsAndOtherModifiers(GameTestHelper helper) {
+        try (Progress ignored = new Progress(helper)) {
+            set(helper, 300L);
+            for (MobKind kind : List.of(MobKind.VAMPIRE_BAT, MobKind.PUDDING, MobKind.NETHERSPAWN)) {
+                Mob original = mob(helper, MiteMobs.type(kind));
+                var attribute = original.getAttribute(Attributes.MAX_HEALTH);
+                attribute.addPermanentModifier(new AttributeModifier(LEADER, 2D, AttributeModifier.Operation.ADD_VALUE));
+                float maximum = original.getMaxHealth();
+                attribute.addPermanentModifier(new AttributeModifier(HEALTH, 3D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                original.setHealth(original.getMaxHealth() / 2F);
+                original.getPersistentData().put(MonsterDayScaling.DATA_KEY, new CompoundTag());
+                Mob restored = mob(helper, original.getType());
+                restored.load(original.saveWithoutId(new CompoundTag()));
+                MonsterDayScaling.join(new EntityJoinLevelEvent(restored, helper.getLevel(), true));
+                MonsterDayScaling.refresh(restored);
+                health(helper, restored, maximum, maximum / 2F);
+                helper.assertFalse(restored.getAttribute(Attributes.MAX_HEALTH).hasModifier(HEALTH), "Stale growth removed for " + kind);
+                helper.assertTrue(restored.getAttribute(Attributes.MAX_HEALTH).hasModifier(LEADER), "Other health bonus retained for " + kind);
+                helper.assertFalse(restored.getPersistentData().contains(MonsterDayScaling.DATA_KEY), "Stale date removed for " + kind);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void animalsNativeBatsAndPlayersKeepTheirAttributes(GameTestHelper helper) {
         try (Progress ignored = new Progress(helper)) {
             set(helper, 65L);
-            for (MobKind kind : List.of(MobKind.VAMPIRE_BAT, MobKind.GIANT_VAMPIRE_BAT, MobKind.NIGHTWING)) {
-                Mob bat = mob(helper, MiteMobs.type(kind)); float maximum = bat.getMaxHealth();
-                helper.assertTrue(MonsterDayScaling.handles(bat), "MITE attacking ambient bat is part of hostile growth: " + kind);
-                MonsterDayScaling.refresh(bat);
-                float grown = (float)MonsterGrowthRules.health(65L, maximum, false, MonsterGrowthRules.DEFAULTS, 1D);
-                health(helper, bat, grown, grown);
-            }
             for (EntityType<?> type : List.of(EntityType.COW, EntityType.WOLF, EntityType.BAT, MiteMobs.type(MobKind.DIRE_WOLF))) {
                 Mob animal = mob(helper, type); float maximum = animal.getMaxHealth(); animal.setHealth(maximum / 2F);
                 helper.assertTrue(!MonsterDayScaling.handles(animal), "Friendly/animal-category identities remain outside hostile growth: " + type);
@@ -569,10 +626,12 @@ public final class MonsterDayScalingGameTests {
             original.saveWithoutId(saved);
             saved.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
             set(helper, 65L);
+            // ITE updates the zombie lord's species health before applying shared calendar growth.
+            float currentBase = mob(helper, type).getMaxHealth();
             Mob lord = (Mob)EntityType.loadEntityRecursive(saved, helper.getLevel(), Function.identity());
             helper.assertTrue(lord != null && MonsterDayScaling.handles(lord), "The wounded lord loads as a growth participant: " + type);
             for (int repeat = 0; repeat < 2; repeat++) MonsterDayScaling.join(new EntityJoinLevelEvent(lord, helper.getLevel(), true));
-            float grownMaximum = (float)MonsterGrowthRules.health(65L, nativeMaximum, false, MonsterGrowthRules.DEFAULTS, 1D);
+            float grownMaximum = (float)MonsterGrowthRules.health(65L, currentBase, false, MonsterGrowthRules.DEFAULTS, 1D);
             health(helper, lord, grownMaximum, grownMaximum / 2F);
             helper.assertValueEqual(lord.getPersistentData().getCompound(MonsterDayScaling.DATA_KEY).getLong("day"), 65L,
                     "The lord adopts the world's current day: " + type);

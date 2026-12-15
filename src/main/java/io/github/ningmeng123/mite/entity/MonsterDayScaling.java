@@ -15,8 +15,11 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Silverfish;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,12 +36,22 @@ public final class MonsterDayScaling {
     private static long nextFormulaWarning = Long.MIN_VALUE;
     private MonsterDayScaling() {}
 
+    /** Native parents also cover the R196 variants and magma cubes. */
+    private static boolean exemptFromCalendar(Mob mob) {
+        return mob instanceof Bat || mob instanceof Slime || mob instanceof Silverfish;
+    }
+
     public static boolean handles(Mob mob) {
+        return !exemptFromCalendar(mob) && supportsDamageScaling(mob);
+    }
+
+    /** A fixed birth bonus can still apply to a monster exempt from calendar growth. */
+    static boolean supportsDamageScaling(Mob mob) {
         var type = mob.getType();
         return type != EntityType.ENDER_DRAGON && type != EntityType.WITHER && isMonster(mob);
     }
 
-    private static boolean isMonster(Mob mob) {
+    public static boolean isMonster(Mob mob) {
         return mob.getType().getCategory() == MobCategory.MONSTER
                 || mob instanceof R196Mob source && source.miteKind() != null && source.miteKind().family() == MobKind.Family.BAT;
     }
@@ -51,18 +64,23 @@ public final class MonsterDayScaling {
 
     /** Relative estimate for callers without a raw hit amount. */
     public static double attackMultiplier(Mob mob) {
-        if (!handles(mob) || !(mob.level() instanceof ServerLevel level) || !MiteExtensions.policy().scalesMonsterDamage(mob)) return 1D;
+        if (!supportsDamageScaling(mob) || !(mob.level() instanceof ServerLevel level) || !MiteExtensions.policy().scalesMonsterDamage(mob)) return 1D;
+        if (exemptFromCalendar(mob)) return MonsterBirthScaling.multiplier(mob);
         var result = MonsterGrowthRules.relativeDamagePreview(currentDay(level), MiteConfig.monsterGrowthSettings(), damageGrowth());
         reportFallback(result);
         return result.value() * MonsterBirthScaling.multiplier(mob);
     }
 
     public static float scaledOwnedDamage(Mob attacker, float amount) {
-        if (!(amount > 0F) || !Float.isFinite(amount) || !handles(attacker) || !(attacker.level() instanceof ServerLevel level)
+        if (!(amount > 0F) || !Float.isFinite(amount) || !supportsDamageScaling(attacker) || !(attacker.level() instanceof ServerLevel level)
                 || !MiteExtensions.policy().scalesMonsterDamage(attacker)) return amount;
-        var result = MonsterGrowthRules.ownedDamagePreview(currentDay(level), amount, MiteConfig.monsterGrowthSettings(), damageGrowth());
-        reportFallback(result);
-        return (float)Math.min(Float.MAX_VALUE, result.value() * MonsterBirthScaling.multiplier(attacker));
+        double damage = amount;
+        if (!exemptFromCalendar(attacker)) {
+            var result = MonsterGrowthRules.ownedDamagePreview(currentDay(level), amount, MiteConfig.monsterGrowthSettings(), damageGrowth());
+            reportFallback(result);
+            damage = result.value();
+        }
+        return (float)Math.min(Float.MAX_VALUE, damage * MonsterBirthScaling.multiplier(attacker));
     }
 
     /** The innate attribute is evaluated before the native weapon, equipment and effect modifiers. */
@@ -93,21 +111,17 @@ public final class MonsterDayScaling {
     /** A unique multiplier composes with equipment/leader attributes without compounding on refresh or load. */
     public static void refresh(Mob mob) {
         if (!mob.isAlive() || !(mob.level() instanceof ServerLevel level)) return;
-        if (!isMonster(mob) && !(mob instanceof Enemy)) {
-            // Remove stale calendar health from entities that no longer participate in growth.
-            var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
-            if (attribute != null && attribute.hasModifier(HEALTH_MODIFIER)) {
-                float health = mob.getHealth(), maximum = mob.getMaxHealth();
-                attribute.removeModifier(HEALTH_MODIFIER);
-                float next = mob.getMaxHealth();
-                if (next != maximum) mob.setHealth(Math.min(next, health / maximum * next));
-            }
+        var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
+        boolean monster = isMonster(mob);
+        if (exemptFromCalendar(mob) || (!monster && !(mob instanceof Enemy))) {
+            // Old saves combine calendar growth and the fixed birth bonus in the same modifier.
+            double bonus = monster ? MonsterBirthScaling.multiplier(mob) - 1D : 0D;
+            if (attribute != null) updateHealthModifier(mob, attribute, bonus);
             mob.getPersistentData().remove(DATA_KEY);
             return;
         }
-        long day = currentDay(level);
-        var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
         if (attribute == null) return;
+        long day = currentDay(level);
         var unscaled = new AttributeInstance(attribute.getAttribute(), ignored -> {});
         unscaled.replaceFrom(attribute);
         unscaled.removeModifier(HEALTH_MODIFIER);
@@ -121,6 +135,16 @@ public final class MonsterDayScaling {
         // Current health, its saved value and its network field are floats. Keep overflow finite.
         double scaledHealth = growthResult.value() * multiplier * MonsterBirthScaling.multiplier(mob);
         double amount = Math.min(Float.MAX_VALUE, scaledHealth) / baseHealth - 1D;
+        updateHealthModifier(mob, attribute, amount);
+        CompoundTag saved = mob.getPersistentData().getCompound(DATA_KEY);
+        if (saved.getInt("version") != 1 || saved.getLong("day") != day) {
+            CompoundTag result = new CompoundTag();
+            result.putInt("version", 1); result.putLong("day", day);
+            mob.getPersistentData().put(DATA_KEY, result);
+        }
+    }
+
+    private static void updateHealthModifier(Mob mob, AttributeInstance attribute, double amount) {
         var previous = attribute.getModifier(HEALTH_MODIFIER);
         if (amount == 0D ? previous != null : previous == null || previous.amount() != amount
                 || previous.operation() != AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
@@ -131,12 +155,6 @@ public final class MonsterDayScaling {
             float next = mob.getMaxHealth();
             // Growth preserves injuries as a fraction; it never turns a wounded or explicitly configured mob full-health.
             if (next != maximum) mob.setHealth(Math.min(next, health / maximum * next));
-        }
-        CompoundTag saved = mob.getPersistentData().getCompound(DATA_KEY);
-        if (saved.getInt("version") != 1 || saved.getLong("day") != day) {
-            CompoundTag result = new CompoundTag();
-            result.putInt("version", 1); result.putLong("day", day);
-            mob.getPersistentData().put(DATA_KEY, result);
         }
     }
 
