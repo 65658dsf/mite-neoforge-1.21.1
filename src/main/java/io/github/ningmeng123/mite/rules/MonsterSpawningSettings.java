@@ -52,6 +52,12 @@ public final class MonsterSpawningSettings {
         private boolean shortHalfNext;
 
         public int roundsDue(long now, Settings settings, boolean blood, boolean fixedReferenceTiming) {
+            return roundsDue(now, settings, blood, fixedReferenceTiming, false);
+        }
+
+        public int roundsDue(long now, Settings settings, boolean blood, boolean fixedReferenceTiming, boolean extreme) {
+            // Extreme increases the number of groups within a pass, never the number of passes.
+            blood = blood && !extreme;
             int configured = (int)settings.value(Option.HOSTILE_INTERVAL_TICKS);
             int wait = fixedReferenceTiming ? 1 : configured;
             if (blood) wait = Math.max(1, (configured + (shortHalfNext ? 0 : 1)) / 2);

@@ -176,6 +176,8 @@ public final class MiteConfig {
                 .define("armor_dates_migrated", false);
         builder.pop();
         builder.translation("mite.config.monster_spawning").push("monster_spawning");
+        builder.comment("Internal one-time migration marker for Modern ITE natural spawning.")
+                .define(ExtremeSpawnMigration.MARKER, false);
         NATURAL_SPAWN_RATES = builder.translation("mite.config.natural_spawn_rates")
                 .comment("Natural spawn weight overrides: namespace:entity=multiplier (0..100). 1 preserves the original weight; 0 disables natural spawning of that entity. Unknown IDs are retained. Existing biome, date, depth, population and spawn rules still apply. ITE-owned entities use the ITE configuration instead.")
                 .defineListAllowEmpty(List.of("rates"), List::of, () -> "minecraft:zombie=1.0", MiteConfig::validMonsterSpawnOverride);
@@ -1087,8 +1089,10 @@ public final class MiteConfig {
             if (entry instanceof UnmodifiableConfig child) {
                 if (!matchesDefaults(child)) return false;
             } else if (entry instanceof ModConfigSpec.ConfigValue<?> value
+                    && !value.getPath().getLast().equals(ExtremeSpawnMigration.MARKER)
                     && value != DAMAGE_RATE_MIGRATED && value != ARMOR_DATES_MIGRATED && value != BETTER_COMBAT_BALANCE_MIGRATED
-                    && !Objects.equals(value.get(), value.getDefault())) return false;
+                    && !Objects.equals(value.get(), value == NATURAL_SPAWN_WEIGHTS && io.github.ningmeng123.mite.api.MiteExtensions.policy().extremeHostileSpawning()
+                            ? List.of() : value.getDefault())) return false;
         }
         return true;
     }
@@ -1122,6 +1126,7 @@ public final class MiteConfig {
 
     @SubscribeEvent public static void changed(ModConfigEvent event) {
         if (event.getConfig().getSpec() != SPEC || event instanceof ModConfigEvent.Unloading) return;
+        boolean upgradeSpawning = ExtremeSpawnMigration.apply(SPEC, event.getConfig().getLoadedConfig().config(), "monster_spawning");
         boolean upgradeAttackGrowth = !DAMAGE_RATE_MIGRATED.get();
         boolean upgradeBetterCombatBalance = !BETTER_COMBAT_BALANCE_MIGRATED.get();
         if (upgradeAttackGrowth) migrateAttackGrowth();
@@ -1135,7 +1140,7 @@ public final class MiteConfig {
         boolean upgradeArmorDates = !ARMOR_DATES_MIGRATED.get();
         boolean armorLoaded = MonsterArmorSettings.reload(upgradeArmorDates);
         if (upgradeArmorDates && armorLoaded) ARMOR_DATES_MIGRATED.set(true);
-        if (upgradeAttackGrowth || upgradeBetterCombatBalance || (upgradeArmorDates && armorLoaded)) SPEC.save();
+        if (upgradeSpawning || upgradeAttackGrowth || upgradeBetterCombatBalance || (upgradeArmorDates && armorLoaded)) SPEC.save();
         EnchantmentCatalog.entries();
         refreshEnchantmentRules();
         GravelDropSettings.reload();

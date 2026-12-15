@@ -82,6 +82,7 @@ public final class ConfigSearchIndex {
             if (value.getValue() instanceof UnmodifiableConfig section) collect(result, config, section, path, available, open);
             else if (value.getValue() instanceof ModConfigSpec.ConfigValue<?>) {
                 List<String> target = List.copyOf(path);
+                if (target.getLast().equals(io.github.ningmeng123.mite.config.ExtremeSpawnMigration.MARKER)) continue;
                 if (config.getModId().equals(Mite.MOD_ID)) {
                     if (target.equals(List.of("monsters", "damage_rate_migrated"))
                             || target.equals(List.of("monsters", "armor_dates_migrated"))

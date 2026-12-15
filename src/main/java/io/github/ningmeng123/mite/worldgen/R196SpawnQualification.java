@@ -117,7 +117,9 @@ public final class R196SpawnQualification {
             float noWeatherDarkening = Mth.clamp(1F - (Mth.cos(level.getSunAngle(1F)) * 2F + .5F), 0F, 1F);
             brightness = Math.max(access.getBrightness(LightLayer.BLOCK, position), sky - (int)(noWeatherDarkening * 11F));
         }
-        return brightness <= random.nextInt(R196OutdoorChecks.openSky(level, position) ? 8 : 5);
+        int bound = R196OutdoorChecks.openSky(level, position) ? 8 : 5;
+        // Extreme LH highLightLevelSpawn changes only the second roll. The saved sky test still applies.
+        return brightness <= random.nextInt(bound + (R196MobSpawning.extremeSpawning() ? 3 : 0));
     }
     private static boolean sunlight(Mob mob, ServerLevelAccessor access) {
         String name = R196MobSpawning.sourceClass(mob);

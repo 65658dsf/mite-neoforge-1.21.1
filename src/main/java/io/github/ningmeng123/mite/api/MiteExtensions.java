@@ -39,6 +39,8 @@ public final class MiteExtensions {
         default boolean referenceHostileSpawning(ServerLevel level, boolean original) { return referenceSpawningSettings(original); }
         /** Let an addon retain reference populations and habitats while exposing editable scheduling values. */
         default boolean configurableHostileSpawningSettings() { return false; }
+        /** Only Extreme LH changes the shared natural monster loop. */
+        default boolean extremeHostileSpawning() { return false; }
         /** Supply authoritative scheduling values while retaining the host's saved settings independently. */
         default MonsterSpawningSettings.Settings hostileSpawningSettings(MonsterSpawningSettings.Settings original) { return original; }
         /** A nonempty list replaces the host editor's controls with the addon's complete spawning controls. */
@@ -56,6 +58,10 @@ public final class MiteExtensions {
         default int distantHostileSkipBound(SpawnContext context, int original) { return original; }
         default boolean spawnDistance(SpawnContext context, BlockPos pos, double nearestPlayerSq, double spawnSq, boolean close, boolean original) { return original; }
         default boolean outdoorAllows(SpawnContext context, Mob mob, boolean original) { return original; }
+        /** Select the identity once per natural group, before placement checks and population reservations. */
+        default R196MobSpawning.Entry naturalSpawnVariant(ServerLevel level, R196MobSpawning.Entry entry, net.minecraft.util.RandomSource random) {
+            return entry;
+        }
         default List<R196MobSpawning.Entry> spawnPool(SpawnContext context, BlockPos pos, List<R196MobSpawning.Entry> original) { return original; }
         /** Return the addon's own saved natural-spawn rate for a registered entity. */
         default double monsterSpawnMultiplier(EntityType<?> type, double original) { return original; }

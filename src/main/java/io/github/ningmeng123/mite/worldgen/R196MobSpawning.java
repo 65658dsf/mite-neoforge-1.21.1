@@ -101,6 +101,7 @@ public final class R196MobSpawning {
     private static io.github.ningmeng123.mite.api.MiteExtensions.SpawnContext context(ServerLevel level, Category category, Boolean deep) {
         return new io.github.ningmeng123.mite.api.MiteExtensions.SpawnContext(level, category, deep);
     }
+    public static boolean extremeSpawning() { return extension().extremeHostileSpawning(); }
     private static boolean isDeep(Mob mob, ServerLevel level) { return R196SpawnRules.sourceY(mob.getBlockY(), underworld(level)) < 60; }
     /** Single effective preset resolver shared by scheduling, qualifications and optional addons. */
     public static boolean referenceSpawning(ServerLevel level) {
@@ -439,7 +440,7 @@ public final class R196MobSpawning {
         return total;
     }
     /** Old natural populations outside simulation distance resume using their allowance when they tick again. */
-    private static boolean inactiveNaturalMonster(Mob mob, ServerLevel level) {
+    public static boolean inactiveNaturalMonster(Mob mob, ServerLevel level) {
         return mob.getSpawnType() == MobSpawnType.NATURAL && !mob.isPersistenceRequired()
                 && !mob.requiresCustomPersistence() && !mob.hasCustomName()
                 && !level.isPositionEntityTicking(mob.blockPosition());
@@ -456,13 +457,13 @@ public final class R196MobSpawning {
         boolean reference = referenceSpawning(level);
         boolean fixedTiming = reference && !extension().configurableHostileSpawningSettings();
         int rounds = level.getDifficulty() != Difficulty.PEACEFUL && level.getServer().isSpawningMonsters()
-                ? state.hostileSchedule.roundsDue(level.getGameTime(), settings, moon.blood(), fixedTiming) : 0;
+                ? state.hostileSchedule.roundsDue(level.getGameTime(), settings, moon.blood(), fixedTiming, extremeSpawning()) : 0;
         if (rounds > 0) {
             float modifier = overworld ? step.modifier() : fixedTiming ? .25F : (float)settings.value(Option.DIMENSION_CHANCE_MULTIPLIER);
-            float deepChance = R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, true, fixedTiming
-                    ? R196SpawnRules.referenceHostilePassProbability(true, modifier) : settings.probability(true, modifier, moon.blood())), underworld(level));
-            float surfaceChance = R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, false, fixedTiming
-                    ? R196SpawnRules.referenceHostilePassProbability(false, modifier) : settings.probability(false, modifier, moon.blood())), underworld(level));
+            float deepChance = hostileProbability(level, true, fixedTiming
+                    ? R196SpawnRules.referenceHostilePassProbability(true, modifier) : settings.probability(true, modifier, moon.blood()));
+            float surfaceChance = hostileProbability(level, false, fixedTiming
+                    ? R196SpawnRules.referenceHostilePassProbability(false, modifier) : settings.probability(false, modifier, moon.blood()));
             runHostileRounds(level, rounds, deepChance, surfaceChance, moon.blood());
         }
         boolean periodic = Math.floorMod(level.getGameTime(), 400) == 0;
@@ -475,6 +476,11 @@ public final class R196MobSpawning {
         if (R196SpawnRules.animalSpawnTick(level.getGameTime()) && level.getServer().isSpawningAnimals() && blueMoonNight(level)) {
             spawnPass(level, Category.ANIMAL, null, eligibleChunks(level, false), false);
         }
+    }
+
+    public static float hostileProbability(ServerLevel level, boolean deep, float probability) {
+        return R196SpawnRules.dimensionHostileProbability(extension().hostilePassProbability(level, deep, probability),
+                underworld(level) && !extremeSpawning());
     }
 
     private static void runHostileRounds(ServerLevel level, int rounds, float deepChance, float surfaceChance, boolean blood) {
@@ -542,21 +548,38 @@ public final class R196MobSpawning {
         int spawned = 0; RandomSource random = level.getRandom(); boolean hangBats = random.nextBoolean();
         boolean overworld = level.dimension().equals(Level.OVERWORLD), day = R196SpawnRules.daytime((int)Math.floorMod(level.getDayTime(), 24000));
         var moon = R196SpawnRules.moon(level.getDayTime(), overworld);
+        boolean extreme = category == Category.MONSTER && extremeSpawning();
+        boolean extremeBlood = extreme && blood;
+        boolean under = underworld(level);
+        int minY = level.getMinBuildHeight();
         chunkLoop: for (var coordinate : chunks.entrySet()) {
             if (coordinate.getValue() || present >= limit) continue;
             ChunkPos chunkPos = new ChunkPos(coordinate.getKey()); LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
             if (chunk == null || !level.isNaturalSpawningAllowed(chunkPos) || !level.getWorldBorder().isWithinBounds(chunkPos)) continue;
             int upper = Math.min(level.getMaxBuildHeight(), chunk.getHighestSectionPosition() + 16);
             if (upper <= level.getMinBuildHeight()) continue;
+            int bound = extreme ? R196SpawnRules.extremeHeightBound(minY, upper, overworld, under) : upper - minY;
             int x = chunkPos.getMinBlockX() + random.nextInt(16), z = chunkPos.getMinBlockZ() + random.nextInt(16);
-            int y = level.getMinBuildHeight() + random.nextInt(upper - level.getMinBuildHeight());
+            int y = extreme ? R196SpawnRules.extremeHeight(random.nextInt(bound), minY, upper, overworld, under, random::nextInt)
+                    : minY + random.nextInt(bound);
             if (Boolean.TRUE.equals(deep) && R196SpawnRules.sourceY(y, underworld(level)) >= 60) {
                 x = chunkPos.getMinBlockX() + random.nextInt(16); z = chunkPos.getMinBlockZ() + random.nextInt(16);
-                y = level.getMinBuildHeight() + random.nextInt(upper - level.getMinBuildHeight());
+                y = extreme ? R196SpawnRules.extremeHeight(random.nextInt(bound), minY, upper, overworld, under, random::nextInt)
+                        : minY + random.nextInt(bound);
             }
             if (deep != null && (R196SpawnRules.sourceY(y, underworld(level)) < 60) != deep) continue;
             if (category == Category.MONSTER && (overworld && y == 63 && level.getBlockState(new BlockPos(x, y - 1, z)).is(Blocks.ICE) && random.nextInt(4) > 0
                     || nearestPlayer(level, new Vec3(x, y, z), true) >= 2304 && random.nextInt(Math.max(1, extension().distantHostileSkipBound(spawnContext, 2))) == 0)) continue;
+            if (extreme) {
+                // LH rejects a buried or unsupported pack origin before doing any entity or biome work.
+                BlockPos origin = new BlockPos(x, y, z);
+                if (!naturalPositionAllows(level, origin) || positionY(level, origin, category) == null) {
+                    // The second block of a stretched legacy layer may hold a modern stone step.
+                    if (!under || y + 1 >= upper || R196SpawnRules.sourceY(y, true) != R196SpawnRules.sourceY(y + 1, true)
+                            || !naturalPositionAllows(level, origin.above()) || positionY(level, origin.above(), category) == null) continue;
+                    y++;
+                }
+            }
             int successes = 0;
             int groupCount = Math.max(0, extension().spawnGroups(spawnContext, 3));
             for (int group = 0; group < groupCount; group++) {
@@ -568,10 +591,10 @@ public final class R196MobSpawning {
                     BlockPos position = new BlockPos(trialX, y, trialZ);
                     if (!naturalPositionAllows(level, position)) continue;
                     Double placementY = positionY(level, position, category);
-                    if (placementY == null && selected != null && !selected.modern()) continue;
+                    if (placementY == null && (extreme || selected != null && !selected.modern())) continue;
                     double actualY = placementY == null ? y : placementY;
                     Vec3 point = new Vec3(trialX + .5, actualY, trialZ + .5);
-                    boolean close = category == Category.MONSTER && (overworld || underworld(level)) && nearestPlayer(level, point, true) < 576
+                    boolean close = category == Category.MONSTER && (overworld || underworld(level)) && nearestPlayer(level, point, true) < (extremeBlood ? 1024 : 576)
                             && level.getMaxLocalRawBrightness(BlockPos.containing(point)) == 0 && level.getMaxLocalRawBrightness(BlockPos.containing(point).above()) == 0;
                     double nearest=nearestPlayer(level,point,false), spawnDistance=point.distanceToSqr(Vec3.atLowerCornerOf(level.getSharedSpawnPos()));
                     if (!extension().spawnDistance(spawnContext,position,nearest,spawnDistance,close,R196SpawnRules.distanceAllows(nearest,spawnDistance,close))) continue;
@@ -589,18 +612,21 @@ public final class R196MobSpawning {
                     if (mob instanceof Bat bat && hangBats) hang(level, bat);
                     if (overworld && moon.blue() && !day && (category != Category.ANIMAL || daylightHostile(mob))
                             && level.getBrightness(LightLayer.SKY, BlockPos.containing(mob.getX(), mob.getEyeY(), mob.getZ())) > 0) continue;
+                    boolean checkLight = category != Category.ANIMAL || !moon.blue() || day;
                     if (!naturalPositionAllows(level, mob.blockPosition())
-                            || !qualifiesWithEvent(mob, level, MobSpawnType.NATURAL, category != Category.ANIMAL || !moon.blue() || day, actual.modern())) {
+                            || !qualifiesWithEvent(mob, level, MobSpawnType.NATURAL, checkLight, actual.modern(), extreme)) {
                         if (mob.getBbWidth() < 1F) continue;
                         boolean valid = false;
                         for (double[] offset : new double[][]{{-.5, 0}, {.5, 0}, {0, -.5}, {0, .5}}) {
                             mob.moveTo(point.x + offset[0], point.y, point.z + offset[1], random.nextFloat() * 360F, 0F);
                             if (naturalPositionAllows(level, mob.blockPosition())
-                                    && qualifiesWithEvent(mob, level, MobSpawnType.NATURAL, category != Category.ANIMAL || !moon.blue() || day, actual.modern())) { valid = true; break; }
+                                    && qualifiesWithEvent(mob, level, MobSpawnType.NATURAL, checkLight, actual.modern(), extreme)) { valid = true; break; }
                         }
                         if (!valid) continue;
                     }
-                    if (category == Category.MONSTER && !day && R196OutdoorChecks.outdoors(level, mob.blockPosition())) {
+                    // LH abandons this chunk only after placement and light checks have succeeded.
+                    if (extreme && !naturalDaylightAllows(mob, level)) continue chunkLoop;
+                    if (category == Category.MONSTER && !day && !extremeBlood && R196OutdoorChecks.outdoors(level, mob.blockPosition())) {
                         if (!extension().outdoorAllows(spawnContext,mob,R196SpawnRules.outdoorAllows(mob.getType().is(DAYLIGHT_RESTRICTED_UNDEAD), day, moon, random::nextInt))) continue chunkLoop;
                     }
                     SourceFinalization prepared = prepareSourceFinalization(mob, level, groupData, MobSpawnType.NATURAL);
@@ -617,7 +643,7 @@ public final class R196MobSpawning {
                         if (!mob.isAddedToLevel()) continue;
                         spawned++; present++;
                     }
-                    if (++successes >= actual.pack()) continue chunkLoop;
+                    if (++successes >= (extremeBlood ? 2L : 1L) * actual.pack()) continue chunkLoop;
                 }
             }
         }
@@ -704,6 +730,8 @@ public final class R196MobSpawning {
         for (int attempt = 0; attempt < 16; attempt++) {
             Entry entry = ConfiguredMonsterSpawns.choose(level, pos, category, entries, random, finalizationTransforms);
             if (entry == null) return null;
+            if (finalizationTransforms && category == Category.MONSTER)
+                entry = extension().naturalSpawnVariant(level, entry, random);
             if (entry.modern()) return entry;
             String name = entry.sourceClass();
             if (!reference && OverworldSlimeSpawns.applies(level, name)) return entry;
@@ -815,7 +843,11 @@ public final class R196MobSpawning {
         }
     }
     public static boolean qualifiesWithEvent(Mob mob, ServerLevelAccessor accessor, MobSpawnType reason, boolean light, boolean modern) {
-        if (reason == MobSpawnType.NATURAL && !naturalDaylightAllows(mob, accessor.getLevel())) return false;
+        return qualifiesWithEvent(mob, accessor, reason, light, modern, false);
+    }
+    private static boolean qualifiesWithEvent(Mob mob, ServerLevelAccessor accessor, MobSpawnType reason, boolean light,
+                                               boolean modern, boolean deferDaylight) {
+        if (!deferDaylight && reason == MobSpawnType.NATURAL && !naturalDaylightAllows(mob, accessor.getLevel())) return false;
         // Addons may inject a source ground mob after an unsupported position selected
         // the modern-only pool. Recheck the actual mob, including every wide-body offset,
         // rather than trusting the earlier unselected candidate's placement calculation.
@@ -836,7 +868,7 @@ public final class R196MobSpawning {
         Double supportedY = positionY(accessor, mob.blockPosition(), category);
         return supportedY != null && Math.abs(mob.getY() - supportedY) <= .01D;
     }
-    /** New natural hostiles cannot appear on the daytime surface or in connected shallow cave mouths. */
+    /** Extreme uses the legacy outdoor undead check. The standalone preset also protects connected cave mouths. */
     public static boolean naturalDaylightAllows(Mob mob, ServerLevel level) {
         if (mob.getType() == EntityType.GHAST && underworld(level)
                 && !R196UnderworldSpawns.ghastUnlocked(BloodMoonInvasion.highestDay(level))) return false;
@@ -844,8 +876,10 @@ public final class R196MobSpawning {
         if (SpawnPlacements.getPlacementType(mob.getType()) == SpawnPlacementTypes.IN_WATER
                 && level.getFluidState(mob.blockPosition()).is(FluidTags.WATER)) return true;
         if (!level.dimension().equals(Level.OVERWORLD) || !daylightHostile(mob)) return true;
-        return !R196SpawnRules.daytime((int)Math.floorMod(level.getDayTime(), 24000L))
-                || !R196OutdoorChecks.daytimeSurfaceHabitat(level, mob.blockPosition());
+        if (!R196SpawnRules.daytime((int)Math.floorMod(level.getDayTime(), 24000L))) return true;
+        if (extremeSpawning()) return !mob.getType().is(DAYLIGHT_RESTRICTED_UNDEAD)
+                || !R196OutdoorChecks.outdoors(level, mob.blockPosition());
+        return !R196OutdoorChecks.daytimeSurfaceHabitat(level, mob.blockPosition());
     }
     private static boolean daylightHostile(Mob mob) {
         if (mob.getType().getCategory() == MobCategory.MONSTER) return true;

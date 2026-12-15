@@ -73,6 +73,19 @@ public final class R196SpawnRules {
         return Math.clamp(probability * (underworld ? 1.2F : 1F), 0F, 1F);
     }
 
+    /** Extreme draws in source layers, including the failed shallow draws below layer 60.
+     * Preserve all 60 legacy deep slots and distribute them over the extended negative depths. */
+    public static int extremeHeightBound(int minY, int upper, boolean overworld, boolean underworld) {
+        if (underworld) return sourceY(upper - 1, true) + 1;
+        return overworld && minY < 0 && upper > 60 ? upper : upper - minY;
+    }
+
+    public static int extremeHeight(int draw, int minY, int upper, boolean overworld, boolean underworld, IntUnaryOperator nextInt) {
+        if (underworld) return -64 + (draw * 3 + 1) / 2;
+        if (overworld && minY < 0 && upper > 60) return draw < 60 ? minY + nextInt.applyAsInt(60 - minY) : draw;
+        return minY + draw;
+    }
+
     public static int cap(Category category, int eligibleChunks, boolean deep, boolean tournamentAnimals) {
         return cap(category, eligibleChunks, deep, tournamentAnimals, false);
     }
