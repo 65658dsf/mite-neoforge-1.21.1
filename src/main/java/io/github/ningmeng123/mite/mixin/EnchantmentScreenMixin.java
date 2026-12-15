@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EnchantmentNames;
 import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
@@ -33,8 +35,25 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation[] ENABLED_LEVEL_SPRITES;
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation[] DISABLED_LEVEL_SPRITES;
     @Shadow private void renderBook(GuiGraphics graphics, int x, int y, float partialTick) { throw new AssertionError(); }
+    @Unique private Button mite$refreshButton;
     protected EnchantmentScreenMixin(EnchantmentMenu menu, Inventory inventory, Component title) { super(menu, inventory, title); }
     @Unique private boolean mite$source() { return ((R196EnchantmentMenuAccess)menu).mite$usesSourceEnchanting(); }
+
+    @Inject(method = "init", at = @At("TAIL"))
+    private void mite$addRefreshButton(CallbackInfo ci) {
+        mite$refreshButton = addRenderableWidget(Button.builder(Component.translatable("gui.mite.enchant.refresh"), button -> {
+            if (minecraft.gameMode != null && ((R196EnchantmentMenuAccess)menu).mite$canRefresh())
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, R196EnchantmentMenuAccess.REFRESH_BUTTON);
+        }).bounds(leftPos + 9, topPos + 65, 48, 16)
+                .tooltip(Tooltip.create(Component.translatable("gui.mite.enchant.refresh.tooltip"))).build());
+        mite$updateRefreshButton();
+    }
+
+    @Unique private void mite$updateRefreshButton() {
+        mite$refreshButton.visible = mite$source();
+        mite$refreshButton.active = ((R196EnchantmentMenuAccess)menu).mite$canRefresh();
+        inventoryLabelX = mite$refreshButton.visible ? 60 : 8;
+    }
 
     @Inject(method = "renderBg", at = @At("HEAD"), cancellable = true)
     private void mite$drawPointCosts(GuiGraphics graphics, float partialTick, int mouseX, int mouseY, CallbackInfo ci) {
@@ -65,6 +84,7 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
 
     @WrapMethod(method = "render")
     private void mite$pointTooltip(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, Operation<Void> original) {
+        mite$updateRefreshButton();
         if (!mite$source()) { original.call(graphics, mouseX, mouseY, partialTick); return; }
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);

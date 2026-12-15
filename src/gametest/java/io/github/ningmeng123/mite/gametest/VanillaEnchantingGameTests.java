@@ -147,6 +147,60 @@ public final class VanillaEnchantingGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "mite")
+    public static void refreshRerollsBothTablesForFreeAndKeepsTheNewOffers(GameTestHelper helper) {
+        try (var settings = new Settings()) {
+            for (Block block : tables()) {
+                var player = owner(helper, 60);
+                var menu = menu(helper, player, block);
+                var input = new ItemStack(Items.IRON_SWORD);
+                menu.getSlot(0).set(input.copy());
+                int points = player.totalExperience;
+                for (int lapis : new int[]{0, 3}) {
+                    menu.getSlot(1).set(lapis == 0 ? ItemStack.EMPTY : new ItemStack(Items.LAPIS_LAZULI, lapis));
+                    int seed = menu.getEnchantmentSeed();
+                    helper.assertTrue(access(menu).mite$canRefresh() && menu.clickMenuButton(player, R196EnchantmentMenuAccess.REFRESH_BUTTON),
+                            "Refreshing equipment works with or without lapis");
+                    helper.assertTrue(menu.getEnchantmentSeed() != seed && menu.getEnchantmentSeed() == player.getEnchantmentSeed(),
+                            "Refreshing advances the player's saved seed");
+                    helper.assertTrue(ItemStack.matches(input, menu.getSlot(0).getItem()), "Refreshing leaves the input untouched");
+                    helper.assertValueEqual(menu.getGoldCount(), lapis, "Refreshing consumes no lapis");
+                    helper.assertValueEqual(player.totalExperience, points, "Refreshing consumes no experience");
+                    var fresh = new EnchantmentMenu(2, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(SITE)));
+                    fresh.getSlot(0).set(input.copy());
+                    helper.assertTrue(Arrays.equals(menu.costs, fresh.costs) && Arrays.equals(menu.enchantClue, fresh.enchantClue)
+                            && Arrays.equals(menu.levelClue, fresh.levelClue) && Arrays.equals(fees(menu), fees(fresh)),
+                            "All refreshed offers and prices match reopening the table");
+                }
+                int clue = menu.enchantClue[2], rank = menu.levelClue[2], fee = access(menu).mite$experienceCost(2);
+                helper.assertTrue(menu.clickMenuButton(player, 2), "The refreshed offer can be purchased");
+                assertClueInResult(helper, menu.getSlot(0).getItem(), clue, rank);
+                helper.assertValueEqual(player.totalExperience, points - fee, "Only the chosen offer is charged");
+                helper.assertValueEqual(menu.getGoldCount(), 0, "The third offer still consumes three lapis");
+                helper.assertFalse(menu.clickMenuButton(player, R196EnchantmentMenuAccess.REFRESH_BUTTON), "Enchanted output cannot be rerolled");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "mite")
+    public static void refreshRejectsInvalidInputsAndRemovedTables(GameTestHelper helper) {
+        var player = owner(helper, 0);
+        var menu = menu(helper, player, Blocks.ENCHANTING_TABLE);
+        int seed = player.getEnchantmentSeed();
+        for (var input : List.of(ItemStack.EMPTY, new ItemStack(Items.BOOK), new ItemStack(Items.GOLDEN_APPLE), new ItemStack(Items.STONE))) {
+            menu.getSlot(0).set(input.copy());
+            helper.assertFalse(access(menu).mite$canRefresh(), "Refresh is disabled for this input");
+            helper.assertFalse(menu.clickMenuButton(player, R196EnchantmentMenuAccess.REFRESH_BUTTON), "A direct refresh request is also rejected");
+            helper.assertTrue(ItemStack.matches(input, menu.getSlot(0).getItem()), "Rejected refresh preserves the input");
+        }
+        menu.getSlot(0).set(new ItemStack(Items.IRON_SWORD));
+        helper.setBlock(SITE, Blocks.AIR);
+        helper.assertFalse(menu.clickMenuButton(player, R196EnchantmentMenuAccess.REFRESH_BUTTON), "The table must still exist");
+        helper.assertTrue(menu.getEnchantmentSeed() == seed && player.getEnchantmentSeed() == seed, "Rejected requests preserve both seeds");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "mite")
     public static void pointPaymentRejectsOneMissingPointAndChargesExactBalanceOnce(GameTestHelper helper) {
         try (var settings = new Settings()) {
             for (Block block : tables()) {
@@ -262,6 +316,13 @@ public final class VanillaEnchantingGameTests {
             helper.assertTrue(Arrays.equals(client.costs, server.costs) && Arrays.equals(client.enchantClue, server.enchantClue)
                     && Arrays.equals(client.levelClue, server.levelClue), "Native strength and preview fields survive packet encoding");
             helper.assertTrue(Arrays.equals(fees(client), fees(server)), "All three quoted point prices survive packet encoding");
+            int oldSeed = client.getEnchantmentSeed();
+            helper.assertTrue(server.clickMenuButton(player, R196EnchantmentMenuAccess.REFRESH_BUTTON), "The server accepts refresh");
+            helper.assertTrue(client.getEnchantmentSeed() != oldSeed && client.getEnchantmentSeed() == (short)server.getEnchantmentSeed(),
+                    "Refresh synchronizes a new rune seed through the native menu packet");
+            helper.assertTrue(Arrays.equals(client.costs, server.costs) && Arrays.equals(client.enchantClue, server.enchantClue)
+                    && Arrays.equals(client.levelClue, server.levelClue) && Arrays.equals(fees(client), fees(server)),
+                    "The client receives the refreshed levels, clues and prices");
             server.getSlot(0).set(ItemStack.EMPTY);
             server.broadcastChanges();
             helper.assertTrue(Arrays.stream(fees(client)).allMatch(fee -> fee == 0), "Cleared prices reach the client too");

@@ -54,6 +54,12 @@ public abstract class EmeraldEnchantmentMenuMixin extends AbstractContainerMenu 
     @Override public boolean mite$usesSourceEnchanting() { return mite$source.get() != 0; }
     @Override public int mite$experienceCost(int slot) { return slot >= 0 && slot < 3 ? mite$pointCosts[slot] : 0; }
 
+    @Override public boolean mite$canRefresh() {
+        ItemStack input = enchantSlots.getItem(0);
+        return mite$usesSourceEnchanting() && !input.isEmpty() && !input.is(Items.BOOK)
+                && !input.is(Items.GOLDEN_APPLE) && input.isEnchantable();
+    }
+
     @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V", at = @At("TAIL"))
     private void mite$syncPointPrices(int id, Inventory inventory, ContainerLevelAccess access, CallbackInfo ci) {
         addDataSlot(mite$source);
@@ -126,8 +132,26 @@ public abstract class EmeraldEnchantmentMenuMixin extends AbstractContainerMenu 
         cir.setReturnValue(selected);
     }
 
+    @Unique private boolean mite$refreshOffers(Player owner) {
+        if (access == ContainerLevelAccess.NULL || !(owner instanceof ServerPlayer) || owner.isSpectator()
+                || !stillValid(owner) || !mite$canRefresh()) return false;
+        // The vanilla menu packet sends only the low 16 bits used for the client's rune text.
+        int seed;
+        do {
+            seed = owner.getRandom().nextInt();
+        } while (seed == 0 || (short)seed == (short)enchantmentSeed.get());
+        ((PlayerEnchantmentSeedAccess)owner).mite$setEnchantmentSeed(seed);
+        enchantmentSeed.set(seed);
+        slotsChanged(enchantSlots);
+        return true;
+    }
+
     @Inject(method = "clickMenuButton", at = @At("HEAD"), cancellable = true)
-    private void mite$payPoints(Player owner, int slot, CallbackInfoReturnable<Boolean> cir) {
+    private void mite$handleButton(Player owner, int slot, CallbackInfoReturnable<Boolean> cir) {
+        if (slot == REFRESH_BUTTON) {
+            cir.setReturnValue(mite$refreshOffers(owner));
+            return;
+        }
         cir.setReturnValue(false);
         if (slot < 0 || slot >= 3 || costs[slot] < 1 || mite$pointCosts[slot] < 1) return;
         ItemStack input = enchantSlots.getItem(0);

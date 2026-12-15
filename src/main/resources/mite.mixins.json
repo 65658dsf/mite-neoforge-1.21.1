@@ -258,6 +258,7 @@
     "FunctionalAnvilMixin",
     "VanillaAnvilEntityMixin",
     "EmeraldEnchantmentMenuMixin",
+    "PlayerEnchantmentSeedAccess",
     "FunctionalFallingBlockMixin",
     "FunctionalPlayerHarvestMixin",
     "MaterialItemDamageMixin",

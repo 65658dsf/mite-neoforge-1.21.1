@@ -144,7 +144,7 @@ public final class R196EnchantmentTableGameTests {
         menu.getSlot(0).set(new ItemStack(Items.IRON_CHESTPLATE)); menu.getSlot(1).set(new ItemStack(Items.LAPIS_LAZULI, 3));
         helper.assertFalse(menu.clickMenuButton(owner, 2), "5299 points cannot pay5300-point offer");
         helper.assertFalse(menu.clickMenuButton(owner, -1), "Invalid negative button is rejected");
-        helper.assertFalse(menu.clickMenuButton(owner, 3), "Out-of-range button is rejected");
+        helper.assertFalse(menu.clickMenuButton(owner, R196EnchantmentMenuAccess.REFRESH_BUTTON + 1), "Out-of-range button is rejected");
         helper.assertTrue(menu.getSlot(0).getItem().is(Items.IRON_CHESTPLATE), "Rejected payment leaves equipment untouched");
         helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 3, "Rejected payment leaves lapis untouched");
         helper.assertValueEqual(owner.totalExperience, 5299, "No partial point deduction");

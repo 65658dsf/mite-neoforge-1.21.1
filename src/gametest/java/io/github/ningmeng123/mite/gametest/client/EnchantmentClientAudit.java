@@ -86,6 +86,14 @@ public final class EnchantmentClientAudit implements DataProvider {
             keys.addAll(translationKeys(screen, render));
             Set<String> expectedKeys = new LinkedHashSet<>(); UI.forEach(name -> expectedKeys.add("gui.mite.enchant." + name));
             check(keys.equals(expectedKeys), "The point screen uses cost, available points and required points translations");
+            MethodNode init = method(screen, "init", "()V");
+            requireCall(screen, init, "net/minecraft/client/multiplayer/MultiPlayerGameMode", "handleInventoryButtonClick");
+            requireCall(screen, render, ROOT + "enchantment/R196EnchantmentMenuAccess", "mite$canRefresh");
+            Set<String> refreshKeys = translationKeys(screen, init);
+            check(refreshKeys.equals(Set.of("gui.mite.enchant.refresh", "gui.mite.enchant.refresh.tooltip")),
+                    "The refresh button has a translated label and tooltip");
+            expectedKeys.addAll(refreshKeys);
+            keys.addAll(refreshKeys);
             Set<String> tooltipKeys = translationKeys(screen, render);
             check(tooltipKeys.equals(Set.of("gui.mite.enchant.available", "gui.mite.enchant.points")),
                     "The custom tooltip keys describe available points and required points");
