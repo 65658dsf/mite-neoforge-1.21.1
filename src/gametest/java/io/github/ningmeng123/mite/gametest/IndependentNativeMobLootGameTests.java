@@ -28,6 +28,7 @@ import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -59,6 +60,30 @@ public final class IndependentNativeMobLootGameTests {
     private static List<ItemStack> death(GameTestHelper h,Mob mob,long seed,boolean recent) { return death(h,mob,seed,recent,mob.damageSources().generic(),false); }
     private static int count(List<ItemStack> drops,Item item) { return drops.stream().filter(s->s.is(item)).mapToInt(ItemStack::getCount).sum(); }
     private static long seed(Predicate<Random> condition) { for(long n=0;n<100000;n++) if(condition.test(new Random(n))) return n; throw new AssertionError("No independent source random fixture"); }
+
+    @GameTest(template = "empty")
+    public static void pillagersAlwaysDropOneEmeraldAlongsideTheirNormalLoot(GameTestHelper h) {
+        Player player = killer(h);
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.LOOTING), 3);
+        player.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        for (boolean captain : new boolean[]{false, true}) {
+            for (boolean recent : new boolean[]{false, true}) {
+                var pillager = mob(h, EntityType.PILLAGER);
+                pillager.setPatrolLeader(captain);
+                if (captain) pillager.setItemSlot(EquipmentSlot.HEAD,
+                        Raid.getLeaderBannerInstance(pillager.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN)));
+                h.assertValueEqual(pillager.isCaptain(), captain, "The test uses the vanilla captain condition");
+                var source = recent ? pillager.damageSources().playerAttack(player) : pillager.damageSources().fall();
+                var drops = death(h, pillager, 42, recent, source, true);
+                h.assertValueEqual(count(drops, Items.EMERALD), 1, "Neither Looting nor environmental deaths change the emerald");
+                h.assertValueEqual(count(drops, Items.OMINOUS_BOTTLE), captain ? 1 : 0, "The captain's original loot still rolls");
+                pillager.discard();
+            }
+        }
+        h.succeed();
+    }
 
     @GameTest(template="empty") public static void actualCowDeathMatchesIndependentSourceCounts(GameTestHelper h) {
         for(long n=0;n<16;n++) { var e=mob(h,EntityType.COW); Random r=new Random(n); int skins=r.nextInt(3)+1,meat=r.nextInt(3)+1;
