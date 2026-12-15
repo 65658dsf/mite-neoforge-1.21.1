@@ -46,6 +46,12 @@ public final class SourceVanillaMobLoot {
             Items.MUSIC_DISC_FAR,Items.MUSIC_DISC_MALL,Items.MUSIC_DISC_MELLOHI,Items.MUSIC_DISC_STAL,Items.MUSIC_DISC_STRAD,
             Items.MUSIC_DISC_WARD,Items.MUSIC_DISC_11,Items.MUSIC_DISC_WAIT};
     private SourceVanillaMobLoot() {}
+    public static List<Item> zombieRewards(boolean villager) {
+        return List.of(villager ? ZOMBIE_VILLAGER_PRODUCE : ZOMBIE_NUGGETS);
+    }
+    public static List<String> bonusProduce() { return ZOMBIE_BONUS_PRODUCE; }
+    public static List<String> witchPool() { return List.of(WITCH_POOL); }
+    public static List<Item> creeperRecords() { return List.of(DISCS); }
     public static Item item(String id) { var key=ResourceLocation.parse(id); if (!BuiltInRegistries.ITEM.containsKey(key)) throw new IllegalStateException("Missing source loot "+key); return BuiltInRegistries.ITEM.get(key); }
     public static boolean managed(LivingEntity entity) { return entity instanceof Mob && !(entity instanceof R196Mob) && R196VanillaMobRules.managed(entity.getType()); }
     public static void initialize(Mob mob) {

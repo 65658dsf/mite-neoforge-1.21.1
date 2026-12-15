@@ -31,7 +31,7 @@ public final class OverworldTrialLootBalance {
                 item -> random.nextInt(RETENTION_DENOMINATOR) == 0));
     }
 
-    private static boolean isTarget(ItemStack stack) {
+    public static boolean isTarget(ItemStack stack) {
         return stack.is(Items.EMERALD_BLOCK) || stack.is(Items.EMERALD) || stack.is(Items.DIAMOND);
     }
 }

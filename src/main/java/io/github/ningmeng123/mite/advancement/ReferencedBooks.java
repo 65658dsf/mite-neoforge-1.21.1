@@ -49,9 +49,12 @@ public final class ReferencedBooks {
         if(((before|bit)&511)==511)MiteAchievements.award(player,"enlightenment");
     }
     public static void release(ServerLevel level,ItemStack stack){int index=index(stack);if(index>0)UniqueMusicSavedData.get(level).release("reference_book_"+index);}
+    public static float chance(String table){
+        return switch(table){case "minecraft:chests/desert_pyramid"->.1F;case "minecraft:chests/jungle_temple"->.25F;case "minecraft:chests/stronghold_library"->.5F;default->0F;};
+    }
     public static ItemStack artifact(LootContext context){
         String table=context.getQueriedLootTableId().toString();
-        float chance=switch(table){case "minecraft:chests/desert_pyramid"->.1F;case "minecraft:chests/jungle_temple"->.25F;case "minecraft:chests/stronghold_library"->.5F;default->0F;};
+        float chance=chance(table);
         if(chance==0F||context.getRandom().nextFloat()>=chance)return ItemStack.EMPTY;
         var level=context.getLevel();
         if(io.github.ningmeng123.mite.worldgen.R196StructureGeneration.displayDay(level.getServer().overworld().getDayTime())<40

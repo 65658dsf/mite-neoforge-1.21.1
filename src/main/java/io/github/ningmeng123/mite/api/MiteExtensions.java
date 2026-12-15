@@ -31,6 +31,7 @@ public final class MiteExtensions {
     /** Optional settings contributed to the host's natural-spawn editor. */
     public record SpawningControl(String key, String translationKey, Object defaultValue, double minimum, double maximum) {}
     public interface Policy {
+        default ResourcePreviews resourcePreviews() { return ResourcePreviews.NONE; }
         default LunarCalendar.State calendar(LunarCalendar.State original) { return original; }
         default long bloodMoonCount(long highestDay, long original) { return original; }
         /** Resolve the synchronized preset without a world, including configuration screens. */

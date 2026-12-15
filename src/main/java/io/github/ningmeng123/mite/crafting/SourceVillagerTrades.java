@@ -57,9 +57,7 @@ public final class SourceVillagerTrades {
             for (Listing listing : pool) if ((listing.kind() != SourceVillagerTradeRules.Kind.BOOK || rank >= VillagerBookTrades.MINIMUM_LEVEL) && villager.getRandom().nextFloat()
                     < SourceVillagerTradeRules.probability(listing.probability(), known.size())) candidates.add(listing);
             if (candidates.isEmpty()) {
-                Listing fallback = new Listing("fallback_gold",3,professionId.getPath(),SourceVillagerTradeRules.Kind.BUY,
-                        "minecraft:gold_ingot",1F,4,8);
-                candidates.add(fallback);
+                candidates.add(fallback(professionId.getPath()));
             }
             // Uniform selection from the accepted pool is equivalent to source shuffle + first.
             Listing chosen = candidates.get(villager.getRandom().nextInt(candidates.size()));
@@ -71,6 +69,10 @@ public final class SourceVillagerTrades {
         state.putInt("level", level);
         state.put("known", known);
         villager.getPersistentData().put(STATE,state);
+    }
+
+    public static Listing fallback(String profession) {
+        return new Listing("fallback_gold",3,profession,SourceVillagerTradeRules.Kind.BUY,"minecraft:gold_ingot",1F,4,8);
     }
 
     public static MerchantOffer create(Villager villager, Listing listing, RandomSource random) {
@@ -92,20 +94,7 @@ public final class SourceVillagerTrades {
                 var definitions = R196EnchantmentCatalog.definitions().stream()
                         .filter(definition -> io.github.ningmeng123.mite.config.MiteConfig.enchantmentEnabled(definition.resourceId())).toList();
                 if (definitions.isEmpty()) yield null;
-                var definition = definitions.get(random.nextInt(definitions.size()));
-                int level = random.nextInt(definition.maxGeneratedLevel())+1;
-                int emeralds = 2+random.nextInt(5+level*10)+3*level;
-                var payment = SourceVillagerTradeRules.bookPayment(emeralds,new ItemStack(Items.EMERALD).getMaxStackSize());
-                Holder<Enchantment> holder = villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                        .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT,ResourceLocation.parse(definition.resourceId())));
-                var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-                enchantments.set(holder,level);
-                ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
-                book.set(DataComponents.STORED_ENCHANTMENTS,enchantments.toImmutable());
-                yield payment.consumesBook()
-                        ? offer(new ItemCost(Items.BOOK),Optional.of(new ItemCost(Items.EMERALD,payment.secondEmeralds())),book)
-                        : offer(new ItemCost(Items.EMERALD,payment.firstEmeralds()),
-                                Optional.of(new ItemCost(Items.EMERALD,payment.secondEmeralds())),book);
+                yield book(villager, definitions.get(random.nextInt(definitions.size())), random);
             }
             case ENCHANT -> {
                 int price = SourceVillagerTradeRules.count(2,5,random::nextInt);
@@ -119,6 +108,22 @@ public final class SourceVillagerTrades {
                 yield offer(new ItemCost(item),Optional.of(new ItemCost(Items.EMERALD,price)),output);
             }
         };
+    }
+
+    public static MerchantOffer book(Villager villager, R196EnchantmentCatalog.Definition definition, RandomSource random) {
+        int level = random.nextInt(definition.maxGeneratedLevel()) + 1;
+        int emeralds = 2 + random.nextInt(5 + level * 10) + 3 * level;
+        var payment = SourceVillagerTradeRules.bookPayment(emeralds, new ItemStack(Items.EMERALD).getMaxStackSize());
+        Holder<Enchantment> holder = villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.parse(definition.resourceId())));
+        var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchantments.set(holder, level);
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+        return payment.consumesBook()
+                ? offer(new ItemCost(Items.BOOK), Optional.of(new ItemCost(Items.EMERALD, payment.secondEmeralds())), book)
+                : offer(new ItemCost(Items.EMERALD, payment.firstEmeralds()),
+                        Optional.of(new ItemCost(Items.EMERALD, payment.secondEmeralds())), book);
     }
 
     private static MerchantOffer offer(ItemCost first, Optional<ItemCost> second, ItemStack output) {

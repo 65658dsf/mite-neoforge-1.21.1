@@ -102,7 +102,7 @@ public final class ArmorStructureLootModifier extends LootModifier {
             loot.add(reservedRecord);
         return DungeonFoodLoot.append(loot, context);
     }
-    private static boolean replacedGear(ItemStack stack) {
+    public static boolean replacedGear(ItemStack stack) {
         if (io.github.ningmeng123.mite.item.RemovedDiamondEquipment.isRemoved(stack)) return true;
         if (stack.is(Items.NETHERITE_HELMET) || stack.is(Items.NETHERITE_CHESTPLATE) || stack.is(Items.NETHERITE_LEGGINGS) || stack.is(Items.NETHERITE_BOOTS)) return false;
         return EquipmentDurability.armorProfile(stack) != null || MiteArmorContent.definition(stack.getItem()) != null

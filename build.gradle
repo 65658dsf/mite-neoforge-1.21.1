@@ -136,6 +136,10 @@ neoForge {
                 programArguments.addAll '--quickPlaySingleplayer', project.providers.gradleProperty('miteTestWorld').get()
             }
             // Opt-in client integration checks live only in the gametest source set.
+            if (project.providers.gradleProperty('miteJerAudit').getOrElse('false').toBoolean()) {
+                systemProperty 'mite.jerAudit', 'true'
+                gameDirectory = file(project.providers.gradleProperty('miteClientDirectory').getOrElse('build/verification/jer-client'))
+            }
             if (project.providers.gradleProperty('miteMiningSmoke').getOrElse('false').toBoolean()) {
                 systemProperty 'mite.miningSmoke', 'true'
             }
@@ -325,8 +329,10 @@ dependencies {
     compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.57.0.451'
     // Optional native sidebar hook; JEI internals are compile-only and never bundled or required.
     compileOnly('mezz.jei:jei-1.21.1-neoforge:19.57.0.451') { transitive = false }
-    // JER 1.6.0.57 for NeoForge. Its worldgen entries identify the source block and dimension.
+    // Native JER categories. Both JER and JEI remain optional at runtime.
     compileOnly('maven.modrinth:just-enough-resources-jer:A2G7NFcD') { transitive = false }
+    gametestCompileOnly('maven.modrinth:just-enough-resources-jer:A2G7NFcD') { transitive = false }
+    gametestCompileOnly('mezz.jei:jei-1.21.1-neoforge:19.57.0.451') { transitive = false }
     // Jade discovers its integration only when installed; its classes are never bundled or required.
     compileOnly 'maven.modrinth:jade:15.10.6+neoforge'
     gametestCompileOnly 'maven.modrinth:jade:15.10.6+neoforge'

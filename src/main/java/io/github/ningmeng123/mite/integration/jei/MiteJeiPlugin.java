@@ -42,6 +42,7 @@ public final class MiteJeiPlugin implements IModPlugin {
     private WorkbenchJeiRecipes.Index workbenchIndex = new WorkbenchJeiRecipes.Index(List.of(), List.of());
     private SmithingJeiRecipes.Index smithingIndex = new SmithingJeiRecipes.Index(List.of(), List.of());
     private Level recipeLevel;
+    private java.util.function.Consumer<IJeiRuntime> jerReplacements;
 
     private static Map<String, RecipeType<FurnaceJeiRecipe>> recipeTypes() {
         Map<String, RecipeType<FurnaceJeiRecipe>> result = new LinkedHashMap<>();
@@ -97,7 +98,7 @@ public final class MiteJeiPlugin implements IModPlugin {
         recipeLevel = null;
         // This is a menu operation rather than a RecipeManager recipe, so JEI cannot discover it automatically.
         registration.addRecipes(ENCHANTING_TYPE, List.of(EnchantingJeiRecipe.goldenApple()));
-        if (ModList.get().isLoaded("jeresources")) MiteJerCompat.register(registration);
+        jerReplacements = ModList.get().isLoaded("jeresources") ? MiteJerCompat.register(registration) : null;
         Level level = Minecraft.getInstance().level;
         if (level == null) return;
         recipeLevel = level;
@@ -151,7 +152,10 @@ public final class MiteJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
-        if (ModList.get().isLoaded("jeresources")) MiteJerCompat.hideReplaced(runtime);
+        if (jerReplacements != null) {
+            jerReplacements.accept(runtime);
+            jerReplacements = null;
+        }
         var ingredientManager = runtime.getIngredientManager();
         var removedEquipment = ingredientManager.getAllItemStacks().stream()
                 .filter(stack -> RemovedDiamondEquipment.isRemoved(stack) || stack.is(Items.CRAFTER)).toList();
@@ -189,6 +193,7 @@ public final class MiteJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeUnavailable() {
+        jerReplacements = null;
         recipes = List.of();
         workbenchIndex = new WorkbenchJeiRecipes.Index(List.of(), List.of());
         anvilIndex = new AnvilJeiRecipes.Index(List.of(), java.util.Set.of());

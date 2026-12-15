@@ -21,10 +21,12 @@ public final class LemonSeedChestLoot {
 
     private LemonSeedChestLoot() {}
 
-    public static ObjectArrayList<ItemStack> append(ObjectArrayList<ItemStack> loot, LootContext context) {
-        ResourceLocation table = context.getQueriedLootTableId();
-        float chance = BuiltInLootTables.SIMPLE_DUNGEON.location().equals(table)
+    public static float chance(ResourceLocation table) {
+        return BuiltInLootTables.SIMPLE_DUNGEON.location().equals(table)
                 ? DUNGEON_CHANCE : VILLAGE_HOUSES.contains(table) ? VILLAGE_CHANCE : 0F;
+    }
+    public static ObjectArrayList<ItemStack> append(ObjectArrayList<ItemStack> loot, LootContext context) {
+        float chance = chance(context.getQueriedLootTableId());
         if (chance > 0F && context.getRandom().nextFloat() < chance) {
             loot.add(new ItemStack(MiteFoodPlants.LEMON_SEEDS.get(), 1 + context.getRandom().nextInt(2)));
         }
