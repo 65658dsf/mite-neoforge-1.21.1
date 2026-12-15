@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.entity.CavePlayerDiscovery;
 import io.github.ningmeng123.mite.entity.CaveSearchScheduler;
+import io.github.ningmeng123.mite.entity.DistantPursuit;
 import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.ClientPursuitHints;
 import io.github.ningmeng123.mite.entity.PursuitDirections;
@@ -559,6 +560,67 @@ public final class CavePlayerDiscoveryGameTests {
             mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.23);
         }).thenWaitUntil(() -> h.assertTrue(mob.getX() > startX[0] + .4 && HostileAiRange.sleeping(mob),
                 "The mob physically follows the path between pulses while still outside 25")).thenSucceed();
+    }
+
+    @GameTest(template = "empty", batch = "distant_hidden_retry", timeoutTicks = 1100)
+    public static void sealedDistantPathsBackOffAndAHiddenDetourRestoresNormalPulses(GameTestHelper h) {
+        Fixture f = new Fixture(h, true, 1);
+        Zombie mob = f.mobs.getFirst();
+        ServerPlayer player = f.players.getFirst().player;
+        DistantPursuit pursuit = new DistantPursuit(mob);
+        List<Integer> searched = new ArrayList<>();
+        AtomicInteger pulse = new AtomicInteger();
+        f.whenReady(() -> prepareDistantTunnel(f)).thenExecuteFor(14 * DistantPursuit.INTERVAL, () -> {
+            if (Math.floorMod(h.getLevel().getGameTime() + mob.getId(), DistantPursuit.INTERVAL) != 0) return;
+            int index = pulse.getAndIncrement();
+            if (index == 11) {
+                for (int y = 0; y < 3; y++) h.getLevel().setBlock(f.origin.offset(2, y, 3), Blocks.AIR.defaultBlockState(), 2);
+                h.assertFalse(mob.hasLineOfSight(player), "A side opening makes the hidden route possible without sight");
+            }
+            if (index == 12) {
+                mob.getNavigation().stop();
+                f.crossWall(2, 3, 3);
+            }
+            if (distantSearch(f, pursuit)) searched.add(index);
+            if (index == 11) h.assertTrue(mob.getTarget() == player && !mob.getNavigation().isDone(),
+                    "A complete hidden detour restores pursuit");
+        }).thenExecute(() -> h.assertTrue(searched.equals(List.of(0, 1, 3, 7, 11, 12, 13)),
+                "Route attempts wait 3, 6, 12, 12 seconds and reset after success: " + searched)).thenSucceed();
+    }
+
+    @GameTest(template = "empty", batch = "distant_retry_sight", timeoutTicks = 600)
+    public static void aNewPlayerAndRestoredSightEachBypassHiddenBackoff(GameTestHelper h) {
+        Fixture f = new Fixture(h, true, 1);
+        Zombie mob = f.mobs.getFirst();
+        DistantPursuit pursuit = new DistantPursuit(mob);
+        AtomicInteger pulse = new AtomicInteger();
+        f.whenReady(() -> prepareDistantTunnel(f)).thenExecuteFor(5 * DistantPursuit.INTERVAL, () -> {
+            if (Math.floorMod(h.getLevel().getGameTime() + mob.getId(), DistantPursuit.INTERVAL) != 0) return;
+            int index = pulse.getAndIncrement();
+            if (index == 2) f.addPlayer(27, 0);
+            if (index == 4) {
+                for (int y = 0; y < 3; y++) h.getLevel().setBlock(f.origin.offset(2, y, 0), Blocks.AIR.defaultBlockState(), 2);
+            }
+            h.assertTrue(distantSearch(f, pursuit), "New players and newly visible players need no extra wait: " + index);
+        }).thenExecute(() -> h.assertTrue(mob.getTarget() == f.players.getLast().player && !mob.getNavigation().isDone(),
+                "The nearer player is acquired on the first visible pulse")).thenSucceed();
+    }
+
+    private static void prepareDistantTunnel(Fixture f) {
+        for (int x = 12; x <= 31; x++) for (int z = -1; z <= 1; z++) for (int y = -1; y <= 3; y++)
+            f.h.getLevel().setBlock(f.origin.offset(x, y, z), (y == -1 ? Blocks.BEDROCK : Blocks.AIR).defaultBlockState(), 2);
+        f.mobs.getFirst().getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(70);
+        f.players.getFirst().player.connection.teleport(f.origin.getX() + 29.5, f.origin.getY(), f.origin.getZ() + .5, 0, 0);
+    }
+
+    // Drive the real navigation on a stationary NoAI fixture. Count grants only during this call.
+    private static boolean distantSearch(Fixture f, DistantPursuit pursuit) {
+        Zombie mob = f.mobs.getFirst();
+        mob.setOnGround(true);
+        var server = f.h.getLevel().getServer();
+        long before = PathSearchBudget.stats(server).granted();
+        pursuit.tick(mob);
+        return PathSearchBudget.stats(server).granted() > before;
     }
 
     @GameTest(template = "empty", batch = "hostile_idle_timer", timeoutTicks = 400)

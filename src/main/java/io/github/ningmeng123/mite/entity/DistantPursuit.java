@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.entity;
 
+import io.github.ningmeng123.mite.config.MiteConfig;
 import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +30,9 @@ public final class DistantPursuit {
     private final boolean independentFlight;
     private int following = -1;
     private boolean awaitingHint;
+    // A failed hidden probe has no locked target. Keep its identity separate from following.
+    private int failedPlayerId, failedTargetId, hiddenFailures;
+    private long retryAt;
 
     public DistantPursuit(Mob mob) {
         originalNavigation = mob.getNavigation();
@@ -57,6 +61,7 @@ public final class DistantPursuit {
         if (awaitingHint && mob instanceof PathfinderMob walker && mob.getTarget() instanceof Player player) {
             Path hint = MeleePursuitPaths.takeDistantHint(walker, player);
             if (hint != null) {
+                hiddenFailures = 0;
                 navigation.moveTo(hint, 1);
                 awaitingHint = false;
             }
@@ -91,11 +96,24 @@ public final class DistantPursuit {
         if (player == null) {
             player = ((ServerLevel)mob.level()).getNearestPlayer(mob.getX(), mob.getY(), mob.getZ(), range,
                     candidate -> candidate instanceof Player nearby && SourceMonsterTargeting.suitable(mob, nearby));
-            if (player == null) return;
+            if (player == null) {
+                hiddenFailures = 0;
+                return;
+            }
         }
         LivingEntity target = SourceMonsterTargeting.mountedTarget(player);
-        if (!SourceMonsterTargeting.suitable(mob, target)) return;
+        if (!SourceMonsterTargeting.suitable(mob, target)) {
+            hiddenFailures = 0;
+            return;
+        }
         boolean visible = mob.hasLineOfSight(player);
+        // Keep checking sight every pulse. Only skip expensive hidden route searches.
+        boolean backoff = !visible && MiteConfig.pursuitSearchBudgetEnabled();
+        if (!backoff || player.getId() != failedPlayerId || target.getId() != failedTargetId) {
+            hiddenFailures = 0;
+        } else if (hiddenFailures > 0 && mob.level().getGameTime() < retryAt) {
+            return;
+        }
         if (locked == null && visible && !acquire(mob, target, player)) return;
 
         boolean previouslyRequested = awaitingHint && following == player.getId();
@@ -122,9 +140,16 @@ public final class DistantPursuit {
             return;
         }
         if (path == null || path.getNodeCount() < 2 || !path.canReach() && !visible) {
+            if (backoff) {
+                failedPlayerId = player.getId();
+                failedTargetId = target.getId();
+                hiddenFailures = Math.min(3, hiddenFailures + 1);
+                retryAt = mob.level().getGameTime() + (INTERVAL << (hiddenFailures - 1));
+            }
             if (!visible && locked != null) forget(mob, player);
             return;
         }
+        hiddenFailures = 0;
         if (locked == null && !visible && !acquire(mob, target, player)) return;
         if (navigation.moveTo(path, 1) && mob instanceof PathfinderMob walker)
             ClientPursuitHints.followingDistantRoute(walker, target, path);
