@@ -247,7 +247,7 @@ public final class MiteConfig {
             modifierCaps.put(key, builder.translation("mite.config.modifier_caps." + key)
                     .comment(modifier == GearModifier.TOOL_EFFICIENCY ? "Maximum Haste rank on tools other than pickaxes."
                             : "Maximum rank for " + modifier.id() + ". Stored ranks are preserved.")
-                    .defineInRange(key, modifier.defaultMaximumLevel(), 1, 255));
+                    .defineInRange(key, modifier.defaultMaximumLevel(), 1, modifier.rankCeiling()));
         }
         MODIFIER_CAPS = Map.copyOf(modifierCaps);
         builder.pop();

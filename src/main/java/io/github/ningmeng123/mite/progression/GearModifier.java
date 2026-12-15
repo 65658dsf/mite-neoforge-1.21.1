@@ -7,14 +7,18 @@ import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
+import net.neoforged.fml.common.asm.enumextension.ReservedConstructor;
 
 /** Tool and armor modifiers with configurable rank limits. @author NingMeng123 */
-public enum GearModifier {
+public enum GearModifier implements IExtensibleEnum {
     TOOL_EFFICIENCY("tool/efficiency", 20, 10, .25F),
     TOOL_AQUADYNAMIC("tool/aquadynamic", 10, 5, 1.25F),
     TOOL_DURABILITY("tool/durability", 40, 5, .1F),
@@ -39,20 +43,32 @@ public enum GearModifier {
     private final int weight;
     private final int maximumLevel;
     private final float addition;
+    private final Predicate<ItemStack> eligibility;
 
+    @ReservedConstructor
     GearModifier(String path, int weight, int maximumLevel, float addition) {
-        id = ResourceLocation.fromNamespaceAndPath("mite", "modifier/" + path);
-        configKey = path.replace('/', '_');
+        this(ResourceLocation.fromNamespaceAndPath("mite", path), weight, maximumLevel, addition, null);
+    }
+
+    /** Addons provide their own namespace, rank ceiling and eligible item families. */
+    GearModifier(ResourceLocation key, int weight, int maximumLevel, float addition, Predicate<ItemStack> eligibility) {
+        id = key.withPrefix("modifier/");
+        configKey = (key.getNamespace().equals("mite") ? "" : key.getNamespace() + "_") + key.getPath().replace('/', '_');
         this.weight = weight;
         this.maximumLevel = maximumLevel;
         this.addition = addition;
+        this.eligibility = eligibility;
     }
 
+    public static ExtensionInfo getExtensionInfo() { return ExtensionInfo.nonExtended(GearModifier.class); }
     public ResourceLocation id() { return id; }
     public int weight() { return weight; }
     public String configKey() { return configKey; }
     public int defaultMaximumLevel() { return maximumLevel; }
-    public int maximumLevel() { return MiteConfig.effectiveSnapshot().modifierCaps().getOrDefault(configKey(), maximumLevel); }
+    public int rankCeiling() { return eligibility == null ? 255 : maximumLevel; }
+    public int maximumLevel() {
+        return Math.min(rankCeiling(), MiteConfig.effectiveSnapshot().modifierCaps().getOrDefault(configKey(), maximumLevel));
+    }
     public int maximumLevel(ItemStack stack) {
         if (this == TOOL_EFFICIENCY && R196EnchantmentCatalog.family(stack) == ToolFamily.PICKAXE)
             return MiteConfig.effectiveSnapshot().modifierCaps().getOrDefault("pickaxe_efficiency", DEFAULT_PICKAXE_HASTE_CAP);
@@ -65,7 +81,7 @@ public enum GearModifier {
         return rank == 0 ? 0 : Math.min(rank, maximumLevel(stack));
     }
     public float value(ItemStack stack) { return addition * level(stack); }
-    public Component displayName() { return Component.translatable("modifier.mite." + id.getPath().substring(9).replace('/', '.')); }
+    public Component displayName() { return Component.translatable("modifier." + id.getNamespace() + "." + id.getPath().substring(9).replace('/', '.')); }
     public static GearModifier fromId(ResourceLocation id) {
         for (GearModifier modifier : values()) if (modifier.id.equals(id)) return modifier;
         return null;
@@ -81,6 +97,7 @@ public enum GearModifier {
 
     public boolean applies(ItemStack stack) {
         if (GearProgression.maxLevel(stack) == 0) return false;
+        if (eligibility != null) return eligibility.test(stack);
         boolean armor = GearProgression.isArmor(stack);
         if (name().startsWith("ARMOR_")) {
             if (!armor) return false;
