@@ -337,6 +337,50 @@ public final class MiningSpeedGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void switchingStoneTargetsResetsProgressAndKeepsBothDrops(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var first = helper.absolutePos(new BlockPos(1, 2, 1));
+        var next = first.east();
+        var previousFirst = level.getBlockState(first);
+        var previousNext = level.getBlockState(next);
+        var area = new AABB(first).expandTowards(1, 0, 0).inflate(1);
+        try (var session = newServerPlayer(helper);
+                var drops = new SpawnedEntityCapture(level, entity -> entity instanceof ItemEntity
+                        && entity.getBoundingBox().intersects(area))) {
+            var player = session.player();
+            prepareMiner(player, first, 0);
+            var stone = Blocks.STONE.defaultBlockState();
+            level.setBlockAndUpdate(first, stone);
+            level.setBlockAndUpdate(next, stone);
+            int ticks = accumulateTicks(stone.getDestroyProgress(player, level, first));
+            action(helper, player, first, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 1);
+            for (int i = 0; i < ticks; i++) player.gameMode.tick();
+            level.setBlockAndUpdate(first, Blocks.DIRT.defaultBlockState());
+            action(helper, player, first, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, 2);
+            helper.assertTrue(level.getBlockState(first).is(Blocks.DIRT), "A late STOP cannot mine a different block");
+            level.setBlockAndUpdate(first, stone);
+            action(helper, player, first, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 3);
+            for (int i = 0; i < ticks; i++) player.gameMode.tick();
+            action(helper, player, first, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, 4);
+            action(helper, player, next, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 5);
+            action(helper, player, first, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, 6);
+            action(helper, player, next, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, 7);
+            player.gameMode.tick();
+            helper.assertTrue(level.isEmptyBlock(first) && level.getBlockState(next).is(Blocks.STONE),
+                    "The completed break cannot instantly remove its neighbor");
+            for (int i = 0; i < ticks; i++) player.gameMode.tick();
+            helper.assertTrue(level.isEmptyBlock(next), "The neighbor completes on its own delayed schedule");
+            helper.assertValueEqual(drops.live(ItemEntity.class).stream().map(ItemEntity::getItem)
+                    .filter(stack -> stack.is(Items.COBBLESTONE)).mapToInt(ItemStack::getCount).sum(), 2,
+                    "Only the two completed stone breaks drop cobblestone");
+        } finally {
+            level.setBlockAndUpdate(first, previousFirst);
+            level.setBlockAndUpdate(next, previousNext);
+        }
+        helper.succeed();
+    }
+
     private static void prepareMiner(ServerPlayer player, BlockPos position, int experience) {
         player.moveTo(position.getX() + 0.5, position.getY(), position.getZ() + 2.0);
         player.setOnGround(true);

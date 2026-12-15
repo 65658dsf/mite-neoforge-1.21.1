@@ -13,10 +13,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -45,15 +47,81 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite")
 @PrefixGameTestTemplate(false)
 public final class CropHarvestGameTests {
+    @GameTest(template = "empty")
+    public static void consecutiveHarvestsCannotSpendTheFirstBreakOnTheNextCrop(GameTestHelper h) {
+        try (var f = new Fixture(h);
+                var spawned = new SpawnedEntityCapture(f.level, entity -> entity instanceof ItemEntity
+                        && entity.getBoundingBox().intersects(new AABB(f.pos).inflate(2)))) {
+            var player = f.harvester();
+            BlockPos next = f.pos.east();
+            var crop = (CropBlock)Blocks.WHEAT;
+            var wheat = crop.getStateForAge(7);
+            f.set(next.below(), f.level.getBlockState(f.pos.below()));
+            f.set(f.pos, wheat);
+            f.set(next, wheat);
+            f.dig(player, f.pos, Action.START_DESTROY_BLOCK);
+            for (int i = 0; i < 22; i++) player.gameMode.tick();
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            h.assertTrue(f.level.isEmptyBlock(f.pos), "First mature wheat is harvested");
+            f.set(f.pos, crop.getStateForAge(0));
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            h.assertTrue(f.level.getBlockState(f.pos).equals(crop.getStateForAge(0)), "A stale STOP cannot uproot the new seedling");
+            f.dig(player, next, Action.START_DESTROY_BLOCK);
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            player.gameMode.tick();
+            h.assertTrue(f.level.getBlockState(next).equals(wheat), "The neighboring wheat starts at its own progress");
+            for (int i = 0; i < 21; i++) player.gameMode.tick();
+            f.dig(player, next, Action.STOP_DESTROY_BLOCK);
+            h.assertTrue(f.level.isEmptyBlock(next), "The next completed harvest removes only its own crop");
+            var drops = spawned.live(ItemEntity.class).stream().map(ItemEntity::getItem).toList();
+            h.assertValueEqual(count(drops, Items.WHEAT), 2, "Each mature harvest gives one wheat");
+            h.assertValueEqual(count(drops, Items.WHEAT_SEEDS), 2, "Each mature harvest gives one seed");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void abortedAndDelayedDigsCannotBreakReplacementCrops(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            var player = f.harvester();
+            var crop = (CropBlock)Blocks.WHEAT;
+            var wheat = crop.getStateForAge(7);
+            var seedling = crop.getStateForAge(0);
+            var next = f.pos.east();
+            f.set(next.below(), f.level.getBlockState(f.pos.below()));
+            f.set(next, seedling);
+            f.set(f.pos, wheat);
+            f.dig(player, f.pos, Action.START_DESTROY_BLOCK);
+            for (int i = 0; i < 19; i++) player.gameMode.tick();
+            f.dig(player, f.pos, Action.ABORT_DESTROY_BLOCK);
+            f.dig(player, next, Action.START_DESTROY_BLOCK);
+            h.assertTrue(f.level.isEmptyBlock(next), "A deliberately targeted seedling still breaks instantly");
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            for (int i = 0; i < 24; i++) player.gameMode.tick();
+            h.assertTrue(f.level.getBlockState(f.pos).equals(wheat), "An instant neighbor cannot revive an abandoned dig");
+            f.dig(player, f.pos, Action.START_DESTROY_BLOCK);
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            f.set(f.pos, seedling);
+            player.gameMode.tick();
+            h.assertTrue(f.level.getBlockState(f.pos).equals(seedling), "The delayed completion cannot harvest a replacement");
+            f.set(f.pos, wheat);
+            f.dig(player, f.pos, Action.START_DESTROY_BLOCK);
+            for (int i = 0; i < 19; i++) player.gameMode.tick();
+            f.set(f.pos, Blocks.DIRT.defaultBlockState());
+            player.gameMode.tick();
+            f.set(f.pos, wheat);
+            f.dig(player, f.pos, Action.STOP_DESTROY_BLOCK);
+            h.assertTrue(f.level.getBlockState(f.pos).equals(wheat), "An intervening block invalidates the active dig");
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void bareHandSurvivalBreakDropsWheatAndOneReplantingSeed(GameTestHelper h) {
         try (var f = new Fixture(h);
                 var spawned = new SpawnedEntityCapture(f.level, entity -> entity instanceof ItemEntity
                         && entity.getBoundingBox().intersects(new AABB(f.pos).inflate(1)))) {
-            var player = new FakePlayer(f.level, new GameProfile(UUID.randomUUID(), "CropHarvester"));
-            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
-            player.moveTo(f.pos.getCenter());
-            player.setOnGround(true);
+            var player = f.harvester();
             h.assertTrue(player.getMainHandItem().isEmpty(), "The survival harvest uses bare hands");
             var wheat = ((CropBlock)Blocks.WHEAT).getStateForAge(7);
             f.set(f.pos, wheat);
@@ -181,6 +249,18 @@ public final class CropHarvestGameTests {
     private static final class Fixture implements AutoCloseable {
         final ServerLevel level;final BlockPos pos;final GameTestHelper h;final Map<BlockPos,BlockState> saved=new LinkedHashMap<>();
         Fixture(GameTestHelper h){this.h=h;level=h.getLevel();pos=h.absolutePos(new BlockPos(2,3,2));set(pos.below(),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));}
+        private int sequence;
+        FakePlayer harvester() {
+            var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "CropHarvester"));
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            player.moveTo(pos.getCenter());
+            player.setOnGround(true);
+            player.getFoodData().setFoodLevel(6);
+            return player;
+        }
+        void dig(FakePlayer player, BlockPos target, Action action) {
+            player.gameMode.handleBlockBreakAction(target, action, Direction.UP, level.getMaxBuildHeight(), ++sequence);
+        }
         void set(BlockPos p,BlockState state){saved.putIfAbsent(p,level.getBlockState(p));level.setBlock(p,state,2);}
         List<ItemStack> loot(BlockState state,CropHarvest.Reason reason,ItemStack tool){
             var builder=new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN,Vec3.atCenterOf(pos)).withParameter(LootContextParams.TOOL,tool);

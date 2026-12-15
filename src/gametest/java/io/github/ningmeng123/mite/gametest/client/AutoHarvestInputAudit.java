@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.client.AutoHarvestInput;
 import io.github.ningmeng123.mite.client.ClientIngestionDelay;
+import io.github.ningmeng123.mite.mining.MiningProgress;
 import io.github.ningmeng123.mite.rules.AutoUseState;
 import io.github.ningmeng123.mite.rules.IngestionDelay;
 import java.nio.charset.StandardCharsets;
@@ -111,6 +112,7 @@ public final class AutoHarvestInputAudit implements DataProvider {
             ClassNode mode = defined(MODE, exports);
             ClassNode input = resource(INPUT);
             auditHeldAttack(minecraft, report);
+            auditMiningTarget(mode, report);
             auditUseInterception(minecraft, report);
             auditAutomaticIngestion(input, report);
             auditNativeCombat(minecraft, report);
@@ -130,6 +132,31 @@ public final class AutoHarvestInputAudit implements DataProvider {
             try { write(report); } catch (Exception secondary) { failure.addSuppressed(secondary); }
             return CompletableFuture.failedFuture(failure);
         }
+    }
+
+    private static void auditMiningTarget(ClassNode mode, JsonObject report) {
+        String mixin = MIXINS + "ClientMiningTargetMixin";
+        MethodNode same = method(mode, "sameDestroyTarget", "(Lnet/minecraft/core/BlockPos;)Z");
+        MethodNode start = method(mode, "startDestroyBlock", "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z");
+        MethodNode guard = mode.methods.stream().filter(m -> mergedFrom(m, mixin)
+                && calls(m, "io/github/ningmeng123/mite/mining/MiningProgress", "sameTarget") == 1).findFirst().orElseThrow();
+        check(reachable(mode, same, guard) && field(guard, MODE, "isDestroying", Opcodes.GETFIELD)
+                && field(guard, MODE, "destroyBlockPos", Opcodes.GETFIELD),
+                "Only an active dig at the recorded position and block can continue");
+        MethodNode clear = mode.methods.stream().filter(m -> mergedFrom(m, mixin)
+                && field(m, MODE, "destroyProgress", Opcodes.PUTFIELD)).findFirst().orElseThrow();
+        int reset = indexOfCall(start, MODE, clear.name);
+        check(indexOfCall(start, "net/minecraft/client/multiplayer/ClientPacketListener", "send") < reset
+                && reset < lastIndexOfCall(start, MODE, "startPrediction")
+                && field(clear, MODE, "isDestroying", Opcodes.PUTFIELD) && field(clear, MODE, "destroyTicks", Opcodes.PUTFIELD),
+                "ABORT clears the previous progress before predicting any instant break");
+        var wheat = (net.minecraft.world.level.block.CropBlock)Blocks.WHEAT;
+        check(!MiningProgress.sameTarget(wheat.getStateForAge(7), wheat.getStateForAge(0))
+                && !MiningProgress.sameTarget(Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState())
+                && MiningProgress.sameTarget(Blocks.REDSTONE_ORE.defaultBlockState(),
+                        Blocks.REDSTONE_ORE.defaultBlockState().setValue(BlockStateProperties.LIT, true)),
+                "Replanted crops and replaced blocks reset progress while redstone lighting preserves it");
+        report.addProperty("miningTargetReset", true);
     }
 
     private static void auditHeldAttack(ClassNode minecraft, JsonObject report) {

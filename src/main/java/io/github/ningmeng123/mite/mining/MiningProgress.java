@@ -9,11 +9,18 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Adapts R196 mining progress without changing registered hardness or blast resistance. @author NingMeng123 */
 public final class MiningProgress {
     private MiningProgress() {
+    }
+
+    /** A replanted crop has different hardness and drops, even at the same coordinates. */
+    public static boolean sameTarget(BlockState started, BlockState current) {
+        return started != null && started.is(current.getBlock())
+                && (!(started.getBlock() instanceof CropBlock crop) || crop.getAge(started) == crop.getAge(current));
     }
 
     public static float effectiveHardness(BlockState state, float raw) {
