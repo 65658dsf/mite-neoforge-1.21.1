@@ -104,6 +104,9 @@ public final class MossyDungeonEyeGameTests {
             helper.assertTrue(capture.live(EyeOfEnder.class).isEmpty(), "No search throws a flying eye");
         } finally {
             storage.set(MossyDungeonDiscoveries.NAME, previous);
+            // Nearby tests can search these same chunks after the discovery history is restored.
+            level.removeBlock(target, false);
+            level.removeBlock(second, false);
         }
         helper.succeed();
     }

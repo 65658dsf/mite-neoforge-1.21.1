@@ -2,7 +2,7 @@ package io.github.ningmeng123.mite.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import io.github.ningmeng123.mite.worldgen.VillageTemplateAdaptation;
+import io.github.ningmeng123.mite.worldgen.StructureTemplateGeneration;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -14,11 +14,11 @@ import org.spongepowered.asm.mixin.Mixin;
 
 /** Both natural placement and /place structure share this bounded content adaptation. @author NingMeng123 */
 @Mixin(StructureStart.class)
-public abstract class VillageStructurePlacementMixin {
+public abstract class StructureStartPlacementMixin {
     @WrapMethod(method = "placeInChunk")
-    private void mite$villageGeneration(WorldGenLevel level, StructureManager structures, ChunkGenerator generator,
+    private void mite$structureGeneration(WorldGenLevel level, StructureManager structures, ChunkGenerator generator,
             RandomSource random, BoundingBox bounds, ChunkPos chunk, Operation<Void> original) {
-        try (var scope = VillageTemplateAdaptation.generation(level, ((StructureStart)(Object)this).getStructure())) {
+        try (var scope = StructureTemplateGeneration.generation(level, ((StructureStart)(Object)this).getStructure())) {
             original.call(level, structures, generator, random, bounds, chunk);
         }
     }

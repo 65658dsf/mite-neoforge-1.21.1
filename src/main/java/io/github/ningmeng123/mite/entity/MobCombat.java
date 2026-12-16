@@ -19,6 +19,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 
@@ -97,6 +98,7 @@ public final class MobCombat {
     public static float naturalArmorInput(LivingEntity entity, DamageSource source, float incoming) {
         if (!(incoming > 0F)) return incoming;
         float natural = naturalDefense(entity, source);
+        if (natural > 0F && entity instanceof Mob mob) natural *= MonsterBirthScaling.dungeonMultiplier(mob);
         return natural > 0F ? Math.max(incoming - natural, 1F) : incoming;
     }
 

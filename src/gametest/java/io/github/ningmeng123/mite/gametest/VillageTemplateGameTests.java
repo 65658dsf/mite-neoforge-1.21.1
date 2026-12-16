@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.gametest;
 import io.github.ningmeng123.mite.block.entity.StrongboxBlockEntity;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
+import io.github.ningmeng123.mite.worldgen.StructureTemplateGeneration;
 import io.github.ningmeng123.mite.worldgen.VillageTemplateAdaptation;
 import java.util.List;
 import java.util.ArrayList;
@@ -114,7 +115,7 @@ public final class VillageTemplateGameTests {
                 new StructureTemplate.StructureBlockInfo(new BlockPos(14, 70, 12), Blocks.WHEAT.defaultBlockState(), null),
                 new StructureTemplate.StructureBlockInfo(new BlockPos(15, 70, 12), Blocks.WHEAT.defaultBlockState(), null),
                 new StructureTemplate.StructureBlockInfo(new BlockPos(16, 70, 12), Blocks.WHEAT.defaultBlockState(), null));
-        try (var scope = VillageTemplateAdaptation.generation(level, village)) {
+        try (var scope = StructureTemplateGeneration.generation(level, village)) {
             var forward = VillageTemplateAdaptation.blocks(level, strip);
             var reversed = VillageTemplateAdaptation.blocks(level, strip.reversed());
             for (int index = 0; index < forward.size(); index++) {
@@ -123,13 +124,13 @@ public final class VillageTemplateGameTests {
                 helper.assertTrue(forward.get(index).state().getBlock() == forward.getFirst().state().getBlock(),
                         "One source crop draw is shared by the complete cross-chunk strip");
             }
-            try (var nested = VillageTemplateAdaptation.generation(level, other)) {
+            try (var nested = StructureTemplateGeneration.generation(level, other)) {
                 helper.assertTrue(VillageTemplateAdaptation.blocks(level, strip) == strip,
                         "An unrelated nested structure cannot inherit village content adaptation");
             }
             helper.assertTrue(VillageTemplateAdaptation.active(level), "The enclosing village context is restored");
             try {
-                try (var nested = VillageTemplateAdaptation.generation(level, other)) { throw new IllegalStateException("fixture"); }
+                try (var nested = StructureTemplateGeneration.generation(level, other)) { throw new IllegalStateException("fixture"); }
             } catch (IllegalStateException expected) { /* Verify exception-safe generation ownership. */ }
             helper.assertTrue(VillageTemplateAdaptation.active(level), "An exceptional nested exit also restores the village");
         }
@@ -156,7 +157,7 @@ public final class VillageTemplateGameTests {
                         palette.get(block.getInt("state")), block.contains("nbt") ? block.getCompound("nbt") : null));
             }
             var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(ResourceLocation.withDefaultNamespace("village_" + biome));
-            try (var scope = VillageTemplateAdaptation.generation(level, structure)) {
+            try (var scope = StructureTemplateGeneration.generation(level, structure)) {
                 var settings = new StructurePlaceSettings();
                 level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).get(ResourceLocation.withDefaultNamespace("farm_" + biome))
                         .list().forEach(settings::addProcessor);
@@ -190,7 +191,7 @@ public final class VillageTemplateGameTests {
             var nativeOutput = StructureTemplate.processBlockInfos(level, origin, origin, settings, originals, null);
             helper.assertTrue(nativeOutput.stream().anyMatch(info -> info.state().is(Blocks.MELON_STEM) || info.state().is(Blocks.PUMPKIN_STEM)),
                     "The real " + biome + " farm processor actually produces the live stem regression control");
-            try (var scope = VillageTemplateAdaptation.generation(level, village)) {
+            try (var scope = StructureTemplateGeneration.generation(level, village)) {
                 var output = StructureTemplate.processBlockInfos(level, origin, origin, settings, originals, null);
                 for (int index = 0; index < 64; index++) {
                     helper.assertTrue(CubeCropBlight.dead(output.get(index).state()), "A modern random stem substitution cannot escape source dead-field generation");
@@ -215,7 +216,7 @@ public final class VillageTemplateGameTests {
                 new StructureTemplate.StructureBlockInfo(new BlockPos(3, 1, 0), Blocks.PUMPKIN_STEM.defaultBlockState(), null),
                 new StructureTemplate.StructureBlockInfo(new BlockPos(4, 1, 0), Blocks.ATTACHED_PUMPKIN_STEM.defaultBlockState(), null));
         BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
-        try (var scope = VillageTemplateAdaptation.generation(level, village)) {
+        try (var scope = StructureTemplateGeneration.generation(level, village)) {
             var plain = StructureTemplate.processBlockInfos(level, origin, origin, new StructurePlaceSettings(), originals, null);
             var settings = new StructurePlaceSettings().addProcessor(new GravityProcessor(Heightmap.Types.WORLD_SURFACE_WG, 20));
             var projected = StructureTemplate.processBlockInfos(level, origin, origin, settings, originals, null);

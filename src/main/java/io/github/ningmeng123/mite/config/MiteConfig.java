@@ -10,6 +10,7 @@ import io.github.ningmeng123.mite.rules.GrowthFormula;
 import io.github.ningmeng123.mite.rules.MonsterGrowthRules;
 import io.github.ningmeng123.mite.rules.MonsterSpawningSettings;
 import io.github.ningmeng123.mite.rules.ProgressionRules.MeleeReach;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -20,8 +21,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import javax.annotation.Nullable;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.config.ModConfig;
@@ -62,6 +65,9 @@ public final class MiteConfig {
     public static final ModConfigSpec.DoubleValue BETTER_COMBAT_DAMAGE_MULTIPLIER, BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER;
     private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
     public static final ModConfigSpec.BooleanValue UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
+    public static final String DUNGEONS_ARISE_LOOT_PATH = StructureUnlockRules.DUNGEONS_ARISE + ".chest_loot_reduction_percent";
+    private static final int DEFAULT_CHEST_LOOT_REDUCTION = 70;
+    @Nullable public static final ModConfigSpec.IntValue DUNGEONS_ARISE_LOOT_REDUCTION;
     public static final ModConfigSpec.BooleanValue BETTER_COMBAT_MOBS;
     public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION, CLIENT_ASSISTED_PATHFINDING;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_SHADERS;
@@ -79,6 +85,7 @@ public final class MiteConfig {
     private static volatile boolean blockNightVisionShaders;
     private static volatile boolean blockNightVisionResourcePacks;
     private static volatile boolean blockXrayResourcePacks;
+    private static volatile int dungeonsAriseLootReduction = DEFAULT_CHEST_LOOT_REDUCTION;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -239,6 +246,13 @@ public final class MiteConfig {
         UNDERWORLD_TRIALS = builder.translation("mite.config.underworld_trials").comment("Allow new underworld trial dungeons. Existing structures are retained.").define("underworld_trials", true);
         OVERWORLD_TRIALS = builder.translation("mite.config.overworld_trials").comment("Allow new overworld trial chambers. Existing structures are retained.").define("overworld_trials", true);
         builder.pop();
+        if (ModList.get().isLoaded(StructureUnlockRules.DUNGEONS_ARISE)) {
+            builder.translation("mite.config.dungeons_arise").push(StructureUnlockRules.DUNGEONS_ARISE);
+            DUNGEONS_ARISE_LOOT_REDUCTION = builder.translation("mite.config.dungeons_arise.chest_loot_reduction_percent")
+                    .comment("Reduce both item occurrence and quantity in new When Dungeons Arise chest and barrel loot. 0 keeps all loot. 100 removes all loot.")
+                    .defineInRange("chest_loot_reduction_percent", DEFAULT_CHEST_LOOT_REDUCTION, 0, 100);
+            builder.pop();
+        } else DUNGEONS_ARISE_LOOT_REDUCTION = null;
         builder.translation("mite.config.modifier_caps").push("modifier_caps");
         var modifierCaps = new HashMap<String, ModConfigSpec.IntValue>();
         modifierCaps.put("pickaxe_efficiency", builder.translation("mite.config.modifier_caps.pickaxe_efficiency")
@@ -594,6 +608,8 @@ public final class MiteConfig {
     public static boolean betterCombatMobsEnabled() { return effectiveSnapshot().betterCombatMobs(); }
     public static boolean underworldTrialsEnabled() { return effectiveSnapshot().underworldTrials(); }
     public static boolean overworldTrialsEnabled() { return effectiveSnapshot().overworldTrials(); }
+    /** Server loot rolls and world generation workers share one published percentage. */
+    public static int dungeonsAriseLootReductionPercent() { return dungeonsAriseLootReduction; }
 
     public static int enchantmentMaxLevel(String resourceId, int fallback) {
         return Math.min(EnchantmentLevelRules.ceiling(resourceId), effectiveSnapshot().caps().getOrDefault(resourceId, fallback));
@@ -921,6 +937,7 @@ public final class MiteConfig {
         blockNightVisionShaders = value(BLOCK_NIGHT_VISION_SHADERS);
         blockNightVisionResourcePacks = value(BLOCK_NIGHT_VISION_RESOURCE_PACKS);
         blockXrayResourcePacks = value(BLOCK_XRAY_RESOURCE_PACKS);
+        if (DUNGEONS_ARISE_LOOT_REDUCTION != null) dungeonsAriseLootReduction = value(DUNGEONS_ARISE_LOOT_REDUCTION);
         io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments.rulesChanged();
     }
 

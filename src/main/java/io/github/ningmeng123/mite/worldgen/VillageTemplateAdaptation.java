@@ -13,8 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -29,7 +27,6 @@ import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 
@@ -40,24 +37,17 @@ public final class VillageTemplateAdaptation {
             "minecraft:chests/village/village_toolsmith", "minecraft:chests/village/village_weaponsmith");
     private static final Set<String> TEMPLATE_RESIDENTS = Set.of("minecraft:villager", "minecraft:zombie_villager",
             "minecraft:cat", "minecraft:iron_golem");
-    private static final ThreadLocal<WorldGenLevel> GENERATING = new ThreadLocal<>();
 
     private VillageTemplateAdaptation() {}
 
-    @FunctionalInterface public interface Scope extends AutoCloseable { @Override void close(); }
+    public static boolean active(LevelAccessor level) { return currentLevel() == level; }
 
-    public static Scope generation(WorldGenLevel level, Structure structure) {
-        WorldGenLevel previous = GENERATING.get();
-        ResourceLocation id = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(structure);
-        if (level.getLevel().dimension().equals(Level.OVERWORLD) && id != null
-                && id.getNamespace().equals("minecraft") && VILLAGES.contains(id.getPath())) GENERATING.set(level);
-        else GENERATING.remove();
-        return () -> { if (previous == null) GENERATING.remove(); else GENERATING.set(previous); };
+    public static WorldGenLevel currentLevel() {
+        var placement = StructureTemplateGeneration.current();
+        return placement != null && placement.id().getNamespace().equals("minecraft")
+                && VILLAGES.contains(placement.id().getPath()) && placement.level().getLevel().dimension().equals(Level.OVERWORLD)
+                ? placement.level() : null;
     }
-
-    public static boolean active(LevelAccessor level) { return GENERATING.get() == level; }
-
-    public static WorldGenLevel currentLevel() { return GENERATING.get(); }
 
     public static boolean smithLoot(String id) { return SMITH_LOOT.contains(id); }
 
@@ -76,7 +66,7 @@ public final class VillageTemplateAdaptation {
             StructurePlaceSettings settings, List<StructureTemplate.StructureBlockInfo> originals,
             List<StructureTemplate.StructureBlockInfo> processed) {
         if (!active(level)) return processed;
-        Map<Long, List<FieldCell>> crops = deadFields(originals, origin, settings, GENERATING.get().getSeed());
+        Map<Long, List<FieldCell>> crops = deadFields(originals, origin, settings, currentLevel().getSeed());
         List<StructureTemplate.StructureBlockInfo> result = new ArrayList<>(processed.size());
         for (var info : processed) {
             BlockState state = info.state();
