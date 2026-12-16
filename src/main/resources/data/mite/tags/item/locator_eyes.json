@@ -1,0 +1,7 @@
+{
+  "values": [
+    "minecraft:ender_eye",
+    { "id": "modern_ite:nether_ender_eye", "required": false },
+    { "id": "modern_ite:bastion_eye", "required": false }
+  ]
+}

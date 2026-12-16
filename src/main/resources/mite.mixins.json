@@ -406,6 +406,7 @@
     "CursePlayerEquipmentMixin",
     "CurseChestMixin",
     "EndermanAggressionGoalMixin",
+    "LocatorEyeMixin",
     "CurseEquipableMixin",
     "SourcePlayerReachMixin",
     "SourcePlayerBlockReachMixin",
