@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.client.config;
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.config.GameplayConfigExport;
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -126,10 +127,15 @@ public final class MiteSettingsScreen extends Screen {
 
     private List<CategoryEntry> baseEntries(Category category) {
         return switch (category) {
-            case WORLD -> List.of(
-                    entry("mite.config.ore_generation", OreGenerationSettingsScreen::new),
-                    entry("mite.config.structures", "structures", key -> true),
-                    entry("mite.config.gravel_drops", GravelDropSettingsScreen::new));
+            case WORLD -> {
+                var entries = new ArrayList<CategoryEntry>();
+                entries.add(entry("mite.config.ore_generation", OreGenerationSettingsScreen::new));
+                entries.add(entry("mite.config.structures", "structures", key -> true));
+                if (MiteConfigClient.dungeonsAriseSettingsAvailable())
+                    entries.add(entry("mite.config.dungeons_arise", StructureUnlockRules.DUNGEONS_ARISE, key -> true));
+                entries.add(entry("mite.config.gravel_drops", GravelDropSettingsScreen::new));
+                yield entries;
+            }
             case CREATURES -> List.of(
                     entry("mite.config.spawning_rules.button", MonsterSpawningRulesScreen::new),
                     entry("mite.config.monster_spawning", screen -> ConfigSearchIndex.monsterScreen(screen, "")),

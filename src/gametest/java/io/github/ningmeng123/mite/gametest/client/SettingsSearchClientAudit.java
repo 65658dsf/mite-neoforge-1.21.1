@@ -40,6 +40,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -133,6 +134,7 @@ public final class SettingsSearchClientAudit {
         report.addProperty("modern_ite_loaded", ite);
         report.addProperty("legacy_ite_config_factory_present", legacyIte);
         auditCategories(mc, home, ite && !legacyIte);
+        auditDungeonsAriseLoot(mc, home);
         auditBaseCategoryEditors(mc, home);
         auditBaseSearchEditors(mc, home);
         auditMonsterArmorSettings(mc, home);
@@ -210,6 +212,49 @@ public final class SettingsSearchClientAudit {
         report.addProperty("group_navigation_and_layout_at_minimum_and_large_sizes", true);
     }
 
+    private static void auditDungeonsAriseLoot(Minecraft mc, Screen home) throws Exception {
+        boolean installed = ModList.get().isLoaded("dungeons_arise");
+        home.init(mc, 854, 480);
+        press(home, "mite.config.category.world");
+        Screen world = mc.screen;
+        world.init(mc, 854, 480);
+        check(widgets(world).stream().anyMatch(widget -> widget.visible
+                        && widget.getMessage().equals(Component.translatable("mite.config.dungeons_arise"))) == installed,
+                "The world menu shows the dungeon loot page only with When Dungeons Arise");
+        if (installed) {
+            press(world, "mite.config.dungeons_arise");
+            Screen editor = mc.screen;
+            editor.init(mc, 854, 480);
+            rememberSetting(MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION);
+            var slider = lootSlider(editor);
+            slider.onClick(slider.getX() + 4 + (slider.getWidth() - 8) * .45, slider.getY() + 10);
+            check(MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.get() == 45, "The native slider applies a whole percentage");
+            capture(mc, editor, 854, 480, "settings-dungeons-arise-loot-zh-cn");
+            nativeButton(editor, "doneButton").onPress();
+            check(mc.screen == world && Files.readString(configFile).contains("chest_loot_reduction_percent = 45"),
+                    "Done saves the percentage in the common config and returns to the world menu");
+        }
+        world.onClose();
+        search(home).setValue("宝箱战利品削弱");
+        if (installed) {
+            openOnlyResult(home, "mite:" + MiteConfig.DUNGEONS_ARISE_LOOT_PATH);
+            check("45".equals(lootSlider(mc.screen).getMessage().getString()), "Search opens the saved percentage");
+            mc.screen.onClose();
+        } else {
+            check(matches(home).isEmpty(), "There is no loot search result without the mod");
+        }
+        search(home).setValue("");
+        report.addProperty("dungeons_arise_loot_editor_visible", installed);
+    }
+
+    private static AbstractSliderButton lootSlider(Screen editor) {
+        check(editor instanceof SingleConfigValueScreen, "The loot setting uses the native editor");
+        var sliders = nativeControls(editor).stream()
+                .filter(AbstractSliderButton.class::isInstance).map(AbstractSliderButton.class::cast).toList();
+        check(sliders.size() == 1 && sliders.getFirst().active, "Exactly one reduction slider is editable");
+        return sliders.getFirst();
+    }
+
     private static void auditBaseCategoryEditors(Minecraft mc, Screen home) throws Exception {
         home.init(mc, 854, 480);
         int entries = 0;
@@ -282,16 +327,20 @@ public final class SettingsSearchClientAudit {
         report.addProperty("base_native_search_settings_with_editors", entries.size());
     }
 
+    private static List<AbstractWidget> nativeControls(Screen screen) {
+        var options = screen.children().stream().filter(OptionsList.class::isInstance)
+                .map(OptionsList.class::cast).findFirst().orElseThrow();
+        List<?> rows = options.children();
+        return rows.stream().flatMap(row -> ((ContainerEventHandler) row).children().stream())
+                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+    }
+
     private static int auditNativeInputs(Screen screen, String label) throws Exception {
         check(screen instanceof SingleConfigValueScreen, "Native configuration editor opens for " + label);
         var contextField = ConfigurationSectionScreen.class.getDeclaredField("context");
         contextField.setAccessible(true);
         Context context = (Context) contextField.get(screen);
-        var options = screen.children().stream().filter(OptionsList.class::isInstance)
-                .map(OptionsList.class::cast).findFirst().orElseThrow();
-        List<?> rows = options.children();
-        var controls = rows.stream().flatMap(row -> ((ContainerEventHandler) row).children().stream())
-                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+        var controls = nativeControls(screen);
         long toggles = controls.stream().filter(widget -> widget instanceof CycleButton<?> && widget.active).count();
         long textFields = controls.stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
                 .filter(SettingsSearchClientAudit::editable).count();

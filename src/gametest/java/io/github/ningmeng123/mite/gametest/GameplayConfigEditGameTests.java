@@ -11,6 +11,7 @@ import io.github.ningmeng123.mite.compat.bettercombat.BetterCombatPlayerReach;
 import io.github.ningmeng123.mite.config.GameplayConfigEdits;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.config.MonsterArmorSettings;
+import io.github.ningmeng123.mite.loot.DungeonsAriseLoot;
 import io.github.ningmeng123.mite.network.GameplayConfigEditPayload;
 import io.github.ningmeng123.mite.network.GameplayConfigEditResultPayload;
 import io.github.ningmeng123.mite.network.GameplayConfigPayload;
@@ -39,8 +40,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.fml.loading.FMLPaths;
@@ -54,6 +57,54 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class GameplayConfigEditGameTests {
     private static final Gson GSON = new Gson();
     private GameplayConfigEditGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void dungeonsAriseLootSettingRequiresTheModAndControlsNewRolls(GameTestHelper helper) throws Exception {
+        String path = MiteConfig.DUNGEONS_ARISE_LOOT_PATH;
+        boolean installed = ModList.get().isLoaded("dungeons_arise");
+        helper.assertValueEqual(MiteConfig.SPEC.getSpec().contains(path), installed, "The local editor requires the mod");
+        helper.assertValueEqual(GameplayConfigEdits.gameplayValues().containsKey(path), installed, "The server editor requires the mod");
+        try (var settings = new Settings(); var operator = new Operator(helper)) {
+            String edit = GSON.toJson(Map.of(path, 50));
+            helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", edit) != null, "Non-operators cannot change loot");
+            operator.permission(2);
+            if (!installed) {
+                helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", edit) != null, "Absent mod rejects edits even for operators");
+                helper.succeed();
+                return;
+            }
+            helper.assertValueEqual(MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.getDefault(), 70, "Default reduction");
+            for (Number invalid : List.<Number>of(-1, 101, 12.5)) {
+                helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(path, invalid))) != null,
+                        "Only whole percentages between 0 and 100 are valid");
+            }
+            for (int reduction : List.of(0, 50, 100)) {
+                helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(path, reduction))) == null,
+                        "An operator can change the percentage");
+                var saved = new TomlParser().parse(Files.readString(configPath()));
+                helper.assertValueEqual(saved.getInt(path), reduction, "The percentage persists in the common configuration");
+                var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+                try {
+                    GameplayConfigPayload.CODEC.encode(bytes, new GameplayConfigPayload(MiteConfig.localSnapshot(),
+                            GameplayConfigEdits.gameplayValues(), Map.of()));
+                    var received = GameplayConfigPayload.CODEC.decode(bytes).gameplayValues();
+                    helper.assertValueEqual(((Number)received.get(path)).intValue(), reduction, "Clients receive the active value");
+                } finally { bytes.release(); }
+                var random = RandomSource.create(196L);
+                int hits = 0;
+                for (int i = 0; i < 1000; i++) {
+                    var stack = new ItemStack(Items.IRON_INGOT, 10);
+                    DungeonsAriseLoot.reduce(List.of(stack), random);
+                    if (stack.isEmpty()) continue;
+                    hits++;
+                    helper.assertValueEqual(stack.getCount(), (100 - reduction) / 10, "Quantity follows the saved percentage immediately");
+                }
+                helper.assertTrue(reduction == 50 ? hits > 450 && hits < 550 : hits == (100 - reduction) * 10,
+                        "Occurrence follows the same percentage, including both endpoints");
+            }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void modifierCapsControlRollsAndEffectsWithoutErasingSavedRanks(GameTestHelper helper) throws Exception {

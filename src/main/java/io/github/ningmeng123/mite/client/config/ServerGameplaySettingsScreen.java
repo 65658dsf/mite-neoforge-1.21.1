@@ -57,7 +57,8 @@ public final class ServerGameplaySettingsScreen extends Screen {
         super(title);
         this.parent = parent;
         values = new HashMap<>(MiteConfigClient.gameplayValues());
-        values.keySet().removeIf(include.negate());
+        // A server can advertise settings for optional mods the client does not have.
+        values.keySet().removeIf(path -> !include.test(path) || !MiteConfig.SPEC.getSpec().contains(path));
         paths = values.keySet().stream().sorted().toList();
     }
 

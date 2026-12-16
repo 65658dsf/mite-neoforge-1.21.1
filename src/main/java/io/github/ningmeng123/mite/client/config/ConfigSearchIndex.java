@@ -8,6 +8,7 @@ import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.config.MonsterSpawnCatalog;
 import io.github.ningmeng123.mite.rules.R196OreRules;
 import io.github.ningmeng123.mite.rules.R196OreRules.Dimension;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules;
 import io.github.ningmeng123.mite.worldgen.R196OreFeature;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -88,6 +89,8 @@ public final class ConfigSearchIndex {
                             || target.equals(List.of("monsters", "armor_dates_migrated"))
                             || target.equals(List.of("combat", "better_combat_balance_migrated"))) continue;
                     if (target.getFirst().equals("gravel_drops")) continue;
+                    if (target.getFirst().equals(StructureUnlockRules.DUNGEONS_ARISE)
+                            && !MiteConfigClient.dungeonsAriseSettingsAvailable()) continue;
                     Dimension dimension = oreDimension(target.getFirst());
                     if (dimension != null && (dimension == Dimension.NETHER && available && !MiteConfigClient.netherOreSettingsAvailable()
                             || R196OreFeature.generationBlock(oreKind(target)) == Blocks.AIR)) continue;

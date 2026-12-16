@@ -199,6 +199,8 @@ public final class GameplayConfigEdits {
         MiteConfig.MODIFIER_CAPS.forEach((key, setting) -> values.put("modifier_caps." + key, setting));
         values.put("structures.underworld_trials", MiteConfig.UNDERWORLD_TRIALS);
         values.put("structures.overworld_trials", MiteConfig.OVERWORLD_TRIALS);
+        if (MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION != null)
+            values.put(MiteConfig.DUNGEONS_ARISE_LOOT_PATH, MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION);
         values.put(MiteConfig.BLOCK_NIGHT_VISION_SHADERS_PATH, MiteConfig.BLOCK_NIGHT_VISION_SHADERS);
         values.put(MiteConfig.BLOCK_NIGHT_VISION_RESOURCE_PACKS_PATH, MiteConfig.BLOCK_NIGHT_VISION_RESOURCE_PACKS);
         values.put(MiteConfig.BLOCK_XRAY_RESOURCE_PACKS_PATH, MiteConfig.BLOCK_XRAY_RESOURCE_PACKS);

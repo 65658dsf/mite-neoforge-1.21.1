@@ -54,6 +54,10 @@ public final class MiteConfigClient {
         return snapshot != MiteConfig.localSnapshot() && !snapshot.netherOres().isEmpty();
     }
     public static Map<String, Object> gameplayValues() { return gameplayValues; }
+    static boolean dungeonsAriseSettingsAvailable() {
+        return MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION != null
+                && (!remoteServer() || gameplayValues.containsKey(MiteConfig.DUNGEONS_ARISE_LOOT_PATH));
+    }
     public static boolean blockNightVisionShaders() {
         return blockPack(MiteConfig.BLOCK_NIGHT_VISION_SHADERS_PATH, MiteConfig.blockNightVisionShaders());
     }
