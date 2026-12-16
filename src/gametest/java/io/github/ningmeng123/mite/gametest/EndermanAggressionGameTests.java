@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.curse.PlayerCurses;
 import io.github.ningmeng123.mite.curse.R196Curse;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.SourceEndermanAggression;
 import io.github.ningmeng123.mite.entity.SourceEndermanAggression.Decision;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -52,6 +53,19 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class EndermanAggressionGameTests {
     private static final AtomicInteger IDS = new AtomicInteger();
     private EndermanAggressionGameTests() {}
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void proximityAndDistantPursuitCannotBypassProvocation(GameTestHelper h) {
+        run(h, f -> {
+            h.assertTrue(f.enderman.hasLineOfSight(f.player) && !f.goal.canUse(), "Visible player facing away is neutral");
+            f.enderman.tickCount = Math.floorMod(-f.enderman.getId(), 10);
+            HostileAiRange.acquireInCube(f.enderman);
+            h.assertTrue(f.enderman.getTarget() == null, "Nearby acquisition cannot skip the provocation check");
+            f.player.moveTo(f.player.getX() + 30, f.player.getY(), f.player.getZ());
+            h.assertFalse(HostileAiRange.inside(f.enderman, f.player), "Player is outside the active cube");
+            h.assertFalse(HostileAiRange.sleeping(f.enderman), "Distant AI cannot replace the Enderman's own targeting goal");
+        });
+    }
 
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void sourceDecisionOrderStopsAfterCurseHeldInventoryOrNativeReason(GameTestHelper h) {

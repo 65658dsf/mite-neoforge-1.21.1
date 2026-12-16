@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 
@@ -22,6 +23,12 @@ public final class HostileAiRange {
     static boolean hostile(Mob mob) {
         if (mob instanceof AbstractHorse && !(mob instanceof Enemy) || mob.getType() == EntityType.BAT) return false;
         return mob instanceof Enemy || MonsterHunting.monster(mob);
+    }
+
+    // Only the Enderman's own goal may decide whether a visible player has provoked it.
+    // Keep that goal active at range as well, including its warning and anger timers.
+    private static boolean usesGenericPursuit(Mob mob) {
+        return !(mob instanceof EnderMan) && hostile(mob);
     }
 
     public static boolean inside(Mob mob, Player player) {
@@ -36,7 +43,7 @@ public final class HostileAiRange {
     /** Supplement short native senses at the vertical faces and corners; a visible eligible player is required. */
     public static void acquireInCube(Mob mob) {
         if (!(mob.level() instanceof ServerLevel level) || (mob.tickCount + mob.getId()) % 10 != 0
-                || mob.getTarget() != null || !hostile(mob) || mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                || mob.getTarget() != null || !usesGenericPursuit(mob) || mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
                 || pursuedPlayer(mob) != null) return;
         Player nearest = null;
         double best = Double.POSITIVE_INFINITY;
@@ -54,7 +61,7 @@ public final class HostileAiRange {
 
     /** True when ordinary goals are paused and only distant pursuit should run. */
     public static boolean sleeping(Mob mob) {
-        if (!(mob.level() instanceof ServerLevel level) || !hostile(mob)) return false;
+        if (!(mob.level() instanceof ServerLevel level) || !usesGenericPursuit(mob)) return false;
         Player target = playerOf(mob, mob.getTarget());
         if (target != null && inside(mob, target)) return false;
         for (Player player : level.players()) {
