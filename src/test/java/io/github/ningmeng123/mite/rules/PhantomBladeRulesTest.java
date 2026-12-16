@@ -35,4 +35,21 @@ final class PhantomBladeRulesTest {
         }
         assertEquals(PhantomBladeRules.profile("copper").rank(),PhantomBladeRules.profile("silver").rank());
     }
+
+    @Test void swiftStrikeAddsFivePercentOfBaseAttackRatePerLevel() {
+        for (var base : PhantomBladeRules.profiles()) {
+            assertSame(base, base.withSwiftStrike(0));
+            int previous = base.intervalTicks();
+            for (int level = 1; level <= 5; level++) {
+                var faster = base.withSwiftStrike(level);
+                assertEquals(Math.round(base.intervalTicks() / (1D + .05D * level)), faster.intervalTicks());
+                assertTrue(faster.intervalTicks() <= previous);
+                assertEquals(base.damage(), faster.damage());
+                assertEquals(base.targetRange(), faster.targetRange());
+                previous = faster.intervalTicks();
+            }
+            assertTrue(base.withSwiftStrike(255).intervalTicks() >= 1);
+        }
+        assertEquals(48, PhantomBladeRules.profile("copper").withSwiftStrike(5).intervalTicks());
+    }
 }

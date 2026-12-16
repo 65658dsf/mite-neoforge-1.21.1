@@ -1,10 +1,12 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.phantom.PhantomBladeProjectile;
 import io.github.ningmeng123.mite.progression.EnchantmentSources;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.functions.EnchantedCountIncreaseFunction;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -25,9 +27,15 @@ public abstract class GearEnchantedCountMixin {
     @Inject(method = "run", at = @At("HEAD"), cancellable = true)
     private void mite$addLootingContributions(ItemStack stack, LootContext context, CallbackInfoReturnable<ItemStack> cir) {
         if (EnchantmentSources.mode() != EnchantmentSources.Mode.COMBINED
-                || !(context.getParamOrNull(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity attacker)
-                || !EnchantmentSources.hasAffixes(attacker)) return;
-        var levels = EnchantmentSources.highestLevels(attacker, enchantment);
+                || !(context.getParamOrNull(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity attacker)) return;
+        EnchantmentSources.Levels levels;
+        if (enchantment.is(Enchantments.LOOTING) && context.getParamOrNull(LootContextParams.DIRECT_ATTACKING_ENTITY)
+                instanceof PhantomBladeProjectile blade) {
+            levels = EnchantmentSources.levels(blade.getWeaponItem(), enchantment);
+        } else {
+            if (!EnchantmentSources.hasAffixes(attacker)) return;
+            levels = EnchantmentSources.highestLevels(attacker, enchantment);
+        }
         int extra = (int)Math.round(EnchantmentSources.number(levels, level -> level * value.getFloat(context)));
         stack.grow(extra);
         if (limit > 0) stack.limitSize(limit);

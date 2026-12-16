@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.entity;
 
+import io.github.ningmeng123.mite.phantom.PhantomBladeProjectile;
 import io.github.ningmeng123.mite.rules.R196VanillaMobRules;
 import java.util.List;
 import java.util.Optional;
@@ -78,18 +79,22 @@ public final class SourceVanillaMobLoot {
     public static void setFeathers(Mob mob,int feathers) { initialize(mob); var s=mob.getPersistentData().getCompound(STATE); s.putInt("feathers",Math.clamp(feathers,0,s.getInt("maximum_feathers"))); mob.getPersistentData().put(STATE,s); }
     public static int webStock(Mob mob) { initialize(mob); return mob.getPersistentData().getCompound(STATE).getInt("webs"); }
     public static void setWebStock(Mob mob,int count) { initialize(mob); var s=mob.getPersistentData().getCompound(STATE); s.putInt("webs",Math.clamp(count,0,3)); mob.getPersistentData().put(STATE,s); }
+    public static ItemStack lootWeapon(LivingEntity attacker, DamageSource source) {
+        return source != null && source.getDirectEntity() instanceof PhantomBladeProjectile blade
+                ? blade.getWeaponItem() : attacker.getMainHandItem();
+    }
     public static int looting(Mob mob,DamageSource source) { return enchantment(mob,source,Enchantments.LOOTING.location()); }
     public static int butchering(Mob mob,DamageSource source) { return enchantment(mob,source,ResourceLocation.fromNamespaceAndPath("mite","butchering")); }
     private static int enchantment(Mob mob,DamageSource source,ResourceLocation id) {
         if (!(source.getEntity() instanceof LivingEntity attacker)) return 0;
         var holder=mob.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(id);
         return holder.map(value -> io.github.ningmeng123.mite.progression.EnchantmentSources
-                .levels(attacker.getMainHandItem(), value).totalLevel()).orElse(0);
+                .levels(lootWeapon(attacker, source), value).totalLevel()).orElse(0);
     }
     /** Spider-eye Butchering is a nonlinear probability, unlike its linear extra-meat count. */
     private static boolean spiderEye(Mob mob, DamageSource source) {
         var pair = source.getEntity() instanceof LivingEntity attacker
-                ? io.github.ningmeng123.mite.enchantment.R196Enchantments.sources(attacker.getMainHandItem(), mob.level(), "butchering")
+                ? io.github.ningmeng123.mite.enchantment.R196Enchantments.sources(lootWeapon(attacker, source), mob.level(), "butchering")
                 : new io.github.ningmeng123.mite.progression.EnchantmentSources.Levels(0, 0);
         if (pair.affix() == 0) return mob.getRandom().nextInt(3) == 0 || mob.getRandom().nextInt(1 + pair.normal()) > 0;
         double chance = 1D / 3D + 2D / 3D * ((double)pair.normal() / (pair.normal() + 1D)

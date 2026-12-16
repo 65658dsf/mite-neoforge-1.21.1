@@ -1,5 +1,7 @@
 package io.github.ningmeng123.mite.loot;
 
+import io.github.ningmeng123.mite.enchantment.R196Enchantments;
+import io.github.ningmeng123.mite.entity.SourceVanillaMobLoot;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
@@ -32,7 +34,9 @@ public final class SkeletonArrowLootModifier extends LootModifier {
                 || !TABLE.equals(context.getQueriedLootTableId())) return loot;
         loot.removeIf(stack -> stack.is(Items.BONE) || MiteRangedItems.arrowMaterial(stack) == Material.FLINT);
         var attacker = context.getParamOrNull(LootContextParams.ATTACKING_ENTITY);
-        int looting = attacker instanceof LivingEntity living ? io.github.ningmeng123.mite.enchantment.R196Enchantments.level(living.getMainHandItem(), living.level(), "minecraft:looting") : 0;
+        int looting = attacker instanceof LivingEntity living ? R196Enchantments.level(
+                SourceVanillaMobLoot.lootWeapon(living, context.getParamOrNull(LootContextParams.DAMAGE_SOURCE)),
+                living.level(), "minecraft:looting") : 0;
         boolean recentlyHit = context.hasParam(LootContextParams.LAST_DAMAGE_PLAYER);
         var random = skeleton.getRandom();
         int arrows = random.nextInt(2 + Math.max(looting, 0));

@@ -52,7 +52,7 @@ public final class SourceEnchantmentCombat {
     /** Called at the actual native hurt invocation, not at the earlier cancellable attack event. */
     public static boolean melee(LivingEntity attacker, Entity target, DamageSource source, float damage, BooleanSupplier nativeDamage) {
         if (attacker.level().isClientSide || !(target instanceof LivingEntity living)) return nativeDamage.getAsBoolean();
-        if (attacker instanceof Player && damage > 0F) disarm(attacker, living);
+        if (attacker instanceof Player && damage > 0F) tryDisarm(attacker, living, attacker.getMainHandItem());
         HarmSnapshot before = new HarmSnapshot(living);
         boolean affected = nativeDamage.getAsBoolean();
         if (!before.negativelyAffected(living)) return affected;
@@ -62,14 +62,26 @@ public final class SourceEnchantmentCombat {
         if(affected&&attacker instanceof Player player&&living instanceof Player defender
                 &&(defender.getHealth()<before.health||defender.getAbsorptionAmount()<before.absorption))disarmPlayer(player,defender);
         if (!(attacker instanceof Player)) thorns(attacker, living);
-        var stun = R196Enchantments.sources(attacker.getMainHandItem(), attacker.level(), "stun");
+        offensiveEffects(attacker, living, attacker.getMainHandItem(),
+                attacker instanceof Player ? damage : Math.max(0F, before.health - living.getHealth()));
+        if (attacker instanceof Player) thorns(attacker, living);
+        return affected;
+    }
+
+    /** The player may be holding an unrelated item when a hotbar blade hits. */
+    public static void bladeHit(Player attacker, LivingEntity living, ItemStack blade, float damage) {
+        if (living.isAlive()) tryDisarm(attacker, living, blade);
+        offensiveEffects(attacker, living, blade, damage);
+    }
+
+    private static void offensiveEffects(LivingEntity attacker, LivingEntity living, ItemStack weapon, float basis) {
+        var stun = R196Enchantments.sources(weapon, attacker.level(), "stun");
         if (EnchantmentSources.present(stun) && attacker.getRandom().nextDouble()
                 < EnchantmentSources.probability(stun, value -> value / 10D))
             living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                     (int)EnchantmentSources.number(stun, EnchantmentCombatRules::stunTicks),
                     (int)EnchantmentSources.number(stun, EnchantmentCombatRules::stunAmplifier)), attacker);
-        var vampiric = R196Enchantments.sources(attacker.getMainHandItem(), attacker.level(), "vampiric");
-        float basis = attacker instanceof Player ? damage : Math.max(0F, before.health - living.getHealth());
+        var vampiric = R196Enchantments.sources(weapon, attacker.level(), "vampiric");
         int healed = 0;
         if (EnchantmentSources.present(vampiric) && basis > 0F && biological(living)) {
             double procRoll = attacker.getRandom().nextDouble(), healRoll = attacker.getRandom().nextDouble();
@@ -88,8 +100,6 @@ public final class SourceEnchantmentCombat {
                 level.sendParticles(ParticleTypes.HEART, attacker.getX(), attacker.getY() + attacker.getBbHeight() * .6D,
                         attacker.getZ(), 2, .2D, .2D, .2D, .01D);
         }
-        if (attacker instanceof Player) thorns(attacker, living);
-        return affected;
     }
 
     public static boolean biological(LivingEntity target) {
@@ -98,11 +108,17 @@ public final class SourceEnchantmentCombat {
                 && !(target instanceof EnderMan) && !(target instanceof MagmaCube);
     }
 
-    private static void disarm(LivingEntity attacker, LivingEntity target) {
+    private static void tryDisarm(LivingEntity attacker, LivingEntity target, ItemStack weapon) {
         if (!(target instanceof Mob mob) || mob.getMainHandItem().isEmpty()) return;
-        var sources = R196Enchantments.sources(attacker.getMainHandItem(), attacker.level(), "disarming");
+        var sources = R196Enchantments.sources(weapon, attacker.level(), "disarming");
         if (!EnchantmentSources.present(sources) || attacker.getRandom().nextFloat()
                 >= EnchantmentSources.probability(sources, value -> value / 5F)) return;
+        disarm(attacker, target);
+    }
+
+    /** Both melee and flying blades go through Modern ITE's existing immunity hook. */
+    private static void disarm(LivingEntity attacker, LivingEntity target) {
+        if (!(target instanceof Mob mob)) return;
         ItemStack item = mob.getMainHandItem();
         float chance = ((SourceMobDropChanceAccess)mob).mite$equipmentDropChance(EquipmentSlot.MAINHAND);
         if (MobEquipmentDrops.canDrop(mob, chance, item)) mob.spawnAtLocation(item.copy(), mob.getBbHeight() / 2F);

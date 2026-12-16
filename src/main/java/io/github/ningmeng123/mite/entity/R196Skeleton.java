@@ -334,7 +334,7 @@ public final class R196Skeleton extends AbstractSkeleton implements R196Mob, Pla
         R196MobEquipment.dropEquipment(this, source, recentlyHit, massiveFall, isLongdead(), this::getEquipmentDropChance);
     }
     private void dropSourceMaterials(ServerLevel level, DamageSource source, boolean recentlyHit) {
-        int looting = source.getEntity() instanceof LivingEntity living ? io.github.ningmeng123.mite.enchantment.R196Enchantments.level(living.getMainHandItem(), living.level(), "minecraft:looting") : 0;
+        int looting = SourceVanillaMobLoot.looting(this, source);
         int count;
         if (skeletonType() == 1) {
             count = random.nextInt(3 + looting) - 1;

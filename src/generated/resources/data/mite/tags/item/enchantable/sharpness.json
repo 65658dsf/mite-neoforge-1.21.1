@@ -41,6 +41,15 @@
     "mite:vibranium_knife",
     "mite:vibranium_sword",
     "mite:vibranium_battle_axe",
+    "mite:rusted_iron_phantom_blade",
+    "mite:gold_phantom_blade",
+    "mite:copper_phantom_blade",
+    "mite:silver_phantom_blade",
+    "mite:iron_phantom_blade",
+    "mite:ancient_metal_phantom_blade",
+    "mite:mithril_phantom_blade",
+    "mite:adamantium_phantom_blade",
+    "mite:vibranium_phantom_blade",
     {
       "id": "#mite:simplyswords/enchantable/sharpness",
       "required": false

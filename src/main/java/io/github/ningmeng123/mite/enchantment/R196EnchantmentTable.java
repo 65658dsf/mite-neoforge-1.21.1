@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.enchantment;
 
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.registry.MiteFunctionalBlocks;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
@@ -35,7 +36,9 @@ public final class R196EnchantmentTable {
     private R196EnchantmentTable() {}
 
     public static boolean isSourceEquipment(ItemStack stack) {
-        if (stack.isEmpty() || !stack.isDamageableItem()) return false;
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof PhantomBladeItem) return true;
+        if (!stack.isDamageableItem()) return false;
         var item = stack.getItem();
         if (item instanceof CrossbowItem || item instanceof TridentItem || item instanceof MaceItem
                 || item instanceof ShieldItem && io.github.ningmeng123.mite.registry.MiteShields.definition(stack) == null
@@ -115,6 +118,7 @@ public final class R196EnchantmentTable {
 
     /** Only actual vibranium equipment receives ITE's extra two bookshelf layers. */
     public static boolean vibranium(ItemStack stack) {
+        if (stack.getItem() instanceof PhantomBladeItem blade) return blade.material().equals("vibranium");
         var tool = io.github.ningmeng123.mite.registry.MiteTools.definition(stack);
         if (tool != null) return tool.material().equals("vibranium");
         var armor = MiteArmorContent.definition(stack.getItem());

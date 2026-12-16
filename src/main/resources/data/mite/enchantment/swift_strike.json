@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.mite.swift_strike"
+  },
+  "supported_items": "#mite:phantom_blades",
+  "weight": 100,
+  "max_level": 5,
+  "min_cost": {
+    "base": 1,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 51,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {}
+}

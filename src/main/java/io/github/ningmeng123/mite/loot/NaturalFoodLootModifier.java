@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.loot;
 
+import io.github.ningmeng123.mite.entity.SourceVanillaMobLoot;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.ningmeng123.mite.registry.MiteFoodPlants;
@@ -95,7 +96,8 @@ public final class NaturalFoodLootModifier extends LootModifier {
                 && EntityType.ZOMBIE_VILLAGER.getDefaultLootTable().location().equals(context.getQueriedLootTableId())) {
             var damage = context.getParamOrNull(LootContextParams.DAMAGE_SOURCE);
             var attacker = context.getParamOrNull(LootContextParams.ATTACKING_ENTITY);
-            int looting = attacker instanceof Player player ? enchantment(context, player.getMainHandItem(), Enchantments.LOOTING) : 0;
+            int looting = attacker instanceof Player player
+                    ? enchantment(context, SourceVanillaMobLoot.lootWeapon(player, damage), Enchantments.LOOTING) : 0;
             if ((damage == null || !damage.is(DamageTypeTags.IS_FALL)) && context.getRandom().nextInt(50) < 5 + looting * 2
                     && context.getRandom().nextInt(6) == 0) loot.add(new ItemStack(MiteFoods.get("onion")));
         }

@@ -287,6 +287,11 @@
       "descriptionJson": "{\"translate\":\"enchantment.mite.stun\"}"
     },
     {
+      "id": "mite:swift_strike",
+      "defaultMaxLevel": 5,
+      "descriptionJson": "{\"translate\":\"enchantment.mite.swift_strike\"}"
+    },
+    {
       "id": "mite:tree_felling",
       "defaultMaxLevel": 5,
       "descriptionJson": "{\"translate\":\"enchantment.mite.tree_felling\"}"

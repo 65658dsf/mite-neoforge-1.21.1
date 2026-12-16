@@ -8,6 +8,8 @@ import io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog.Definition;
 import io.github.ningmeng123.mite.item.RemovedDiamondEquipment;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
+import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +46,7 @@ public final class EnchantmentAssetsProvider implements DataProvider {
     public CompletableFuture<?> run(CachedOutput cache) {
         List<CompletableFuture<?>> work = new ArrayList<>();
         JsonArray all = new JsonArray(), added = new JsonArray();
+        added.add("mite:lunge");
         for (Definition definition : R196EnchantmentCatalog.definitions()) {
             ResourceLocation location = ResourceLocation.parse(definition.resourceId());
             boolean vanilla = location.getNamespace().equals("minecraft");
@@ -106,7 +109,10 @@ public final class EnchantmentAssetsProvider implements DataProvider {
         });
         agriculture.add(optionalTag("mite:simplyswords/enchantable/harvesting"));
         save(cache, work, "data/mite/tags/item/agricultural_tools.json", tag(false, agriculture));
-        added.add("mite:lunge");
+        JsonArray blades = new JsonArray();
+        MitePhantomBlades.BLADES.values().forEach(item -> blades.add(item.getId().toString()));
+        save(cache, work, "data/mite/tags/item/phantom_blades.json", tag(false, blades));
+        added.add(PhantomBladeItem.SWIFT_STRIKE.location().toString());
         for (String id : List.of("in_enchanting_table", "tradeable", "on_random_loot", "non_treasure"))
             save(cache, work, "data/minecraft/tags/enchantment/" + id + ".json", tag(false, added));
         return CompletableFuture.allOf(work.toArray(CompletableFuture[]::new));

@@ -1,6 +1,11 @@
 package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.github.ningmeng123.mite.enchantment.R196BookAnvil;
+import io.github.ningmeng123.mite.enchantment.R196EnchantmentTable;
+import io.github.ningmeng123.mite.enchantment.VanillaTableEnchanting;
+import io.github.ningmeng123.mite.entity.SourceVanillaMobLoot;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.phantom.PhantomBladeProjectile;
 import io.github.ningmeng123.mite.phantom.PhantomBladeSwarm;
 import io.github.ningmeng123.mite.phantom.PhantomBladeState;
@@ -14,6 +19,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -23,6 +30,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
@@ -31,6 +39,9 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -51,6 +62,108 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 @GameTestHolder("mite_phantom")
 @PrefixGameTestTemplate(false)
 public final class PhantomBladeGameTests {
+    @GameTest(template = "empty")
+    public static void everyCoreTakesSwordEnchantmentsAndSwiftStrikeWithoutDurability(GameTestHelper h) {
+        var registry = h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        var swiftStrike = registry.getHolderOrThrow(PhantomBladeItem.SWIFT_STRIKE);
+        var efficiency = registry.getHolderOrThrow(Enchantments.EFFICIENCY);
+        var sharpness = registry.getHolderOrThrow(Enchantments.SHARPNESS);
+        var pick = new ItemStack(Items.IRON_PICKAXE);
+        h.assertTrue(swiftStrike.is(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE)
+                && !pick.supportsEnchantment(swiftStrike) && pick.supportsEnchantment(efficiency),
+                "Swift Strike is in the table pool and does not replace pickaxe Efficiency");
+        var stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        stored.set(swiftStrike, 3);
+        var speedBook = new ItemStack(Items.ENCHANTED_BOOK);
+        speedBook.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+        stored.set(sharpness, 2);
+        var book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+        for (String material : MitePhantomBlades.BLADES.keySet()) {
+            var blade = new ItemStack(MitePhantomBlades.get(material));
+            var sword = new ItemStack(MitePhantomBlades.sword(material));
+            h.assertTrue(blade.isEnchantable() && R196EnchantmentTable.enchantable(blade)
+                    && !blade.has(DataComponents.MAX_DAMAGE), material + " is enchantable without durability");
+            registry.holders().forEach(holder -> {
+                boolean wear = holder.is(Enchantments.UNBREAKING) || holder.is(Enchantments.MENDING);
+                boolean expected = holder.is(PhantomBladeItem.SWIFT_STRIKE) || !wear && VanillaTableEnchanting.primaryItem(sword, holder);
+                h.assertTrue(VanillaTableEnchanting.primaryItem(blade, holder) == expected,
+                        material + " has the sword table targets for " + holder.key().location());
+                if (wear) h.assertFalse(R196BookAnvil.supportsBook(holder, blade), "No durability books");
+            });
+            h.assertTrue(!blade.supportsEnchantment(efficiency) && !R196BookAnvil.supportsBook(efficiency, blade)
+                    && !sword.supportsEnchantment(swiftStrike), "Tool Efficiency and blade speed are separate");
+            h.assertFalse(VanillaTableEnchanting.select(blade, 30, RandomSource.create(196), List.of(swiftStrike)).isEmpty(),
+                    material + " can roll Swift Strike directly at the table");
+            var speedPlan = R196BookAnvil.plan(blade, speedBook);
+            h.assertTrue(speedPlan != null && speedPlan.output().getTagEnchantments().getLevel(swiftStrike) == 3,
+                    "A standalone Swift Strike book works on a fresh blade");
+            var plan = R196BookAnvil.plan(blade, book);
+            h.assertTrue(plan != null && plan.output().getTagEnchantments().getLevel(sharpness) == 2
+                    && plan.output().getTagEnchantments().getLevel(swiftStrike) == 3
+                    && !plan.output().isDamageableItem(), material + " accepts both enchantments in an anvil");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sweepingBladeHitsAdjacentEnemiesAndSparesPassiveMobs(GameTestHelper h) {
+        Fixture f = new Fixture(h);
+        var first = f.enemy(6, 3, 4);
+        var second = f.enemy(7, 3, 5);
+        var cow = f.mob(EntityType.COW, 7, 3, 3);
+        // Both bystanders are behind the primary hit, inside the sweep but clear of every launch angle.
+        second.setPos(first.position().add(.7D, 0D, 1D));
+        cow.setPos(first.position().add(.7D, 0D, -1D));
+        float health = cow.getHealth();
+        f.core("iron", 4);
+        h.assertTrue(PhantomBladeSystem.validTarget(f.player, second)
+                && f.player.hasLineOfSight(second), "The second hostile is in range and visible");
+        var registry = h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        f.player.getInventory().getItem(4).enchant(registry.getHolderOrThrow(Enchantments.SWEEPING_EDGE), 2);
+        PhantomBladeSystem.refresh(f.player);
+        f.damageListener(event -> {
+            if (f.hits != 1) return;
+            h.startSequence().thenExecuteAfter(1, () -> {
+                h.assertTrue(first.getHealth() < first.getMaxHealth() && second.getHealth() < second.getMaxHealth(),
+                        "Sweeping Edge works even when the blade is in an unselected slot");
+                h.assertTrue(f.hits == 2 && cow.getHealth() == health, "Only hostile targets take sweep damage");
+                h.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void hotbarEnchantmentsFollowTheOutgoingBladeThroughImpact(GameTestHelper h) {
+        Fixture f = new Fixture(h);
+        var target = f.enemy(7, 3, 4);
+        target.setPos(f.player.position().add(2.9D, 0D, 0D));
+        f.core("copper", 3);
+        var core = f.player.getInventory().getItem(3);
+        var registry = h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        core.enchant(registry.getHolderOrThrow(PhantomBladeItem.SWIFT_STRIKE), 5);
+        core.enchant(registry.getHolderOrThrow(Enchantments.SHARPNESS), 2);
+        core.enchant(registry.getHolderOrThrow(Enchantments.FIRE_ASPECT), 1);
+        core.enchant(registry.getHolderOrThrow(Enchantments.LOOTING), 2);
+        PhantomBladeSystem.refresh(f.player);
+        var profile = PhantomBladeSystem.selected(f.player);
+        h.assertValueEqual(profile.intervalTicks(), 48, "Swift Strike V increases the base attack rate by 25 percent");
+        h.assertValueEqual(PhantomBladeState.current(f.player, profile).nextAttack(), PhantomBladeState.now(f.player) + 48,
+                "Swift Strike shortens the initial cooldown");
+        f.onLaunch = sword -> f.core("copper", 3);
+        f.damageListener(event -> {
+            close(h, event.getAmount(), 2.5D, "Sharpness comes from the launched blade");
+            h.assertValueEqual(SourceVanillaMobLoot.looting(target, event.getSource()), 2, "Looting uses the same blade");
+            long impact = PhantomBladeState.now(f.player);
+            h.startSequence().thenExecuteAfter(1, () -> {
+                h.assertTrue(target.isOnFire(), "Fire Aspect applies on impact");
+                h.assertValueEqual(PhantomBladeState.current(f.player, profile).nextAttack(), impact + 48,
+                        "Replacing the core in flight does not change this attack's cooldown");
+                h.succeed();
+            });
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 30)
     public static void onlyTheStrongestHotbarCoreOwnsExactlyOneSword(GameTestHelper h) {
         Fixture f = new Fixture(h);

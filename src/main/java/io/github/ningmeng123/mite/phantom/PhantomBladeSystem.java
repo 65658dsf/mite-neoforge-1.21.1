@@ -31,15 +31,23 @@ public final class PhantomBladeSystem {
 
     private PhantomBladeSystem() {}
 
-    @Nullable public static PhantomBladeRules.Profile selected(ServerPlayer player) {
-        PhantomBladeRules.Profile strongest = null;
+    static ItemStack selectedStack(ServerPlayer player) {
+        ItemStack selected = ItemStack.EMPTY;
+        int rank = -1;
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             ItemStack stack = player.getInventory().items.get(slot);
             if (stack.isEmpty() || !(stack.getItem() instanceof PhantomBladeItem item)) continue;
-            var profile = PhantomBladeRules.profile(item.material());
-            if (profile != null && (strongest == null || profile.rank() > strongest.rank())) strongest = profile;
+            if (item.baseProfile().rank() > rank) {
+                selected = stack;
+                rank = item.baseProfile().rank();
+            }
         }
-        return strongest;
+        return selected;
+    }
+
+    @Nullable public static PhantomBladeRules.Profile selected(ServerPlayer player) {
+        var selected = selectedStack(player);
+        return selected.getItem() instanceof PhantomBladeItem blade ? blade.profile(selected) : null;
     }
 
     public static boolean active(ServerPlayer player) {
@@ -49,10 +57,10 @@ public final class PhantomBladeSystem {
 
     /** Neutral enemies require actual anger at this owner; allies and pets are never collateral targets. */
     public static boolean validTarget(ServerPlayer owner, LivingEntity target) {
-        var profile = selected(owner);
-        if (profile == null || !(target instanceof Mob mob) || !target.isAlive() || target.isSpectator() || !target.isAttackable()
+        if (!(selectedStack(owner).getItem() instanceof PhantomBladeItem blade)
+                || !(target instanceof Mob mob) || !target.isAlive() || target.isSpectator() || !target.isAttackable()
                 || !target.canBeHitByProjectile() || target.level() != owner.level()
-                || owner.distanceToSqr(target) > profile.targetRange() * profile.targetRange()
+                || owner.distanceToSqr(target) > blade.baseProfile().targetRange() * blade.baseProfile().targetRange()
                 || owner.isAlliedTo(target) || target.isAlliedTo(owner)
                 || target instanceof TamableAnimal tame && tame.isTame()
                 || target instanceof OwnableEntity owned && owned.getOwnerUUID() != null) return false;

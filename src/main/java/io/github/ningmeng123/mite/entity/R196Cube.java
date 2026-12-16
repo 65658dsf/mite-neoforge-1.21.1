@@ -89,7 +89,7 @@ public final class R196Cube extends Slime implements R196Mob, CubeState {
         if (magma && cube.getRandom().nextInt(10)<cube.getSize()*2) target.igniteForSeconds(cube.getSize()*3);
     }
     public static void sourceDrops(Slime cube,DamageSource source,boolean recent) {
-        int looting = source.getEntity() instanceof LivingEntity killer ? io.github.ningmeng123.mite.enchantment.R196Enchantments.level(killer.getMainHandItem(), killer.level(), "minecraft:looting") : 0;
+        int looting = SourceVanillaMobLoot.looting(cube, source);
         int count;
         Item item;
         if (cube instanceof net.minecraft.world.entity.monster.MagmaCube) {

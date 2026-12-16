@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import io.github.ningmeng123.mite.world.DifficultySystem;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.item.Item;
@@ -79,7 +78,7 @@ public final class R196MobEquipment {
     /** og.a keeps the actual stack and separates held, picked-up, forced and ordinary armor drops. */
     public static void dropEquipment(Mob mob, DamageSource source, boolean recent, boolean massiveFall, boolean longdead,
             ToDoubleFunction<EquipmentSlot> chances) {
-        int looting = source.getEntity() instanceof LivingEntity living ? io.github.ningmeng123.mite.enchantment.R196Enchantments.level(living.getMainHandItem(), living.level(), "minecraft:looting") : 0;
+        int looting = SourceVanillaMobLoot.looting(mob, source);
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.FEET, EquipmentSlot.LEGS,
                 EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.OFFHAND, EquipmentSlot.BODY}) {
             ItemStack stack = mob.getItemBySlot(slot);

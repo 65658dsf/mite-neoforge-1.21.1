@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.enchantment;
 
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteShields;
@@ -148,6 +149,8 @@ public final class R196EnchantmentCatalog {
     }
 
     public static boolean supported(String id, ItemStack stack) {
+        if (!stack.isEmpty() && stack.getItem() instanceof PhantomBladeItem blade)
+            return blade.accepts(id, sword -> supported(id, sword));
         return io.github.ningmeng123.mite.api.MiteExtensions.policy().enchantmentApplicable(id, stack, nativeSupported(id, stack));
     }
     private static boolean nativeSupported(String id, ItemStack stack) {

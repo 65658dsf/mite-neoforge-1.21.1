@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.enchantment;
 import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.crafting.MaterialAnvilRules;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -26,7 +27,8 @@ public final class R196BookAnvil {
         // Books store any enabled, compatible enchantment without equipment target restrictions.
         if (stack.is(Items.ENCHANTED_BOOK)) return true;
         var definition = definition(enchantment);
-        if (definition == null) return enchantment.value().canEnchant(stack);
+        if (definition == null) return stack.getItem() instanceof PhantomBladeItem
+                ? stack.supportsEnchantment(enchantment) : enchantment.value().canEnchant(stack);
         // Modern anvil adaptation: leather accepts Unbreaking books, including source levels IV/V.
         // Keep the table's original metal-only candidate predicate in the source catalogue.
         return definition.supported(stack) || definition.resourceId().equals("minecraft:unbreaking")
@@ -80,7 +82,8 @@ public final class R196BookAnvil {
     public static MaterialAnvilRules.Plan plan(ItemStack first, ItemStack second) {
         if (first.isEmpty() || second.isEmpty()) return null;
         boolean source = hasSource(first) || hasSource(second);
-        if (!source) return null;
+        boolean blade = first.getItem() instanceof PhantomBladeItem;
+        if (!source && !blade) return null;
         boolean book = second.has(DataComponents.STORED_ENCHANTMENTS);
         boolean combiningBooks = first.is(Items.ENCHANTED_BOOK) && book;
         if (first.is(Items.BOOK) && book) return rejected();
@@ -94,7 +97,7 @@ public final class R196BookAnvil {
             return ConfiguredEnchantments.enabled(entry.getKey()) && definition != null && supportsBook(entry.getKey(), first);
         });
         // An irrelevant source entry must not make an otherwise modern-only transfer free.
-        if (!combiningBooks && !applicableSource && stored.entrySet().stream().anyMatch(entry -> definition(entry.getKey()) == null
+        if (!blade && !combiningBooks && !applicableSource && stored.entrySet().stream().anyMatch(entry -> definition(entry.getKey()) == null
                 && entry.getKey().value().canEnchant(first))) return null;
         ItemEnchantments.Mutable resultEnchantments = new ItemEnchantments.Mutable(
                 EnchantmentHelper.getEnchantmentsForCrafting(first));

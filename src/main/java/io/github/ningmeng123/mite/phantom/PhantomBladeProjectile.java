@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.phantom;
 
+import io.github.ningmeng123.mite.enchantment.SourceEnchantmentCombat;
 import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import io.github.ningmeng123.mite.rules.PhantomBladeRules;
 import javax.annotation.Nullable;
@@ -7,12 +8,17 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentTarget;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -28,6 +34,7 @@ public final class PhantomBladeProjectile extends Projectile {
     private static final int DOCKED = 0, OUTBOUND = 1, RETURNING = 2;
     private static final double SPEED = .7D, RETURN_SPEED = .9D;
     @Nullable private PhantomBladeSwarm swarm;
+    private ItemStack weapon = ItemStack.EMPTY;
     private int flightTicks;
 
     public PhantomBladeProjectile(EntityType<? extends PhantomBladeProjectile> type, Level level) {
@@ -41,6 +48,8 @@ public final class PhantomBladeProjectile extends Projectile {
     }
 
     public void launch(LivingEntity target) {
+        // The same projectile returns for later attacks. Freeze the firing core only for this flight.
+        if (getOwner() instanceof ServerPlayer player) weapon = PhantomBladeSystem.selectedStack(player).copyWithCount(1);
         entityData.set(TARGET, target.getId()); entityData.set(PHASE, OUTBOUND);
         flightTicks = 0;
         setDeltaMovement(target.getBoundingBox().getCenter().subtract(position()).normalize().scale(SPEED));
@@ -58,7 +67,9 @@ public final class PhantomBladeProjectile extends Projectile {
     public boolean isDocked() { return entityData.get(PHASE) == DOCKED; }
     public boolean isReturning() { return entityData.get(PHASE) == RETURNING; }
     public int flightTicks() { return flightTicks; }
-    @Override public ItemStack getWeaponItem() { return new ItemStack(MitePhantomBlades.get(material())); }
+    @Override public ItemStack getWeaponItem() {
+        return weapon.isEmpty() ? new ItemStack(MitePhantomBlades.get(material())) : weapon;
+    }
 
     @Override public void tick() {
         super.tick();
@@ -69,8 +80,8 @@ public final class PhantomBladeProjectile extends Projectile {
         }
         if (!(getOwner() instanceof ServerPlayer player) || !PhantomBladeSystem.active(player)
                 || swarm == null || swarm.isRemoved() || swarm.level() != level() || player.level() != level()) { discard(); return; }
-        var selected = PhantomBladeSystem.selected(player);
-        if (selected == null || !selected.material().equals(material())) { discard(); return; }
+        if (!(PhantomBladeSystem.selectedStack(player).getItem() instanceof PhantomBladeItem selected)
+                || !selected.material().equals(material())) { discard(); return; }
         if (isDocked()) { dock(player); return; }
         if (isReturning()) { returnTo(player); return; }
         Entity target = level().getEntity(targetId());
@@ -98,7 +109,8 @@ public final class PhantomBladeProjectile extends Projectile {
 
     private void beginReturn(ServerPlayer player) {
         entityData.set(PHASE, RETURNING); entityData.set(TARGET, -1);
-        PhantomBladeState.cooldown(player, PhantomBladeRules.profile(material()));
+        PhantomBladeState.cooldown(player, weapon.getItem() instanceof PhantomBladeItem blade
+                ? blade.profile(weapon) : PhantomBladeRules.profile(material()));
         aimReturn(player);
     }
 
@@ -132,7 +144,37 @@ public final class PhantomBladeProjectile extends Projectile {
         if (!isDocked() && !isReturning() && getOwner() instanceof ServerPlayer player
                 && hit.getEntity() instanceof LivingEntity living && PhantomBladeSystem.validTarget(player, living)) {
             var profile = PhantomBladeRules.profile(material());
-            if (profile != null) living.hurt(damageSources().thrown(this, player), (float) profile.damage());
+            if (profile == null) return;
+            var source = damageSources().thrown(this, player);
+            float damage = EnchantmentHelper.modifyDamage(player.serverLevel(), weapon, living, source, (float) profile.damage());
+            if (!living.hurt(source, damage) || !weapon.isEnchanted()) return;
+            applyContactEffects(player, living);
+            float knockback = EnchantmentHelper.modifyKnockback(player.serverLevel(), weapon, living, damageSources().playerAttack(player), 0F);
+            if (knockback > 0F) living.knockback(knockback * .5F, -getDeltaMovement().x, -getDeltaMovement().z);
+            SourceEnchantmentCombat.bladeHit(player, living, weapon, damage);
+            // The player can have an unrelated main-hand attribute. Use only this core's sweep modifier.
+            EnchantmentHelper.forEachModifier(weapon, EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+                if (attribute.equals(Attributes.SWEEPING_DAMAGE_RATIO) && modifier.amount() > 0D)
+                    sweep(player, living, source, (float)(1D + modifier.amount() * profile.damage()));
+            });
+        }
+    }
+
+    private void applyContactEffects(ServerPlayer player, LivingEntity living) {
+        // Fire Aspect checks direct contact. Keep projectile damage and kill credit for the actual hit.
+        var contact = damageSources().playerAttack(player);
+        EnchantmentHelper.runIterationOnItem(weapon, EquipmentSlot.MAINHAND, player, (holder, rank, item) ->
+                holder.value().doPostAttack(player.serverLevel(), rank, item, EnchantmentTarget.ATTACKER, living, contact));
+    }
+
+    private void sweep(ServerPlayer player, LivingEntity primary, DamageSource source, float baseDamage) {
+        var level = player.serverLevel();
+        for (var nearby : level.getEntitiesOfClass(LivingEntity.class, weapon.getSweepHitBox(player, primary))) {
+            if (nearby == primary || !PhantomBladeSystem.validTarget(player, nearby) || !player.hasLineOfSight(nearby)) continue;
+            if (nearby.hurt(source, EnchantmentHelper.modifyDamage(level, weapon, nearby, source, baseDamage))) {
+                nearby.knockback(.4D, -getDeltaMovement().x, -getDeltaMovement().z);
+                applyContactEffects(player, nearby);
+            }
         }
     }
 }

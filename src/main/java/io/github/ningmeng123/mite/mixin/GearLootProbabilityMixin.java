@@ -1,8 +1,10 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.phantom.PhantomBladeProjectile;
 import io.github.ningmeng123.mite.progression.EnchantmentSources;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.BonusLevelTableCondition;
@@ -26,10 +28,16 @@ public abstract class GearLootProbabilityMixin {
             chance = EnchantmentSources.delta(EnchantmentSources.levels(tool, condition.enchantment()), condition.values().getFirst(),
                     level -> condition.values().get(Math.min(level, condition.values().size() - 1)));
         } else if (self instanceof LootItemRandomChanceWithEnchantedBonusCondition condition) {
-            if (!(context.getParamOrNull(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity attacker)
-                    || !EnchantmentSources.hasAffixes(attacker)) return;
-            chance = EnchantmentSources.equippedDelta(attacker, condition.enchantment(), condition.unenchantedChance(),
-                    level -> condition.enchantedChance().calculate(level));
+            if (condition.enchantment().is(Enchantments.LOOTING) && context.getParamOrNull(LootContextParams.DIRECT_ATTACKING_ENTITY)
+                    instanceof PhantomBladeProjectile blade) {
+                chance = EnchantmentSources.delta(EnchantmentSources.levels(blade.getWeaponItem(), condition.enchantment()),
+                        condition.unenchantedChance(), level -> condition.enchantedChance().calculate(level));
+            } else {
+                if (!(context.getParamOrNull(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity attacker)
+                        || !EnchantmentSources.hasAffixes(attacker)) return;
+                chance = EnchantmentSources.equippedDelta(attacker, condition.enchantment(), condition.unenchantedChance(),
+                        level -> condition.enchantedChance().calculate(level));
+            }
         } else return;
         cir.setReturnValue(context.getRandom().nextFloat() < Math.clamp(chance, 0D, 1D));
     }

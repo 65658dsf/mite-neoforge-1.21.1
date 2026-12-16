@@ -4,9 +4,16 @@ import java.util.List;
 
 /** One persistent sword per player, with material-specific damage and per-attack cooldowns. @author NingMeng123 */
 public final class PhantomBladeRules {
+    public static final int SWIFT_STRIKE_PERCENT = 5;
     public record Profile(String material, double damage, int intervalTicks, int rank, int rechargeTicks, int bladeCount) {
         public int fullMask() { return (1 << bladeCount)-1; }
         public double targetRange() { return 2D + rank * .5D; }
+        /** Swift Strike increases attack rate linearly. Deadlines use whole server ticks. */
+        public Profile withSwiftStrike(int level) {
+            if (level <= 0) return this;
+            int ticks = Math.max(1, (int)Math.round(intervalTicks / (1D + level * (SWIFT_STRIKE_PERCENT / 100D))));
+            return new Profile(material, damage, ticks, rank, ticks, bladeCount);
+        }
     }
     private static final List<Profile> PROFILES = List.of(
             new Profile("rusted_iron", .4D, 70, 0, 70, 1), new Profile("gold", .45D, 65, 1, 65, 1),

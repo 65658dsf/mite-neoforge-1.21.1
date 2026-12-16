@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.item.WoodenClubBehavior;
+import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.rules.WoodenClubRules;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -201,6 +202,8 @@ public final class VanillaTableEnchanting {
     public static boolean primaryItem(ItemStack stack, Holder<Enchantment> enchantment) {
         if (stack.is(Items.BOOK)) return true;
         String id = enchantment.unwrapKey().map(key -> key.location().toString()).orElse("");
+        if (stack.getItem() instanceof PhantomBladeItem blade)
+            return blade.accepts(id, sword -> primaryItem(sword, enchantment));
         return io.github.ningmeng123.mite.api.MiteExtensions.policy()
                 .enchantmentApplicable(id, stack, nativePrimaryItem(stack, enchantment));
     }
