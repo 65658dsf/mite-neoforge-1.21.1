@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.survival;
 
+import io.github.ningmeng123.mite.block.LemonCropBlock;
 import io.github.ningmeng123.mite.block.OnionCropBlock;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.rules.CropGrowthRules;
@@ -20,8 +21,11 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class CropLifecycle {
     private CropLifecycle() {}
     public static boolean managed(BlockState state) {
-        return state.is(Blocks.WHEAT)||state.is(Blocks.CARROTS)||state.is(Blocks.POTATOES)
+        return state.is(Blocks.WHEAT)||state.is(Blocks.CARROTS)||potatoLike(state)
                 ||state.is(Blocks.BEETROOTS)||state.getBlock() instanceof OnionCropBlock;
+    }
+    private static boolean potatoLike(BlockState state) {
+        return state.is(Blocks.POTATOES) || state.getBlock() instanceof LemonCropBlock;
     }
     public static boolean canSurvive(BlockState state,LevelReader level,BlockPos pos) {
         var soil=level.getBlockState(pos.below());
@@ -80,7 +84,7 @@ public final class CropLifecycle {
         if(CubeCropBlight.blighted(state)) { CubeCropBlight.randomTick(level,pos,state,random);return true; }
         if(LunarCropEffects.infectOnRandomTick(level,pos,state,random))return true;
         int light=level.getMaxLocalRawBrightness(pos.above());
-        if(random.nextFloat()<CropGrowthRules.blightChance(level.getBiome(pos).value().getBaseTemperature(),FoodAgriculture.humid(level,pos),light,state.is(Blocks.POTATOES))) {
+        if(random.nextFloat()<CropGrowthRules.blightChance(level.getBiome(pos).value().getBaseTemperature(),FoodAgriculture.humid(level,pos),light,potatoLike(state))) {
             CubeCropBlight.infect(level,pos);return true;
         }
         // TimedCropGrowth advances stages from persisted work, never from a lucky random draw.

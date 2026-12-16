@@ -2,9 +2,12 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.crafting.CraftingAccessRules;
 import io.github.ningmeng123.mite.crafting.WorkbenchRules;
+import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.registry.MiteCreativeTabs;
 import io.github.ningmeng123.mite.registry.MiteFoodPlants;
 import io.github.ningmeng123.mite.registry.MiteFoods;
+import io.github.ningmeng123.mite.survival.CropHarvest;
+import io.github.ningmeng123.mite.survival.TimedCropGrowth;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Native lemon seed placement, crop growth and harvest. @author NingMeng123 */
+/** Lemon seed placement, timed crop growth and harvest. @author NingMeng123 */
 @GameTestHolder("mite_gameplay")
 @PrefixGameTestTemplate(false)
 public final class LemonCropGameTests {
@@ -87,14 +90,17 @@ public final class LemonCropGameTests {
         helper.assertValueEqual(MiteCreativeTabs.group(seeds.getItem()), MiteCreativeTabs.Group.FOODS,
                 "Lemon seeds appear with the MITE food plants");
 
+        helper.assertTrue(TimedCropGrowth.managed(level.getBlockState(pos)), "Lemon uses the shared MITE growth clock");
         var growthRandom = new LegacyRandomSource(196L) {
             @Override public int nextInt(int bound) { return 0; }
+            @Override public float nextFloat() { return .99F; }
         };
-        for (int age = 1; age <= crop.getMaxAge(); age++) {
-            level.getBlockState(pos).randomTick(level, pos, growthRandom);
-            helper.assertValueEqual(crop.getAge(level.getBlockState(pos)), age, "Successful natural growth advances one stage");
-        }
-        helper.assertTrue(crop.isMaxAge(level.getBlockState(pos)), "The final age is mature");
+        level.getBlockState(pos).randomTick(level, pos, growthRandom);
+        helper.assertValueEqual(crop.getAge(level.getBlockState(pos)), 0, "Random ticks cannot bypass the growth clock");
+        helper.assertTrue(CubeCropBlight.infect(level, pos), "Lemon can be infected");
+        crop.performBonemeal(level, growthRandom, pos, level.getBlockState(pos));
+        helper.assertValueEqual(level.getBlockState(pos), crop.defaultBlockState(), "Treatment cures blight without advancing age");
+        helper.assertTrue(CropHarvest.produce(level.getBlockState(pos)) == MiteFoods.LEMON.get(), "Harvesting bonuses target fruit");
         helper.succeed();
     }
 
@@ -106,9 +112,10 @@ public final class LemonCropGameTests {
         var crop = MiteFoodPlants.LEMON_CROP.get();
         var seed = MiteFoodPlants.LEMON_SEEDS.get();
         var lemon = MiteFoods.LEMON.get();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
         for (int age = 0; age <= crop.getMaxAge(); age++) {
             level.setBlockAndUpdate(pos, crop.getStateForAge(age));
-            helper.assertTrue(level.destroyBlock(pos, true), "The planted crop can be harvested");
+            helper.assertTrue(level.destroyBlock(pos, true, player), "The planted crop can be harvested");
             var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos),
                     entity -> entity.getItem().is(seed) || entity.getItem().is(lemon));
             int seeds = 0;
@@ -120,7 +127,7 @@ public final class LemonCropGameTests {
                 drop.discard();
             }
             boolean mature = age == crop.getMaxAge();
-            helper.assertValueEqual(seeds, mature ? 2 : 1, "A mature crop provides a second seed to expand the farm");
+            helper.assertValueEqual(seeds, mature ? 2 : age == 0 ? 1 : 0, "Only fresh and mature crops return seeds");
             helper.assertValueEqual(fruit, mature ? 1 : 0, "Only a mature crop yields a lemon");
         }
         helper.succeed();

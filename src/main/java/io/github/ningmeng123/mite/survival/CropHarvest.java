@@ -1,6 +1,8 @@
 package io.github.ningmeng123.mite.survival;
 
+import io.github.ningmeng123.mite.block.LemonCropBlock;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
+import io.github.ningmeng123.mite.registry.MiteFoods;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -38,7 +40,8 @@ public final class CropHarvest {
         if(state.is(Blocks.CARROTS))return Items.CARROT;
         if(state.is(Blocks.POTATOES))return Items.POTATO;
         if(state.is(Blocks.BEETROOTS))return Items.BEETROOT;
-        return io.github.ningmeng123.mite.registry.MiteFoods.get("onion");
+        if(state.getBlock() instanceof LemonCropBlock)return MiteFoods.LEMON.get();
+        return MiteFoods.get("onion");
     }
     public static boolean fruit(BlockState state) { return state.is(Blocks.MELON)||state.is(Blocks.PUMPKIN); }
     public static List<ItemStack> drops(BlockState state,LootParams.Builder params,List<ItemStack> raw) {

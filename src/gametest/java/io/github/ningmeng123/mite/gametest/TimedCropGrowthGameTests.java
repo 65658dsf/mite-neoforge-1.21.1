@@ -53,7 +53,7 @@ public final class TimedCropGrowthGameTests {
     @GameTest(template="empty",batch="timed_crop_fast",timeoutTicks=200)
     public static void optimalFertilizedRowsCannotMatureOneTickBeforeThirtyFiveMinutes(GameTestHelper h) {
         ready(h,f->{
-            for(var crop:new CropBlock[]{(CropBlock)Blocks.POTATOES,(CropBlock)Blocks.BEETROOTS,MiteFoodPlants.ONIONS.get()}) {
+            for(var crop:new CropBlock[]{(CropBlock)Blocks.POTATOES,(CropBlock)Blocks.BEETROOTS,MiteFoodPlants.ONIONS.get(),MiteFoodPlants.LEMON_CROP.get()}) {
                 f.clearPlants();f.soils(true);f.row(crop.getStateForAge(0));f.maintainFertility=true;
                 h.assertValueEqual(TimedCropGrowth.remainingTicks(f.level,f.pos,f.state()),42_000L,
                         "All layout and fertilizer bonuses together produce exactly thirty-five eligible minutes");
@@ -182,7 +182,7 @@ public final class TimedCropGrowthGameTests {
 
     private static CropBlock[] foodCrops() {
         return new CropBlock[]{(CropBlock)Blocks.WHEAT,(CropBlock)Blocks.CARROTS,(CropBlock)Blocks.POTATOES,
-                (CropBlock)Blocks.BEETROOTS,MiteFoodPlants.ONIONS.get()};
+                (CropBlock)Blocks.BEETROOTS,MiteFoodPlants.ONIONS.get(),MiteFoodPlants.LEMON_CROP.get()};
     }
     private static BlockState wet(boolean fertilized) {
         return Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7).setValue(FoodAgriculture.FERTILIZED,fertilized);
