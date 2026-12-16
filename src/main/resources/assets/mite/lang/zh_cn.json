@@ -1519,7 +1519,7 @@
   "mite.config.dungeons_arise": "地牢浮现之时",
   "mite.config.dungeons_arise.tooltip": "调整地牢浮现之时各结构中箱子和木桶的战利品。",
   "mite.config.dungeons_arise.chest_loot_reduction_percent": "宝箱战利品削弱比例（%%）",
-  "mite.config.dungeons_arise.chest_loot_reduction_percent.tooltip": "同时降低每种物品的出现概率和出现后的数量。默认 70%%，两项各保留 30%%，出现时至少保留 1 件。设为 0 保留全部，100 则不生成战利品。已生成的物品不变。",
+  "mite.config.dungeons_arise.chest_loot_reduction_percent.tooltip": "同时降低每种物品的出现概率和出现后的数量。默认削弱 50%%，两项各保留一半，出现时至少保留 1 件。设为 0 保留全部，100 则不生成战利品。已生成的物品不变。",
   "mite.config.modifier_caps": "装备副属性等级上限",
   "mite.config.modifier_caps.tooltip": "分别设置工具与护甲的副属性上限。降低上限会限制当前效果，装备上已保存的等级会保留。",
   "mite.config.modifier_caps.pickaxe_efficiency": "镐子 · 急速",

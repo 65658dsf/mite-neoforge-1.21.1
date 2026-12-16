@@ -132,7 +132,8 @@ public final class MiteSettingsScreen extends Screen {
                 entries.add(entry("mite.config.ore_generation", OreGenerationSettingsScreen::new));
                 entries.add(entry("mite.config.structures", "structures", key -> true));
                 if (MiteConfigClient.dungeonsAriseSettingsAvailable())
-                    entries.add(entry("mite.config.dungeons_arise", StructureUnlockRules.DUNGEONS_ARISE, key -> true));
+                    entries.add(entry("mite.config.dungeons_arise", StructureUnlockRules.DUNGEONS_ARISE,
+                            key -> !key.equals(MiteConfig.DUNGEONS_ARISE_LOOT_MIGRATION)));
                 entries.add(entry("mite.config.gravel_drops", GravelDropSettingsScreen::new));
                 yield entries;
             }

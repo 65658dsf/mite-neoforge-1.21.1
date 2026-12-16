@@ -65,7 +65,7 @@ public final class GameplayConfigEditGameTests {
         helper.assertValueEqual(MiteConfig.SPEC.getSpec().contains(path), installed, "The local editor requires the mod");
         helper.assertValueEqual(GameplayConfigEdits.gameplayValues().containsKey(path), installed, "The server editor requires the mod");
         try (var settings = new Settings(); var operator = new Operator(helper)) {
-            String edit = GSON.toJson(Map.of(path, 50));
+            String edit = GSON.toJson(Map.of(path, 45));
             helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", edit) != null, "Non-operators cannot change loot");
             operator.permission(2);
             if (!installed) {
@@ -73,7 +73,7 @@ public final class GameplayConfigEditGameTests {
                 helper.succeed();
                 return;
             }
-            helper.assertValueEqual(MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.getDefault(), 70, "Default reduction");
+            helper.assertValueEqual(MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.getDefault(), 50, "Default reduction");
             for (Number invalid : List.<Number>of(-1, 101, 12.5)) {
                 helper.assertTrue(GameplayConfigEdits.apply(operator.player, "gameplay", GSON.toJson(Map.of(path, invalid))) != null,
                         "Only whole percentages between 0 and 100 are valid");
@@ -102,6 +102,38 @@ public final class GameplayConfigEditGameTests {
                 helper.assertTrue(reduction == 50 ? hits > 450 && hits < 550 : hits == (100 - reduction) * 10,
                         "Occurrence follows the same percentage, including both endpoints");
             }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void oldDungeonLootReductionMigratesOnceAndKeepsOtherPercentages(GameTestHelper helper) throws Exception {
+        String marker = "dungeons_arise." + MiteConfig.DUNGEONS_ARISE_LOOT_MIGRATION;
+        helper.assertFalse(GameplayConfigEdits.gameplayValues().containsKey(marker), "The migration flag is never editable");
+        if (!ModList.get().isLoaded("dungeons_arise")) {
+            helper.assertFalse(MiteConfig.SPEC.getSpec().contains(marker), "The migration requires the optional mod");
+            helper.succeed();
+            return;
+        }
+        try (var ignored = new Settings()) {
+            ModConfigSpec.BooleanValue migrated = MiteConfig.SPEC.getValues().get(marker);
+            migrated.set(false);
+            MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.set(70);
+            MiteConfig.SPEC.save();
+            var saved = new TomlParser().parse(Files.readString(configPath()));
+            helper.assertValueEqual(saved.get(marker), true, "Completed migration persists");
+            helper.assertValueEqual(saved.getInt(MiteConfig.DUNGEONS_ARISE_LOOT_PATH), 50, "The old default is replaced on disk");
+            helper.assertValueEqual(MiteConfig.dungeonsAriseLootReductionPercent(), 50, "New loot uses the updated default");
+
+            MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.set(70);
+            MiteConfig.SPEC.save();
+            helper.assertValueEqual(MiteConfig.dungeonsAriseLootReductionPercent(), 70, "A later choice of 70 survives");
+
+            migrated.set(false);
+            MiteConfig.DUNGEONS_ARISE_LOOT_REDUCTION.set(45);
+            MiteConfig.SPEC.save();
+            helper.assertValueEqual(MiteConfig.dungeonsAriseLootReductionPercent(), 45, "Custom percentages survive migration");
+            helper.assertTrue(migrated.get(), "A custom percentage also completes the one-time migration");
         }
         helper.succeed();
     }

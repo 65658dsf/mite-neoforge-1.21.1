@@ -22,8 +22,9 @@ This section applies only to worlds with **When Dungeons Arise** installed.
 
 - Its structures unlock for everyone once the world reaches day 64 and at least one Survival player has crafted or upgraded a mithril tool. A mithril pickaxe qualifies. Weapons and armor count toward equipment progress only. On login, existing crafting statistics help restore progress in older worlds. The server announces the unlock once.
 - Mobs from the mod's regular and trial spawners have 1.5× health, attack damage and armor. Reloading does not apply the bonus again.
-- By default, each item type in a generated chest or barrel has a 30% chance to remain. If it remains, about 30% of its quantity is kept, with a minimum of one. Matching items across slots are counted together. The rule covers fixed contents and borrowed loot tables. Player-placed containers and already generated items are unaffected.
+- By default, each item type in a generated chest or barrel has a 50% chance to remain. If it remains, about half its quantity is kept, with a minimum of one. Matching items across slots are counted together. The rule covers fixed contents and borrowed loot tables. Player-placed containers and already generated items are unaffected.
 - Open **World & Resources → When Dungeons Arise** to adjust the reduction from 0% to 100%. At 0% all loot is kept. At 100% no loot is generated. Multiplayer changes require administrator permission and apply to newly generated loot.
+- On the first load after the update, a saved reduction of 70% changes to 50%. Other values stay unchanged. You can select 70% again afterward.
 
 ### Survival and progression fixes
 
@@ -57,8 +58,9 @@ Requires Minecraft 1.21.1, Java 21 and NeoForge 21.1.259 or newer within the 21.
 
 - 世界达到第 64 天，且任一生存玩家曾合成或锻造升级出一件秘银工具后，全服解锁该模组的所有结构。秘银镐可以满足条件，秘银武器和护甲只计入装备进度。旧存档可在玩家登录时从制作统计补齐进度，全服解锁提示只发送一次。
 - 结构内普通刷怪笼和试炼刷怪笼生成的怪物，其生命值、攻击伤害和护甲值提高至 1.5 倍。重新读档不会重复叠加。
-- 默认将宝箱和木桶中每种物品的出现概率与出现后的数量各削减 70%。同种物品跨槽合并判定，保留时至少有 1 件。规则覆盖结构预置物品和借用的战利品表，玩家放置的容器及已生成的物品不受影响。
+- 默认将宝箱和木桶中每种物品的出现概率与出现后的数量各削减 50%。同种物品跨槽合并判定，保留时至少有 1 件。规则覆盖结构预置物品和借用的战利品表，玩家放置的容器及已生成的物品不受影响。
 - 在「世界与资源 → 地牢浮现之时」可将宝箱战利品削弱比例设为 0% 至 100% 的整数。设为 0% 保留全部战利品，设为 100% 不生成战利品。多人游戏中由管理员修改，保存后仅影响新生成的战利品。
+- 更新后首次加载时，旧配置中的 70% 会自动改为 50%，其他数值保持不变。之后仍可手动调回 70%。
 
 ### 生存与进度修复
 

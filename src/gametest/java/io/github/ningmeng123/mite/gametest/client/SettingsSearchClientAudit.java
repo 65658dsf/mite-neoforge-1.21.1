@@ -214,6 +214,8 @@ public final class SettingsSearchClientAudit {
 
     private static void auditDungeonsAriseLoot(Minecraft mc, Screen home) throws Exception {
         boolean installed = ModList.get().isLoaded("dungeons_arise");
+        check(ConfigSearchIndex.entries(home).stream().noneMatch(entry -> entry.id().endsWith("." + MiteConfig.DUNGEONS_ARISE_LOOT_MIGRATION)),
+                "The one-time loot migration is hidden from search");
         home.init(mc, 854, 480);
         press(home, "mite.config.category.world");
         Screen world = mc.screen;
@@ -249,7 +251,9 @@ public final class SettingsSearchClientAudit {
 
     private static AbstractSliderButton lootSlider(Screen editor) {
         check(editor instanceof SingleConfigValueScreen, "The loot setting uses the native editor");
-        var sliders = nativeControls(editor).stream()
+        var controls = nativeControls(editor);
+        check(controls.stream().noneMatch(CycleButton.class::isInstance), "The migration flag is hidden from the loot editor");
+        var sliders = controls.stream()
                 .filter(AbstractSliderButton.class::isInstance).map(AbstractSliderButton.class::cast).toList();
         check(sliders.size() == 1 && sliders.getFirst().active, "Exactly one reduction slider is editable");
         return sliders.getFirst();

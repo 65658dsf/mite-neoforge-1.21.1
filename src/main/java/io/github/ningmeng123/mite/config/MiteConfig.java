@@ -66,8 +66,10 @@ public final class MiteConfig {
     private static final ModConfigSpec.BooleanValue BETTER_COMBAT_BALANCE_MIGRATED;
     public static final ModConfigSpec.BooleanValue UNDERWORLD_TRIALS, OVERWORLD_TRIALS;
     public static final String DUNGEONS_ARISE_LOOT_PATH = StructureUnlockRules.DUNGEONS_ARISE + ".chest_loot_reduction_percent";
-    private static final int DEFAULT_CHEST_LOOT_REDUCTION = 70;
+    public static final String DUNGEONS_ARISE_LOOT_MIGRATION = "chest_loot_reduction_migrated";
+    private static final int DEFAULT_CHEST_LOOT_REDUCTION = 50;
     @Nullable public static final ModConfigSpec.IntValue DUNGEONS_ARISE_LOOT_REDUCTION;
+    @Nullable private static final ModConfigSpec.BooleanValue DUNGEONS_ARISE_LOOT_MIGRATED;
     public static final ModConfigSpec.BooleanValue BETTER_COMBAT_MOBS;
     public static final ModConfigSpec.BooleanValue ASYNC_PATHFINDING, AI_LOAD_REDUCTION, CLIENT_ASSISTED_PATHFINDING;
     static final ModConfigSpec.BooleanValue BLOCK_NIGHT_VISION_SHADERS;
@@ -251,8 +253,13 @@ public final class MiteConfig {
             DUNGEONS_ARISE_LOOT_REDUCTION = builder.translation("mite.config.dungeons_arise.chest_loot_reduction_percent")
                     .comment("Reduce both item occurrence and quantity in new When Dungeons Arise chest and barrel loot. 0 keeps all loot. 100 removes all loot.")
                     .defineInRange("chest_loot_reduction_percent", DEFAULT_CHEST_LOOT_REDUCTION, 0, 100);
+            DUNGEONS_ARISE_LOOT_MIGRATED = builder.comment("Set automatically after updating the old chest loot reduction default.")
+                    .define(DUNGEONS_ARISE_LOOT_MIGRATION, false);
             builder.pop();
-        } else DUNGEONS_ARISE_LOOT_REDUCTION = null;
+        } else {
+            DUNGEONS_ARISE_LOOT_REDUCTION = null;
+            DUNGEONS_ARISE_LOOT_MIGRATED = null;
+        }
         builder.translation("mite.config.modifier_caps").push("modifier_caps");
         var modifierCaps = new HashMap<String, ModConfigSpec.IntValue>();
         modifierCaps.put("pickaxe_efficiency", builder.translation("mite.config.modifier_caps.pickaxe_efficiency")
@@ -1108,6 +1115,7 @@ public final class MiteConfig {
             } else if (entry instanceof ModConfigSpec.ConfigValue<?> value
                     && !value.getPath().getLast().equals(ExtremeSpawnMigration.MARKER)
                     && value != DAMAGE_RATE_MIGRATED && value != ARMOR_DATES_MIGRATED && value != BETTER_COMBAT_BALANCE_MIGRATED
+                    && value != DUNGEONS_ARISE_LOOT_MIGRATED
                     && !Objects.equals(value.get(), value == NATURAL_SPAWN_WEIGHTS && io.github.ningmeng123.mite.api.MiteExtensions.policy().extremeHostileSpawning()
                             ? List.of() : value.getDefault())) return false;
         }
@@ -1154,10 +1162,17 @@ public final class MiteConfig {
                 BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.set(BETTER_COMBAT_ATTACK_SPEED_MULTIPLIER.getDefault());
             BETTER_COMBAT_BALANCE_MIGRATED.set(true);
         }
+        boolean upgradeDungeonLoot = DUNGEONS_ARISE_LOOT_MIGRATED != null && !DUNGEONS_ARISE_LOOT_MIGRATED.get();
+        if (upgradeDungeonLoot) {
+            if (DUNGEONS_ARISE_LOOT_REDUCTION.get() == 70)
+                DUNGEONS_ARISE_LOOT_REDUCTION.set(DEFAULT_CHEST_LOOT_REDUCTION);
+            DUNGEONS_ARISE_LOOT_MIGRATED.set(true);
+        }
         boolean upgradeArmorDates = !ARMOR_DATES_MIGRATED.get();
         boolean armorLoaded = MonsterArmorSettings.reload(upgradeArmorDates);
         if (upgradeArmorDates && armorLoaded) ARMOR_DATES_MIGRATED.set(true);
-        if (upgradeSpawning || upgradeAttackGrowth || upgradeBetterCombatBalance || (upgradeArmorDates && armorLoaded)) SPEC.save();
+        if (upgradeSpawning || upgradeAttackGrowth || upgradeBetterCombatBalance || upgradeDungeonLoot
+                || (upgradeArmorDates && armorLoaded)) SPEC.save();
         EnchantmentCatalog.entries();
         refreshEnchantmentRules();
         GravelDropSettings.reload();

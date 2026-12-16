@@ -87,7 +87,8 @@ public final class ConfigSearchIndex {
                 if (config.getModId().equals(Mite.MOD_ID)) {
                     if (target.equals(List.of("monsters", "damage_rate_migrated"))
                             || target.equals(List.of("monsters", "armor_dates_migrated"))
-                            || target.equals(List.of("combat", "better_combat_balance_migrated"))) continue;
+                            || target.equals(List.of("combat", "better_combat_balance_migrated"))
+                            || target.equals(List.of(StructureUnlockRules.DUNGEONS_ARISE, MiteConfig.DUNGEONS_ARISE_LOOT_MIGRATION))) continue;
                     if (target.getFirst().equals("gravel_drops")) continue;
                     if (target.getFirst().equals(StructureUnlockRules.DUNGEONS_ARISE)
                             && !MiteConfigClient.dungeonsAriseSettingsAvailable()) continue;

@@ -75,15 +75,16 @@ public final class DungeonsAriseGameTests {
             int ingots = count(loot, Items.IRON_INGOT);
             int tags = count(loot, Items.NAME_TAG);
             int food = count(loot, Items.BREAD);
-            h.assertTrue(ingots == 0 || ingots == 3, "The two iron stacks share one occurrence and one total");
-            h.assertTrue(tags <= 1 && food <= 2 && loot.stream().noneMatch(ItemStack::isEmpty), "No empty placeholder slots");
+            h.assertTrue(ingots == 0 || ingots == 5, "The two iron stacks share one occurrence and one total");
+            h.assertTrue(tags <= 1 && (food == 0 || food == 2 || food == 3) && loot.stream().noneMatch(ItemStack::isEmpty),
+                    "Single items survive a successful roll and odd quantities round to either adjacent integer");
             if (ingots > 0) iron++;
             if (tags > 0) single++;
             if (food > 0) bread++;
             breadCount += food;
         }
-        for (int n : List.of(iron, single, bread)) h.assertTrue(n > 530 && n < 670, "30% occurrence in 2000 rolls, got " + n);
-        h.assertTrue(Math.abs((double)breadCount / bread - 1.5D) < .1D, "Five items round to one or two with equal probability");
+        for (int n : List.of(iron, single, bread)) h.assertTrue(n > 930 && n < 1070, "50% occurrence in 2000 rolls, got " + n);
+        h.assertTrue(Math.abs((double)breadCount / bread - 2.5D) < .1D, "Five items round to two or three with equal probability");
         for (String id : List.of("minecraft:chests/test", "dungeons_arise:spawners/test", "dungeons_arise:pots/test")) {
             var control = fixture(id).getRandomItems(params, random);
             h.assertValueEqual(count(control, Items.IRON_INGOT), 10, "Outside chest rule " + id);
@@ -130,7 +131,7 @@ public final class DungeonsAriseGameTests {
         }
         var barrel = (BarrelBlockEntity)level.getBlockEntity(pos);
         int kept = barrel.countItem(Items.NAME_TAG);
-        h.assertTrue(installed ? kept == 0 || kept == 3 : kept == 10, "Fixed inventory respects its actual structure");
+        h.assertTrue(installed ? kept == 0 || kept == 5 : kept == 10, "Fixed inventory respects its actual structure");
         for (int slot = 0; slot < 10; slot++) if (!barrel.getItem(slot).isEmpty())
             h.assertTrue(ItemStack.matches(original.getItem(slot), barrel.getItem(slot)), "Original slot and name preserved");
         var borrowed = fixture("minecraft:chests/stronghold_library");
