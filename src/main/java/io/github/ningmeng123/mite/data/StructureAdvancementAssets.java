@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.data;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.ningmeng123.mite.advancement.StructureAdvancements;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +28,14 @@ public final class StructureAdvancementAssets {
     private static void add(CachedOutput cache, Path output, List<CompletableFuture<?>> writes,
             ResourceLocation id, String parent, String path, String item, List<String> conditions) {
         var json = new JsonObject();
+        if (path.equals(StructureUnlockRules.DUNGEONS_ARISE)) {
+            var loaded = new JsonObject();
+            loaded.addProperty("type", "neoforge:mod_loaded");
+            loaded.addProperty("modid", StructureUnlockRules.DUNGEONS_ARISE);
+            var requiredMods = new JsonArray();
+            requiredMods.add(loaded);
+            json.add("neoforge:conditions", requiredMods);
+        }
         json.addProperty("parent", parent);
         var display = new JsonObject();
         var icon = new JsonObject();

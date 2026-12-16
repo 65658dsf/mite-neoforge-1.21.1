@@ -1781,6 +1781,8 @@
   "advancement.mite.structures.overworld_fossil.description": "Requirements (shared worldwide):",
   "advancement.mite.structures.end_city.title": "End Cities",
   "advancement.mite.structures.end_city.description": "Requirements (shared worldwide):",
+  "advancement.mite.structures.dungeons_arise.title": "When Dungeons Arise",
+  "advancement.mite.structures.dungeons_arise.description": "Requirements (shared worldwide):",
   "structure_progress.mite.enabled": "Enable structure generation",
   "structure_progress.mite.date": "Day: %s / %s",
   "structure_progress.mite.shared": "Individual totals, shared unlocks",
@@ -1812,5 +1814,6 @@
   "structure_progress.mite.brush_crafted": "Brushes crafted",
   "structure_progress.mite.eye_crafted": "Eyes of Ender crafted",
   "structure_progress.mite.gold_armor_crafted": "Gold armor pieces crafted",
+  "structure_progress.mite.mithril_tool_crafted": "Mithril tools crafted",
   "structure_progress.mite.dragon_killed": "Ender dragons defeated"
 }

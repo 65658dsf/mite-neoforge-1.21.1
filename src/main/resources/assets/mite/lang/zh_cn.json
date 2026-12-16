@@ -1781,6 +1781,8 @@
   "advancement.mite.structures.overworld_fossil.description": "解锁条件（全服共享）：",
   "advancement.mite.structures.end_city.title": "末地城",
   "advancement.mite.structures.end_city.description": "解锁条件（全服共享）：",
+  "advancement.mite.structures.dungeons_arise.title": "地牢浮现之时",
+  "advancement.mite.structures.dungeons_arise.description": "解锁条件（全服共享）：",
   "structure_progress.mite.enabled": "开启结构生成",
   "structure_progress.mite.date": "日期：第 %s / %s 天",
   "structure_progress.mite.shared": "单人累计达标，全服共享",
@@ -1812,5 +1814,6 @@
   "structure_progress.mite.brush_crafted": "实际制作刷子",
   "structure_progress.mite.eye_crafted": "实际制作末影之眼",
   "structure_progress.mite.gold_armor_crafted": "实际制作金护甲",
+  "structure_progress.mite.mithril_tool_crafted": "制作任意一件秘银工具",
   "structure_progress.mite.dragon_killed": "击败末影龙"
 }

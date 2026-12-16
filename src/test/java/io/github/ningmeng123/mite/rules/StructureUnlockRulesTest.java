@@ -17,7 +17,7 @@ class StructureUnlockRulesTest {
         return result;
     }
 
-    @Test void allTwentyOneDefinitionsKeepTheirIndependentDaysFlagsAndActions() {
+    @Test void allDefinitionsKeepTheirIndependentDaysFlagsAndActions() {
         Map<String, List<Requirement>> expected = new HashMap<>();
         expected.put("ruined_portal", List.of()); expected.put("pillager_outpost", List.of()); expected.put("village", List.of());
         expected.put("stronghold", List.of(new Requirement(Metric.EYE_CRAFTED, 1)));
@@ -38,12 +38,17 @@ class StructureUnlockRulesTest {
         expected.put("nether_fossil", List.of(new Requirement(Metric.SOUL_VALLEY_WALK_CM, 30_001)));
         expected.put("overworld_fossil", List.of(new Requirement(Metric.NATURAL_STONE_MINED, 256)));
         expected.put("end_city", List.of(new Requirement(Metric.DRAGON_KILLED, 1), new Requirement(Metric.END_ISLAND_WALK_CM, 50_001)));
-        assertEquals(21, definitions().size());
+        expected.put("dungeons_arise", List.of(new Requirement(Metric.MITHRIL_TOOL_CRAFTED, 1)));
+        assertEquals(22, definitions().size());
         assertEquals(expected.keySet(), definitions().stream().map(Definition::path).collect(java.util.stream.Collectors.toSet()));
         for (Definition definition : definitions()) {
             assertEquals(expected.get(definition.path()), definition.requirements(), definition.path());
-            assertEquals(definition.path().equals("village") ? 60L : definition.path().equals("pillager_outpost") ? 45L : 32L,
-                    definition.minimumDay(), definition.path());
+            assertEquals(switch (definition.path()) {
+                case "village" -> 60L;
+                case "pillager_outpost" -> 45L;
+                case "dungeons_arise" -> 64L;
+                default -> 32L;
+            }, definition.minimumDay(), definition.path());
             int flags = switch (definition.path()) {
                 case "village" -> 16;
                 case "ruined_portal" -> 32;
@@ -112,7 +117,7 @@ class StructureUnlockRulesTest {
     }
 
     @Test void thresholdsAreReachableWithoutRequiringAnotherStructureUnlock() {
-        assertEquals(18, Metric.values().length);
+        assertEquals(19, Metric.values().length);
         for (Definition definition : definitions()) {
             var criteria = new HashSet<String>();
             for (Requirement requirement : definition.requirements()) {
@@ -141,8 +146,19 @@ class StructureUnlockRulesTest {
         }
         assertFalse(exempt("future_mod", "trial_chambers"));
         for (Definition definition : definitions()) {
-            assertFalse(dayUnlocked("minecraft", definition.path(), definition.minimumDay() - 1L), definition.path());
-            assertTrue(dayUnlocked("minecraft", definition.path(), definition.minimumDay()), definition.path());
+            String namespace = definition.path().equals(DUNGEONS_ARISE) ? DUNGEONS_ARISE : "minecraft";
+            assertFalse(dayUnlocked(namespace, definition.path(), definition.minimumDay() - 1L), definition.path());
+            assertTrue(dayUnlocked(namespace, definition.path(), definition.minimumDay()), definition.path());
         }
+    }
+
+    @Test void majorMinorAndFutureDungeonsShareOneModSpecificGate() {
+        for (String path : List.of("bandit_village", "abandoned_temple", "future/tower", "trial_chambers")) {
+            assertSame(find(DUNGEONS_ARISE), forStructure("dungeons_arise", path));
+            assertFalse(dayUnlocked("dungeons_arise", path, 63));
+            assertTrue(dayUnlocked("dungeons_arise", path, 64));
+        }
+        assertNull(forStructure("minecraft", DUNGEONS_ARISE));
+        assertNull(forStructure("other_mod", "bandit_village"));
     }
 }

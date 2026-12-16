@@ -51,11 +51,16 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class StructureAdvancementGameTests {
     private static final int ALL = StructureAdvancements.ALL_ENABLED;
-    private static final long DAY_60 = 1_410_000L;
+    private static final long DAY_64 = 1_506_000L;
     private static final Map<Metric, Long> COMPLETE = java.util.Arrays.stream(Metric.values())
             .collect(java.util.stream.Collectors.toUnmodifiableMap(metric -> metric, Metric::cap));
 
     private StructureAdvancementGameTests() {}
+
+    private static List<Entry> installedEntries() {
+        return java.util.Arrays.stream(Entry.values()).filter(entry -> entry != Entry.DUNGEONS_ARISE
+                || net.neoforged.fml.ModList.get().isLoaded("dungeons_arise")).toList();
+    }
 
     @GameTest(template = "empty")
     public static void actualLoginShowsAllTwentyOneIncompleteStructureNodesWhenWorldStructuresAreDisabled(GameTestHelper h) {
@@ -75,7 +80,7 @@ public final class StructureAdvancementGameTests {
             AdvancementVisibilityEvaluator.evaluateVisibility(guideNode,
                     node -> player.getAdvancements().getOrStartProgress(node.holder()).isDone(),
                     (node, visible) -> visibility.put(node.holder().id(), visible));
-            for (Entry entry : Entry.values()) {
+            for (Entry entry : installedEntries()) {
                 var advancement = holder(h, player, entry.id());
                 h.assertValueEqual(advancement.value().parent().orElseThrow(), StructureAdvancements.GUIDE_ID,
                         "Each structure is an immediate guide child: " + entry);
@@ -107,7 +112,7 @@ public final class StructureAdvancementGameTests {
                 if (packet instanceof ClientboundUpdateAdvancementsPacket update)
                     update.getAdded().forEach(advancement -> sent.add(advancement.id()));
             }
-            for (Entry entry : Entry.values()) h.assertTrue(sent.contains(entry.id()),
+            for (Entry entry : installedEntries()) h.assertTrue(sent.contains(entry.id()),
                     "Native advancement synchronization actually sends the locked node to the client: " + entry);
         }
         h.succeed();
@@ -117,8 +122,8 @@ public final class StructureAdvancementGameTests {
     public static void sharedPrerequisitesRespectEveryDateBoundaryAndMissingCondition(GameTestHelper h) {
         try (WorldState world = new WorldState(h); Session session = new Session(h)) {
             ServerPlayer player = session.player();
-            h.assertValueEqual(Entry.values().length, 21, "All 21 non-exempt structure families have visible unlock nodes");
-            for (Entry entry : Entry.values()) {
+            h.assertValueEqual(Entry.values().length, 22, "Each vanilla family and the optional mod have distinct notice bits");
+            for (Entry entry : installedEntries()) {
                 long firstTick = (entry.minimumDay() - 1L) * 24_000L - 6_000L;
                 StructureAdvancements.sync(player, ALL, firstTick - 1L, StructureProgressData.ALL_CONDITIONS, COMPLETE);
                 h.assertFalse(criterion(h, player, entry, "date"), "Last tick before its date is locked: " + entry);
@@ -143,23 +148,23 @@ public final class StructureAdvancementGameTests {
                 StructureAdvancements.sync(player, ALL, firstTick, StructureProgressData.ALL_CONDITIONS, COMPLETE);
                 h.assertTrue(progress(h, player, entry).isDone(), "The first allowed tick completes every exact prerequisite: " + entry);
             }
-            StructureAdvancements.sync(player, 0, DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
-            for (Entry entry : Entry.values()) {
+            StructureAdvancements.sync(player, 0, DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+            for (Entry entry : installedEntries()) {
                 h.assertFalse(progress(h, player, entry).isDone(), "Disabling structures revokes completion: " + entry);
                 h.assertFalse(criterion(h, player, entry, "structures_enabled"), "The enabled criterion is revoked: " + entry);
             }
-            for (Entry enabled : Entry.values()) {
-                StructureAdvancements.sync(player, enabled.enabledBit(), DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
-                for (Entry candidate : Entry.values()) h.assertValueEqual(progress(h, player, candidate).isDone(), candidate == enabled,
+            for (Entry enabled : installedEntries()) {
+                StructureAdvancements.sync(player, enabled.enabledBit(), DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+                for (Entry candidate : installedEntries()) h.assertValueEqual(progress(h, player, candidate).isDone(), candidate == enabled,
                         "Only its enabled structure set can complete a node: enabled=" + enabled + ", candidate=" + candidate);
             }
-            StructureAdvancements.sync(player, ALL, DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+            StructureAdvancements.sync(player, ALL, DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
             var clock = (ServerLevelData) world.level.getLevelData();
             long gameTime = world.level.getGameTime();
             try {
                 clock.setGameTime(gameTime - Math.floorMod(gameTime, 20L));
                 StructureUnlockAnnouncements.tick(new LevelTickEvent.Post(() -> true, world.level));
-                for (Entry entry : Entry.values()) h.assertFalse(progress(h, player, entry).isDone(),
+                for (Entry entry : installedEntries()) h.assertFalse(progress(h, player, entry).isDone(),
                         "The production tick refreshes progress even when its actual world has no eligible structures: " + entry);
             } finally {
                 clock.setGameTime(gameTime);
@@ -175,12 +180,12 @@ public final class StructureAdvancementGameTests {
             var unrelated = holder(h, original, ResourceLocation.withDefaultNamespace("story/mine_stone"));
             for (String criterion : unrelated.value().criteria().keySet()) original.getAdvancements().award(unrelated, criterion);
             session.drain();
-            StructureAdvancements.sync(original, ALL, DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+            StructureAdvancements.sync(original, ALL, DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
             original.getAdvancements().flushDirty(original);
             assertNoChat(h, session.drain());
-            for (Entry entry : Entry.values()) h.assertTrue(progress(h, original, entry).isDone(),
+            for (Entry entry : installedEntries()) h.assertTrue(progress(h, original, entry).isDone(),
                     "The shared snapshot completes the structure for a player who did not personally fulfill it: " + entry);
-            for (int repeat = 0; repeat < 3; repeat++) StructureAdvancements.sync(original, ALL, DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+            for (int repeat = 0; repeat < 3; repeat++) StructureAdvancements.sync(original, ALL, DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
             original.getAdvancements().flushDirty(original);
             List<Object> repeated = session.drain();
             assertNoChat(h, repeated);
@@ -192,7 +197,7 @@ public final class StructureAdvancementGameTests {
                 var saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
                 h.assertTrue(saved.getAsJsonObject(StructureAdvancements.GUIDE_ID.toString()).get("done").getAsBoolean(),
                         "The real advancement file persists the visible guide");
-                for (Entry entry : Entry.values()) h.assertTrue(saved.getAsJsonObject(entry.id().toString()).get("done").getAsBoolean(),
+                for (Entry entry : installedEntries()) h.assertTrue(saved.getAsJsonObject(entry.id().toString()).get("done").getAsBoolean(),
                         "The real advancement file persists completed criteria: " + entry);
             } catch (IOException exception) {
                 throw new IllegalStateException("Cannot inspect the native advancement save", exception);
@@ -204,7 +209,7 @@ public final class StructureAdvancementGameTests {
                     "Native PlayerList disconnect and login create a replacement from the same saved identity");
             h.assertTrue(reloaded.getAdvancements().getOrStartProgress(holder(h, reloaded, StructureAdvancements.GUIDE_ID)).isDone(),
                     "The visible guide survives native relogin");
-            for (Entry entry : Entry.values()) {
+            for (Entry entry : installedEntries()) {
                 h.assertFalse(progress(h, reloaded, entry).isDone(),
                         "Production login corrects the saved completion using the disabled, rolled-back world: " + entry);
                 h.assertFalse(criterion(h, reloaded, entry, "date"),
@@ -213,8 +218,8 @@ public final class StructureAdvancementGameTests {
             h.assertTrue(reloaded.getAdvancements().getOrStartProgress(unrelated).isDone(),
                     "Structure synchronization preserves an unrelated saved advancement");
             assertNoChat(h, session.drain());
-            StructureAdvancements.sync(reloaded, ALL, DAY_60, StructureProgressData.ALL_CONDITIONS, COMPLETE);
-            for (Entry entry : Entry.values()) h.assertTrue(progress(h, reloaded, entry).isDone(),
+            StructureAdvancements.sync(reloaded, ALL, DAY_64, StructureProgressData.ALL_CONDITIONS, COMPLETE);
+            for (Entry entry : installedEntries()) h.assertTrue(progress(h, reloaded, entry).isDone(),
                     "Meeting the prerequisites again restores current completion: " + entry);
             assertNoChat(h, session.drain());
         }
@@ -231,7 +236,7 @@ public final class StructureAdvancementGameTests {
         var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             StructureProgressPayload.CODEC.encode(bytes, payload);
-            h.assertTrue(bytes.readableBytes() < 200, "Fixed 18 bounded counters have a compact maximum wire size");
+            h.assertTrue(bytes.readableBytes() < 200, "Fixed 19 bounded counters have a compact maximum wire size");
             h.assertValueEqual(StructureProgressPayload.CODEC.decode(bytes), payload, "Every shared flag, date and counter survives actual wire encoding");
             h.assertFalse(bytes.isReadable(), "The decoder consumes exactly the fixed snapshot");
             for (long invalid : new long[]{-1L, Metric.values()[0].cap() + 1L}) {

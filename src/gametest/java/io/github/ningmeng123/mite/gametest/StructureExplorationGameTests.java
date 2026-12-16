@@ -2,6 +2,8 @@ package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.progression.PlayerPlacedBlocks;
+import io.github.ningmeng123.mite.registry.MiteArmorContent;
+import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.rules.StructureUnlockRules.Metric;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.github.ningmeng123.mite.worldgen.R196StructureGeneration;
@@ -276,6 +278,30 @@ public final class StructureExplorationGameTests {
             StructureExplorationProgress.sample(player);
             h.assertValueEqual(scope.data.value(player.getUUID(), Metric.DEEP_SNEAK_CM), 100L,
                     "A subsequent grounded sneak segment still advances deep sneaking");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void onlyCompletedMithrilToolsAdvanceDungeonsArise(GameTestHelper h) {
+        try (Scope scope = new Scope(h); PlayerFixture f = new PlayerFixture(h, scope)) {
+            var player = f.player;
+            player.getInventory().setItem(0, new ItemStack(MiteTools.get("mithril_pickaxe")));
+            StructureExplorationProgress.reconcileStatistics(player, true);
+            for (var item : List.of(MiteTools.get("mithril_sword"), MiteTools.get("iron_pickaxe"),
+                    MiteArmorContent.get("mite:mithril_helmet"))) {
+                R196StructureGeneration.crafted(player, new ItemStack(item));
+            }
+            h.assertValueEqual(scope.data.value(player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED), 0L,
+                    "Possession, armor, weapons and lower-tier tools do not count");
+            R196StructureGeneration.crafted(player, new ItemStack(MiteTools.get("mithril_hoe")));
+            h.assertValueEqual(scope.data.snapshot().get(Metric.MITHRIL_TOOL_CRAFTED), 1L,
+                    "A completed farming tool publishes the shared unlock");
+            scope.data.restore(new net.minecraft.nbt.CompoundTag());
+            player.getStats().setValue(player, Stats.ITEM_CRAFTED.get(MiteTools.get("mithril_hatchet")), 1);
+            StructureExplorationProgress.reconcileStatistics(player, true);
+            h.assertValueEqual(scope.data.value(player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED), 1L,
+                    "Old world crafting stats count other tool types");
         }
         h.succeed();
     }

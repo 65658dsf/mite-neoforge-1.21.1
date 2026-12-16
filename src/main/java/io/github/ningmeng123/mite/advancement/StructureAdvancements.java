@@ -31,7 +31,8 @@ public final class StructureAdvancements {
         IGLOO("igloo"), TRAIL_RUINS("trail_ruins"), MINESHAFT("mineshaft"), MANSION("mansion"),
         MONUMENT("monument"), ANCIENT_CITY("ancient_city"), FORTRESS("fortress"),
         BASTION_REMNANT("bastion_remnant"), NETHER_FOSSIL("nether_fossil"),
-        OVERWORLD_FOSSIL("overworld_fossil"), END_CITY("end_city");
+        OVERWORLD_FOSSIL("overworld_fossil"), END_CITY("end_city"),
+        DUNGEONS_ARISE(StructureUnlockRules.DUNGEONS_ARISE);
 
         private final Definition definition;
         private final int enabledBit;

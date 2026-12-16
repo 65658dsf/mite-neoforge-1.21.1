@@ -202,26 +202,26 @@ public final class StructureUnlockAnnouncementGameTests {
     }
 
     @GameTest(template="empty")
-    public static void allTwentyOneStructureNoticesSendOnceAndSurviveNativeRelogin(GameTestHelper h) {
+    public static void allStructureNoticesSendOnceAndSurviveNativeRelogin(GameTestHelper h) {
         try (WorldState world=new WorldState(h); Session session=new Session(h)) {
             world.explorationState.complete();session.drain();
             int allStructures=StructureAdvancements.ALL_ENABLED;
-            h.assertValueEqual(Integer.bitCount(allStructures),21,"The trusted snapshot covers all twenty-one structure families");
-            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),allStructures,60L),21,
+            h.assertValueEqual(Integer.bitCount(allStructures),22,"The trusted snapshot covers all twenty-two structure families");
+            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),allStructures,64L),22,
                     "Every unlocked structure family sends its own first chat notice");
             List<ClientboundSystemChatPacket> packets=session.drain();
-            h.assertValueEqual(packets.size(),21,"All twenty-one notices reach the actual player connection");
-            assertAll(h,packets.subList(0,4),60L);
-            assertExplorationPackets(h,packets.subList(4,packets.size()),60L);
+            h.assertValueEqual(packets.size(),22,"All twenty-two notices reach the actual player connection");
+            assertAll(h,packets.subList(0,4),64L);
+            assertExplorationPackets(h,packets.subList(4,packets.size()),64L);
             h.assertValueEqual(marker(session.player()).getInt("seen"),allStructures,
                     "The persistent marker records every delivered structure family");
-            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),allStructures,60L),0,
+            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),allStructures,64L),0,
                     "A repeated complete snapshot sends no duplicate notice");
             h.assertTrue(session.drain().isEmpty(),"Repeated delivery leaves the native chat connection empty");
             CompoundTag saved=session.player().saveWithoutId(new CompoundTag());
             h.assertValueEqual(saved.getCompound("NeoForgeData").getCompound(Player.PERSISTED_NBT_TAG)
                     .getCompound(StructureUnlockAnnouncements.DATA_KEY).getInt("seen"),allStructures,
-                    "Native player saving includes all twenty-one notice bits");
+                    "Native player saving includes all twenty-two notice bits");
             world.at(0L,0);
             session.reconnect();
             h.assertValueEqual(marker(session.player()).getInt("seen"),allStructures,
@@ -234,7 +234,7 @@ public final class StructureUnlockAnnouncementGameTests {
     }
 
     @GameTest(template="empty")
-    public static void existingFourNoticeMarkerReceivesAllSeventeenExplorationNoticesOnce(GameTestHelper h) {
+    public static void existingFourNoticeMarkerReceivesAllExplorationNoticesOnce(GameTestHelper h) {
         try (WorldState world=new WorldState(h); Session session=new Session(h)) {
             world.explorationState.complete();session.drain();
             CompoundTag notices=new CompoundTag();notices.putInt("version",1);notices.putInt("seen",15);
@@ -242,13 +242,13 @@ public final class StructureUnlockAnnouncementGameTests {
             persisted.put(StructureUnlockAnnouncements.DATA_KEY,notices);
             session.player().getPersistentData().put(Player.PERSISTED_NBT_TAG,persisted);
             h.assertValueEqual(ALL,15,"The four existing notice bits retain their saved assignments");
-            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),StructureAdvancements.ALL_ENABLED,60L),17,
+            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),StructureAdvancements.ALL_ENABLED,64L),18,
                     "Existing players receive every newly supported exploration notice");
-            assertExplorationPackets(h,session.drain(),60L);
+            assertExplorationPackets(h,session.drain(),64L);
             h.assertValueEqual(marker(session.player()).getInt("version"),1,"Exploration notices retain the compatible marker schema");
             h.assertValueEqual(marker(session.player()).getInt("seen"),StructureAdvancements.ALL_ENABLED,
-                    "The upgraded player retains the original bits alongside all seventeen new notices");
-            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),StructureAdvancements.ALL_ENABLED,60L),0,
+                    "The upgraded player retains the original bits alongside all eighteen new notices");
+            h.assertValueEqual(StructureUnlockAnnouncements.deliver(session.player(),StructureAdvancements.ALL_ENABLED,64L),0,
                     "An upgraded player receives each exploration notice once");
             h.assertTrue(session.drain().isEmpty(),"Upgrade delivery never replays the four original notices");
         }
@@ -460,7 +460,7 @@ public final class StructureUnlockAnnouncementGameTests {
                 "The native packet preserves the full authoritative calendar day");
     }
     private static void assertExplorationPackets(GameTestHelper h,List<ClientboundSystemChatPacket> packets,long day) {
-        h.assertValueEqual(packets.size(),17,"Exactly seventeen independent exploration chat packets were sent");
+        h.assertValueEqual(packets.size(),18,"Exactly eighteen independent exploration chat packets were sent");
         int index=0;
         for (var entry:StructureAdvancements.Entry.values()) {
             if ((entry.enabledBit()&ALL)==0) assertExplorationPacket(h,packets.get(index++),entry,day);

@@ -2,6 +2,9 @@ package io.github.ningmeng123.mite.worldgen;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
+import io.github.ningmeng123.mite.registry.MiteRangedItems;
+import io.github.ningmeng123.mite.registry.MiteTools;
+import io.github.ningmeng123.mite.rules.R196RangedRules.Material;
 import io.github.ningmeng123.mite.rules.StructureUnlockRules.Metric;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -129,6 +132,10 @@ public final class StructureExplorationProgress {
     private static Metric craftedMetric(ItemStack output) {
         if (output.is(Items.BRUSH)) return Metric.BRUSH_CRAFTED;
         if (output.is(Items.ENDER_EYE)) return Metric.EYE_CRAFTED;
+        var tool = MiteTools.definition(output);
+        if ((tool != null && !tool.isWeapon() && tool.material().equals("mithril"))
+                || MiteRangedItems.rodMaterial(output) == Material.MITHRIL
+                || MiteRangedItems.carrotRodMaterial(output) == Material.MITHRIL) return Metric.MITHRIL_TOOL_CRAFTED;
         var armor = MiteArmorContent.definition(output.getItem());
         return armor != null && !armor.horse() && armor.material().equals("gold") ? Metric.GOLD_ARMOR_CRAFTED : null;
     }

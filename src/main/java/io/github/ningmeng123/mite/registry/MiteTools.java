@@ -33,6 +33,12 @@ public final class MiteTools {
             float damage, int enchantability, int harvestLevel, float reach, float materialDurability,
             Quality maxQuality) {
         public ToolProfile profile() { return new ToolProfile(family, materialDurability, maxQuality); }
+        public boolean isWeapon() {
+            return switch (family) {
+                case SWORD, DAGGER, BATTLE_AXE, WAR_HAMMER, CLUB, CUDGEL -> true;
+                default -> false;
+            };
+        }
         public boolean isNew() { return id.startsWith("mite:") && !id.equals("mite:flint_hatchet"); }
     }
 

@@ -98,10 +98,7 @@ public final class MiteCreativeTabs {
         if (item instanceof R196StoneBucketItem || item == MiteFoodPlants.BLUEBERRY_BUSH_ITEM.get() || item == MiteFoodPlants.LEMON_SEEDS.get()
                 || MiteFoods.entries().values().stream().anyMatch(entry -> entry.get() == item)) return Group.FOODS;
         var tool = MiteTools.definition(new ItemStack(item));
-        if (tool != null) return switch (tool.family()) {
-            case SWORD, DAGGER, BATTLE_AXE, WAR_HAMMER, CLUB, CUDGEL -> Group.COMBAT;
-            default -> Group.TOOLS;
-        };
+        if (tool != null) return tool.isWeapon() ? Group.COMBAT : Group.TOOLS;
         if (item instanceof ArmorItem || item instanceof AnimalArmorItem || item instanceof ArrowItem
                 || item instanceof BowItem || item instanceof ShieldItem || item instanceof GelatinousSphereItem) return Group.COMBAT;
         if (item == MiteItems.FOUR_PERSON_RAFT.get() || item instanceof FishingRodItem || item instanceof FoodOnAStickItem<?>

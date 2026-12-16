@@ -7,6 +7,7 @@ import java.util.Map;
 /** Shared server, advancement and tooltip definitions for exploration unlocks. @author NingMeng123 */
 public final class StructureUnlockRules {
     public static final long MINIMUM_DAY = 32L;
+    public static final String DUNGEONS_ARISE = "dungeons_arise";
 
     public enum Metric {
         OCEAN_SAIL_CM(200_001, true), OCEAN_DIVE_CM(30_001, true), FISH_CAUGHT(5, false),
@@ -14,7 +15,8 @@ public final class StructureUnlockRules {
         SNOW_WALK_CM(50_001, true), UNDERGROUND_WALK_CM(50_001, true), DARK_FOREST_WALK_CM(100_001, true),
         DEEP_SNEAK_CM(30_001, true), NETHER_WALK_CM(100_001, true), SOUL_VALLEY_WALK_CM(30_001, true),
         END_ISLAND_WALK_CM(50_001, true), NATURAL_STONE_MINED(256, false),
-        BRUSH_CRAFTED(1, false), EYE_CRAFTED(1, false), GOLD_ARMOR_CRAFTED(1, false), DRAGON_KILLED(1, false);
+        BRUSH_CRAFTED(1, false), EYE_CRAFTED(1, false), GOLD_ARMOR_CRAFTED(1, false), DRAGON_KILLED(1, false),
+        MITHRIL_TOOL_CRAFTED(1, false);
 
         private final long cap;
         private final boolean distance;
@@ -59,7 +61,8 @@ public final class StructureUnlockRules {
             entry("bastion_remnant", "gilded_blackstone", 0, need(Metric.NETHER_WALK_CM, 100_001), need(Metric.GOLD_ARMOR_CRAFTED, 1)),
             entry("nether_fossil", "bone_block", 0, need(Metric.SOUL_VALLEY_WALK_CM, 30_001)),
             entry("overworld_fossil", "bone", 0, need(Metric.NATURAL_STONE_MINED, 256)),
-            entry("end_city", "purpur_block", 0, need(Metric.DRAGON_KILLED, 1), need(Metric.END_ISLAND_WALK_CM, 50_001)));
+            entry("end_city", "purpur_block", 0, need(Metric.DRAGON_KILLED, 1), need(Metric.END_ISLAND_WALK_CM, 50_001)),
+            new Definition(DUNGEONS_ARISE, "mite:mithril_pickaxe", 64L, 0, List.of(need(Metric.MITHRIL_TOOL_CRAFTED, 1))));
 
     private StructureUnlockRules() {}
     public static List<Definition> definitions() { return DEFINITIONS; }
@@ -71,7 +74,8 @@ public final class StructureUnlockRules {
                 || namespace.equals("mite") && path.equals("underworld_trial_chambers");
     }
     public static Definition forStructure(String namespace, String path) {
-        if (!namespace.equals("minecraft")) return null;
+        if (namespace.equals(DUNGEONS_ARISE)) return find(DUNGEONS_ARISE);
+        if (!namespace.equals("minecraft") || path.equals(DUNGEONS_ARISE)) return null;
         String family = path.startsWith("village_") ? "village"
                 : path.equals("ruined_portal") || path.startsWith("ruined_portal_") ? "ruined_portal"
                 : path.equals("mineshaft_mesa") ? "mineshaft"

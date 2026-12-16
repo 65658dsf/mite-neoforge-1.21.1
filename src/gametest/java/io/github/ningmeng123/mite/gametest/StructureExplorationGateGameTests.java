@@ -8,6 +8,8 @@ import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import io.github.ningmeng123.mite.worldgen.R196StructureGeneration;
 import io.github.ningmeng123.mite.worldgen.StructureExplorationData;
 import io.github.ningmeng123.mite.worldgen.StructureProgressData;
+import io.github.ningmeng123.mite.worldgen.StructureUnlockAnnouncements;
+import io.github.ningmeng123.mite.advancement.StructureAdvancements;
 import java.lang.reflect.Method;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -83,7 +85,7 @@ public final class StructureExplorationGateGameTests {
     public static void allActionsAndEquipmentBitsAreRequiredByActualStartsAndCachedLocateCandidates(GameTestHelper h) throws ReflectiveOperationException {
         try (StructureUnlockTestState state = new StructureUnlockTestState(h.getLevel())) {
             for (var definition : StructureUnlockRules.definitions()) {
-                if (definition.path().equals("overworld_fossil")) continue;
+                if (definition.path().equals("overworld_fossil") || definition.path().equals(StructureUnlockRules.DUNGEONS_ARISE)) continue;
                 var structure = structure(state.level, "minecraft:" + representative(definition.path()));
                 for (var requirement : definition.requirements()) {
                     Map<Metric, Long> values = completed();
@@ -116,7 +118,7 @@ public final class StructureExplorationGateGameTests {
         try (StructureUnlockTestState state = new StructureUnlockTestState(h.getLevel())) {
             state.complete();
             for (var definition : StructureUnlockRules.definitions()) {
-                if (definition.path().equals("overworld_fossil")) continue;
+                if (definition.path().equals("overworld_fossil") || definition.path().equals(StructureUnlockRules.DUNGEONS_ARISE)) continue;
                 var holder = structure(state.level, "minecraft:" + representative(definition.path()));
                 long threshold = definition.path().equals("village") ? 1_410_000L
                         : definition.path().equals("pillager_outpost") ? 1_050_000L : 738_000L;
@@ -196,6 +198,35 @@ public final class StructureExplorationGateGameTests {
             h.assertFalse(R196StructureGeneration.fossilUnlocked(state.level), "Disabled world structure generation still overrides completed fossil progress");
         } finally {
             optionsField.set(worldData, originalOptions);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void allInstalledDungeonsAriseStructuresShareDayToolAndNotice(GameTestHelper h) throws ReflectiveOperationException {
+        try (StructureUnlockTestState state = new StructureUnlockTestState(h.getLevel())) {
+            var level = state.level;
+            var structures = level.registryAccess().registryOrThrow(Registries.STRUCTURE).holders()
+                    .filter(holder -> holder.key().location().getNamespace().equals("dungeons_arise")).toList();
+            boolean installed = net.neoforged.fml.ModList.get().isLoaded("dungeons_arise");
+            h.assertValueEqual(!structures.isEmpty(), installed, "The registry reflects the optional mod");
+            var entry = StructureAdvancements.Entry.DUNGEONS_ARISE;
+            h.assertValueEqual(level.getServer().getAdvancements().get(entry.id()) != null, installed,
+                    "The optional advancement appears only with the mod");
+            var options = level.getServer().getWorldData().worldGenOptions().withStructures(true);
+            long day64 = 1_506_000L;
+            state.at(day64, StructureProgressData.ALL_CONDITIONS);
+            for (var holder : structures) assertNativeStartRejected(h, level, holder);
+            h.assertTrue((StructureUnlockAnnouncements.available(level, options) & entry.enabledBit()) == 0,
+                    "The general equipment flag cannot unlock these structures");
+            state.values(Map.of(Metric.MITHRIL_TOOL_CRAFTED, 1L));
+            state.at(day64 - 1, 0);
+            for (var holder : structures) assertNativeStartRejected(h, level, holder);
+            state.at(day64, 0);
+            for (var holder : structures) h.assertTrue(R196StructureGeneration.canGenerate(level, holder, COORDINATE),
+                    "Day 64 and a mithril tool suffice for " + holder.key().location());
+            h.assertValueEqual((StructureUnlockAnnouncements.available(level, options) & entry.enabledBit()) != 0, installed,
+                    "All installed rooms contribute one shared notice bit");
         }
         h.succeed();
     }
