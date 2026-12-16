@@ -1,11 +1,13 @@
 package io.github.ningmeng123.mite.crafting;
 
+import io.github.ningmeng123.mite.advancement.MiteAchievements;
 import io.github.ningmeng123.mite.curse.PlayerCurses;
 import io.github.ningmeng123.mite.curse.R196Curse;
 import io.github.ningmeng123.mite.network.CraftingProgressPayload;
 import io.github.ningmeng123.mite.network.CraftingQualityPayload;
 import io.github.ningmeng123.mite.rules.EquipmentQualityRules;
 import io.github.ningmeng123.mite.survival.FoodConsumption;
+import io.github.ningmeng123.mite.worldgen.R196StructureGeneration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -246,8 +248,7 @@ public final class TimedCraftingController {
             if (previousConsumption == null) COMPLETING_CONSUMPTION.remove();
             else COMPLETING_CONSUMPTION.set(previousConsumption);
         }
-        io.github.ningmeng123.mite.worldgen.R196StructureGeneration.crafted(player, crafted);
-        io.github.ningmeng123.mite.advancement.MiteAchievements.crafted(player,crafted);
+        recordCrafted(player, crafted);
         giveOrDrop(player, crafted);
         prepared.menu().broadcastChanges();
         Prepared next = prepare(player, prepared.menu());
@@ -256,6 +257,12 @@ public final class TimedCraftingController {
             start(player, prepared.menu(), true);
         } else show(player, period, period, false);
         publishQuality(player, next);
+    }
+
+    /** Both timed menus record a completed transaction before delivery can empty the result stack. */
+    static void recordCrafted(ServerPlayer player, ItemStack crafted) {
+        R196StructureGeneration.crafted(player, crafted);
+        MiteAchievements.crafted(player, crafted);
     }
 
     public static int consumptionFor(CraftingContainer container, int vanillaCount) {

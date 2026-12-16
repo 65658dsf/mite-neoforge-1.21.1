@@ -6,7 +6,6 @@ import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.network.CraftingProgressPayload;
 import io.github.ningmeng123.mite.rules.EquipmentQualityRules;
 import io.github.ningmeng123.mite.survival.FoodConsumption;
-import io.github.ningmeng123.mite.worldgen.StructureExplorationProgress;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -211,7 +210,7 @@ public final class TimedSmithingController {
         }
         if (completion.committed) {
             // Smithing awards ITEM_CRAFTED statistics but does not fire the crafting grid event.
-            StructureExplorationProgress.crafted(player, crafted);
+            TimedCraftingController.recordCrafted(player, crafted);
             if (session.inventory) {
                 TimedCraftingController.insertWithoutDiscard(player.getInventory(), crafted);
                 if (!crafted.isEmpty()) player.drop(crafted, false);

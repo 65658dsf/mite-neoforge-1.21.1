@@ -2,6 +2,8 @@ package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
+import io.github.ningmeng123.mite.advancement.MiteAchievements;
+import io.github.ningmeng123.mite.advancement.StructureAdvancements;
 import io.github.ningmeng123.mite.combat.ShieldGuard;
 import io.github.ningmeng123.mite.crafting.MaterialUpgradeRequirements;
 import io.github.ningmeng123.mite.crafting.SmithingTableTier;
@@ -22,8 +24,11 @@ import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.Quality;
 import io.github.ningmeng123.mite.rules.EquipmentQualityRules;
 import io.github.ningmeng123.mite.rules.ExperienceRules;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules.Metric;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.github.ningmeng123.mite.survival.DualFoodData;
+import io.github.ningmeng123.mite.worldgen.StructureProgressData;
+import io.github.ningmeng123.mite.worldgen.StructureUnlockAnnouncements;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
@@ -50,6 +55,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -301,6 +307,80 @@ public final class MaterialEquipmentUpgradeGameTests {
                 ItemStack held = session.menu.getCarried();
                 h.assertTrue(carryIngots ? held.is(upgrade.addition()) && held.getCount() == 8 : held.isEmpty(),
                         "Failed requests leave the cursor unchanged");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void upgradingAPickaxeCountsForCraftingOnlyAfterTheSmithingTransactionCommits(GameTestHelper h) {
+        try (var world = new StructureUnlockTestState(h.getLevel()); var session = new SmithingSession(h, "vibranium")) {
+            world.at(1_530_000L, 0); // Display day 65.
+            var player = session.player;
+            var progress = StructureProgressData.get(world.level);
+            var advancement = player.server.getAdvancements().get(MiteAchievements.catalog().get("crystalBreaker").id());
+            var upgrade = upgrade("mite:ancient_metal_pickaxe", "mithril");
+            var crafted = Stats.ITEM_CRAFTED.get(upgrade.result());
+            session.load(upgrade, new ItemStack(upgrade.base()), 5);
+            h.assertTrue(session.menu.getSlot(3).getItem().is(upgrade.result()), "Vibranium table previews a mithril pickaxe");
+            int period = TimedSmithingController.period(player, session.menu);
+            h.assertTrue(period > 1, "The upgrade has a timed manufacturing period");
+            session.menu.clicked(3, 0, ClickType.PICKUP, player);
+            session.tick(period / 2);
+            session.menu.clicked(3, 1, ClickType.PICKUP, player);
+            h.assertFalse(TimedSmithingController.isActive(player), "Right-click cancels the first attempt");
+            session.menu.clicked(3, 0, ClickType.PICKUP, player);
+            session.menu.clicked(3, 0, ClickType.PICKUP, player);
+            session.tick(period - 1);
+            h.assertValueEqual(progress.conditions(), 0, "No equipment credit for previews, cancellation or incomplete work");
+            h.assertValueEqual(world.exploration.value(player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED), 0L, "No early tool credit");
+            h.assertFalse(player.getAdvancements().getOrStartProgress(advancement).isDone(), "No early personal achievement");
+            checkDungeonsArise(h, player, false);
+            session.tick(2);
+            h.assertTrue(session.menu.getCarried().is(upgrade.result()), "The finished pickaxe reaches the cursor");
+            h.assertValueEqual(progress.conditions(), StructureProgressData.OBSIDIAN_TOOL | StructureProgressData.MITHRIL_EQUIPMENT_CRAFTED,
+                    "The upgraded pickaxe immediately satisfies both equipment conditions");
+            h.assertValueEqual(world.exploration.value(player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED), 1L, "The tool counts for Dungeons Arise");
+            h.assertTrue(player.getAdvancements().getOrStartProgress(advancement).isDone(), "The upgrade earns Crystal Breaker");
+            h.assertValueEqual(player.getStats().getValue(crafted), 1, "One completion produces one crafting statistic");
+            checkDungeonsArise(h, player, true);
+        }
+        h.succeed();
+    }
+
+    private static void checkDungeonsArise(GameTestHelper h, ServerPlayer player, boolean complete) {
+        var entry = StructureAdvancements.Entry.DUNGEONS_ARISE;
+        var holder = player.server.getAdvancements().get(entry.id());
+        if (holder == null) return; // Optional structure pack.
+        var level = player.serverLevel();
+        var options = player.server.getWorldData().worldGenOptions().withStructures(true);
+        int enabled = StructureUnlockAnnouncements.enabled(level, options);
+        StructureAdvancements.sync(player, enabled, level.getDayTime(), StructureProgressData.get(level).conditions());
+        var progress = player.getAdvancements().getOrStartProgress(holder);
+        h.assertTrue(progress.getCriterion("structures_enabled").isDone() && progress.getCriterion("date").isDone(),
+                "Two prerequisites are met on day 65");
+        h.assertValueEqual(progress.getCriterion(Metric.MITHRIL_TOOL_CRAFTED.key()).isDone(), complete, "Shared tool criterion");
+        h.assertValueEqual(progress.isDone(), complete, "Only a finished upgrade reaches 3/3");
+        int unlocked = StructureUnlockAnnouncements.available(level, options) & entry.enabledBit();
+        h.assertValueEqual(unlocked != 0, complete, "The generation gate follows the advancement");
+        h.assertValueEqual(StructureUnlockAnnouncements.deliver(player, unlocked, 65L), complete ? 1 : 0,
+                "Each player receives the unlock once");
+        h.assertValueEqual(StructureUnlockAnnouncements.deliver(player, unlocked, 65L), 0, "No second announcement");
+    }
+
+    @GameTest(template = "empty")
+    public static void shiftClickingUpgradedWeaponsAndArmorCountsAsEquipmentButNotTools(GameTestHelper h) {
+        for (String family : List.of("sword", "helmet")) {
+            try (var world = new StructureUnlockTestState(h.getLevel()); var session = new SmithingSession(h, "mithril")) {
+                var upgrade = upgrade("mite:ancient_metal_" + family, "mithril");
+                session.load(upgrade, new ItemStack(upgrade.base()), MaterialUpgradeRequirements.ingots(new ItemStack(upgrade.result())));
+                session.menu.quickMoveStack(session.player, 3);
+                session.tick(TimedSmithingController.period(session.player, session.menu));
+                h.assertValueEqual(session.player.getInventory().countItem(upgrade.result()), 1, "Upgrade reached the inventory");
+                h.assertValueEqual(StructureProgressData.get(world.level).conditions(), StructureProgressData.MITHRIL_EQUIPMENT_CRAFTED,
+                        "Finished mithril equipment satisfies the equipment prerequisite");
+                h.assertValueEqual(world.exploration.value(session.player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED), 0L,
+                        "A " + family + " cannot satisfy a tool-only prerequisite");
             }
         }
         h.succeed();
