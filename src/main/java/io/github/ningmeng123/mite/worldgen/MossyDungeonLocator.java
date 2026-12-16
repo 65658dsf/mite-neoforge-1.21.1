@@ -7,6 +7,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
@@ -28,7 +29,22 @@ public final class MossyDungeonLocator {
 
     @Nullable
     public static BlockPos findNearest(ServerLevel level, BlockPos origin) {
+        return findNearest(level, origin, MossyDungeonDiscoveries.get(level));
+    }
+
+    /** Claim the room on the server thread before delivering the coordinates, even for uses in the same tick. */
+    @Nullable
+    public static BlockPos discoverNearest(ServerLevel level, Player player) {
+        var data = MossyDungeonDiscoveries.get(level);
+        BlockPos target = findNearest(level, player.blockPosition(), data);
+        if (target != null) data.record(level.dimension().location().toString(), target.asLong());
+        return target;
+    }
+
+    @Nullable
+    private static BlockPos findNearest(ServerLevel level, BlockPos origin, MossyDungeonDiscoveries data) {
         ServerChunkCache chunks = level.getChunkSource();
+        String dimension = level.dimension().location().toString();
         BlockPos nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
         int minX = SectionPos.blockToSectionCoord(origin.getX() - SEARCH_RADIUS);
@@ -44,7 +60,7 @@ public final class MossyDungeonLocator {
                     int dz = pos.getZ() - origin.getZ();
                     double distance = pos.distSqr(origin);
                     if (dx * dx + dz * dz > SEARCH_RADIUS * SEARCH_RADIUS || distance >= nearestDistance
-                            || !chunk.getBlockState(pos).is(Blocks.SPAWNER)
+                            || !chunk.getBlockState(pos).is(Blocks.SPAWNER) || data.contains(dimension, pos.asLong())
                             || !level.getWorldBorder().isWithinBounds(pos)
                             || PlayerPlacedBlocks.isPlaced(chunk, pos)
                             || !(chunk.getBlockEntity(pos) instanceof SpawnerBlockEntity spawner)) continue;
