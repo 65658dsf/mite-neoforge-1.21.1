@@ -735,6 +735,15 @@ public final class MonsterTargetMeleeGameTests {
 
     @GameTest(template = "empty", batch = "drowned_shoreline", timeoutTicks = 600)
     public static void daytimeDrownedFollowsAnAcquiredPlayerOntoLand(GameTestHelper h) {
+        daytimeShoreline(h, true);
+    }
+
+    @GameTest(template = "empty", batch = "drowned_dry_target", timeoutTicks = 600)
+    public static void daytimeDrownedAcquiresAPlayerWhoNeverEntersTheWater(GameTestHelper h) {
+        daytimeShoreline(h, false);
+    }
+
+    private static void daytimeShoreline(GameTestHelper h, boolean startsInWater) {
         var level = h.getLevel();
         long oldTime = level.getDayTime();
         level.setDayTime(1000L);
@@ -755,8 +764,10 @@ public final class MonsterTargetMeleeGameTests {
         player.setHealth(player.getMaxHealth());
         Vec3 shore = Vec3.atBottomCenterOf(origin.offset(8, 1, 0));
         Vec3 pool = Vec3.atBottomCenterOf(origin.east(2));
-        player.moveTo(shore);
+        player.moveTo(startsInWater ? pool : shore);
         player.setNoGravity(true);
+        // The embedded connection does not tick player movement and fluid state.
+        player.doTick();
         var drowned = EntityType.DROWNED.create(level);
         drowned.moveTo(Vec3.atBottomCenterOf(origin));
         EventHooks.finalizeMobSpawn(drowned, level, level.getCurrentDifficultyAt(origin), MobSpawnType.SPAWN_EGG, null);
@@ -783,27 +794,28 @@ public final class MonsterTargetMeleeGameTests {
         h.startSequence().thenWaitUntil(() -> {
             h.assertTrue(level.isDay(), "The shoreline case runs during the day");
             h.assertTrue(drowned.isInWater(), "The drowned should tick in the prepared pool: " + drowned.position());
-            h.assertTrue(level.players().contains(player) && drowned.hasLineOfSight(player), "The survival player is visible on the shore");
+            h.assertTrue(level.players().contains(player) && drowned.hasLineOfSight(player), "The survival player is visible");
+            h.assertTrue(player.isInWater() == startsInWater, "The player starts on the intended side of the shoreline");
+            h.assertTrue(selector.canUse(), "The native player selector can start a daytime hunt on either side of the shore");
         }).thenExecute(() -> {
-            for (int i = 0; i < 64; ++i) {
-                h.assertFalse(selector.canUse(), "An unprovoked drowned still does not acquire dry players during the day");
+            if (!startsInWater) {
+                scan(drowned);
+                h.assertTrue(drowned.getTarget() == player, "The nearby scan also acquires a dry player in daylight");
             }
-            player.moveTo(pool);
-            // The embedded connection does not tick player movement and fluid state.
-            player.doTick();
-            h.assertTrue(player.isInWater(), "The survival player enters the pool");
             drowned.setNoGravity(false);
             drowned.setNoAi(false);
         }).thenWaitUntil(() -> {
-            h.assertTrue(player.isInWater() && drowned.getTarget() == player, "The native selector acquires the player in water");
+            h.assertTrue(drowned.getTarget() == player, "The drowned acquires the unprovoked player in daylight");
         }).thenExecute(() -> {
-            player.moveTo(shore);
-            player.setDeltaMovement(Vec3.ZERO);
-            player.doTick();
-            h.assertFalse(player.isInWater(), "The survival player exits the pool");
+            if (startsInWater) {
+                player.moveTo(shore);
+                player.setDeltaMovement(Vec3.ZERO);
+                player.doTick();
+            }
+            h.assertFalse(player.isInWater(), "The survival player is on dry land");
             healthAtShore[0] = player.getHealth();
         }).thenWaitUntil(() -> {
-            h.assertTrue(drowned.getTarget() == player, "The drowned retains the same player when they leave the water");
+            h.assertTrue(drowned.getTarget() == player, "The drowned keeps its player target on dry land");
             h.assertTrue(!drowned.isInWater() && !player.isInWater() && player.getHealth() < healthAtShore[0],
                     "The drowned should reach the dry shore and land a melee hit: " + drowned.position());
         }).thenExecute(() -> player.moveTo(shore.add(0D, 100D, 0D)))

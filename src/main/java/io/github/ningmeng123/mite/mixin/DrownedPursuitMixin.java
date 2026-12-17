@@ -13,13 +13,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Lets a drowned pursue its current player target across the shoreline. @author NingMeng123 */
+/** Lets drowned acquire and pursue players on both sides of the shoreline, including by day. @author NingMeng123 */
 @Mixin(Drowned.class)
 public abstract class DrownedPursuitMixin {
     @ModifyReturnValue(method = "okTarget", at = @At("RETURN"))
-    private boolean mite$allowPursuitOntoLand(boolean allowed, @Nullable LivingEntity target) {
+    private boolean mite$allowPlayersOnLand(boolean allowed, @Nullable LivingEntity target) {
         Drowned drowned = (Drowned)(Object)this;
-        return allowed || target instanceof Player && target == drowned.getTarget() && drowned.canAttack(target);
+        return allowed || target instanceof Player && drowned.canAttack(target);
     }
 
     @Mixin(targets = "net.minecraft.world.entity.monster.Drowned$DrownedGoToWaterGoal")
