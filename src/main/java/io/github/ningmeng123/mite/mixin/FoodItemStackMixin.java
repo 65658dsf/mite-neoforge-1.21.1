@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.registry.MiteFoodCatalog;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -14,8 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FoodItemStackMixin {
     @Inject(method="getUseDuration",at=@At("RETURN"),cancellable=true)
     private void mite$foodDuration(LivingEntity entity,CallbackInfoReturnable<Integer> cir) {
-        if(MiteFoodCatalog.profile((ItemStack)(Object)this)!=null)
-            cir.setReturnValue(Math.max(1,io.github.ningmeng123.mite.api.MiteExtensions.policy().foodUseDuration((ItemStack)(Object)this,entity,32)));
+        ItemStack stack = (ItemStack)(Object)this;
+        if (MiteFoodCatalog.profile(stack) != null)
+            cir.setReturnValue(Math.max(1, MiteExtensions.policy().foodUseDuration(stack, entity, MiteFoodCatalog.useTicks(stack))));
     }
     @Inject(method="getUseAnimation",at=@At("RETURN"),cancellable=true)
     private void mite$foodAnimation(CallbackInfoReturnable<UseAnim> cir) {

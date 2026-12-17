@@ -174,6 +174,8 @@ public final class FoodCatalogGameTests {
         checkEffect(helper, Items.ENCHANTED_GOLDEN_APPLE, MobEffects.ABSORPTION, 2400, 3, 1F);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var apple = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+        helper.assertValueEqual(apple.getUseDuration(player), 10, "Enchanted apple takes half a second");
+        helper.assertValueEqual(new ItemStack(Items.GOLDEN_APPLE).getUseDuration(player), 32, "Ordinary golden apple is unchanged");
         helper.assertTrue(apple.finishUsingItem(helper.getLevel(), player).isEmpty(), "The serving is consumed");
         helper.assertValueEqual(player.getAbsorptionAmount(), 16F, "Eight golden hearts are available to absorb damage");
         helper.assertValueEqual(player.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier(), 1, "Resistance II is active on the player");
@@ -247,7 +249,7 @@ public final class FoodCatalogGameTests {
             helper.assertValueEqual(food.nutrition(), profile.satiation(), "Native HUD metadata represents S, not modern saturation: " + item);
             helper.assertValueEqual(food.saturation(), item == Items.WHEAT_SEEDS ? 1F : profile.saturationGain(),
                     "AppleSkin metadata shows the actual native saturation gain: " + item);
-            helper.assertValueEqual(food.eatDurationTicks(), 32, "Catalog use duration is32 ticks: " + item);
+            helper.assertValueEqual(food.eatDurationTicks(), item == Items.ENCHANTED_GOLDEN_APPLE ? 10 : 32, "Catalog duration: " + item);
         });
     }
 

@@ -727,7 +727,7 @@
       "drink": false,
       "always_edible": true,
       "stack_limit": 16,
-      "use_ticks": 32,
+      "use_ticks": 10,
       "effects": [
         {
           "effect": "regeneration",

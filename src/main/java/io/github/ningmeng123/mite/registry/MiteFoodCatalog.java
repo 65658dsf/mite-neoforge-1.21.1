@@ -51,6 +51,12 @@ public final class MiteFoodCatalog {
     /** Explicit modern and user-requested adaptations; these are not unchanged R196 values. */
     public static Map<Item, FoodProfile> modernProfiles() { return Catalog.MODERN_PROFILES; }
 
+    /** External foods keep the standard MITE duration even if the native item overrides it. */
+    public static int useTicks(ItemStack stack) {
+        Entry entry = Catalog.ENTRIES.get(stack.getItem());
+        return entry == null ? 32 : entry.useTicks();
+    }
+
     @Nullable
     public static FoodProfile profile(ItemStack stack) {
         if (stack.isEmpty()) return null;
