@@ -171,6 +171,10 @@ public final class MonsterFarmlandGameTests {
         // fixture from clearing its fields or leaving its entity in a loaded but non-ticking chunk.
         fixture.mob.targetSelector.removeAllGoals(goal -> true);
         fixture.mob.goalSelector.removeAllGoals(goal -> !(goal instanceof MonsterFarmlandGoal));
+        // HostileAiRange pauses ordinary goals in empty chunks. Keep the zombie active without giving it prey.
+        var observer = helper.makeMockServerPlayerInLevel();
+        observer.moveTo(fixture.origin.north(5).above(2).getCenter());
+        observer.setNoGravity(true);
         double initialX = fixture.mob.getX();
         var chunks = java.util.stream.Stream.of(new ChunkPos(fixture.origin), new ChunkPos(fixture.farm)).distinct().toList();
         var ticket = TicketType.<Integer>create("mite_live_farmland_test", java.util.Comparator.naturalOrder(), 240);
@@ -178,7 +182,10 @@ public final class MonsterFarmlandGameTests {
         Runnable cleanup = () -> {
             if (cleaned[0]) return;
             cleaned[0] = true;
-            try { fixture.close(); }
+            try {
+                fixture.level.getServer().getPlayerList().remove(observer);
+                fixture.close();
+            }
             finally { for (var chunk : chunks) fixture.level.getChunkSource().removeRegionTicket(ticket, chunk, 2, ticketKey); }
         };
         helper.testInfo.addListener(new GameTestListener() {

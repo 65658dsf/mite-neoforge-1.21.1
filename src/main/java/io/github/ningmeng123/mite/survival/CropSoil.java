@@ -9,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
@@ -73,6 +74,7 @@ public final class CropSoil {
 
     /** Returns whether the native FarmBlock caller may replace this soil with dirt. */
     public static boolean trample(Level level, BlockPos soil, float fallDistance, Entity entity) {
+        if (entity instanceof ItemEntity) return false;
         if ((entity.getType().getCategory() == MobCategory.MONSTER || entity instanceof R196Bat)
                 && !MonsterFarmland.allowed(entity)) return false;
         if (!(level instanceof ServerLevel server) || entity instanceof Slime && !(entity instanceof MagmaCube)

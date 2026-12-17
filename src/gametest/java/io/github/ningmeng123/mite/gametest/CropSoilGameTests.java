@@ -129,6 +129,25 @@ public final class CropSoilGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void droppedItemsCannotTrampleCropsOrDryFarmland(GameTestHelper helper) {
+        try (var f = new Fixture(helper)) {
+            var soil = soil(0, false);
+            var item = new ItemEntity(f.level, f.pos.getX() + .5, f.pos.getY() + 1, f.pos.getZ() + .5, new ItemStack(Items.STONE));
+            try {
+                f.set(f.pos, soil);
+                for (var crop : new BlockState[]{Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, 7),
+                        Blocks.WHEAT.defaultBlockState(), Blocks.MELON_STEM.defaultBlockState()}) {
+                    f.set(f.pos.above(), crop);
+                    Blocks.FARMLAND.fallOn(f.level, soil, f.pos, item, 5F);
+                    helper.assertValueEqual(f.level.getBlockState(f.pos.above()), crop, "A dropped stack leaves the plant intact");
+                    helper.assertValueEqual(f.level.getBlockState(f.pos), soil, "Dry farmland is also untouched");
+                }
+            } finally { item.discard(); }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void wetOrFertilizedSoilResistsTramplingButThePlantDoesNot(GameTestHelper helper) {
         try (var f = new Fixture(helper)) {
             var player = helper.makeMockPlayer(GameType.SURVIVAL);
