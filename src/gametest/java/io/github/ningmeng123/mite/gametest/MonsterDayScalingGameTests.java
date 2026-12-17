@@ -306,7 +306,7 @@ public final class MonsterDayScalingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void attributedMeleeArrowsExplosionsAndSpellsScaleActualHealthLossExactlyOnce(GameTestHelper helper) {
+    public static void attributedMeleeArrowsAndExplosionsScaleActualHealthLossExactlyOnce(GameTestHelper helper) {
         try (Progress ignored = new Progress(helper)) {
             set(helper, 1L);
             Mob attacker = mob(helper, EntityType.ZOMBIE), target = cow(helper);
@@ -319,7 +319,7 @@ public final class MonsterDayScalingGameTests {
             hit(helper, target, target.damageSources().arrow(arrow, attacker), 6F, 6.1F);
             set(helper, 65L);
             for (DamageSource source : List.of(target.damageSources().mobAttack(attacker), target.damageSources().arrow(arrow, attacker),
-                    target.damageSources().explosion(attacker, attacker), target.damageSources().indirectMagic(arrow, attacker))) {
+                    target.damageSources().explosion(attacker, attacker))) {
                 hit(helper, target, source, 20F, 26.912F);
                 hit(helper, target, source, 6F, 12.4F);
             }
@@ -327,6 +327,27 @@ public final class MonsterDayScalingGameTests {
             hit(helper, target, target.damageSources().arrow(arrow, attacker), 20F, 31.21792F);
             helper.assertTrue(!attacker.getAttribute(Attributes.ATTACK_DAMAGE).hasModifier(HEALTH), "No health multiplier is installed on attack damage");
             arrow.discard(); target.discard(); attacker.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void witchPotionsAndMonsterBreathKeepTheirPotencyAtEveryDate(GameTestHelper helper) {
+        try (Progress ignored = new Progress(helper)) {
+            Mob witch = mob(helper, EntityType.WITCH), zombie = mob(helper, EntityType.ZOMBIE), target = cow(helper);
+            var potion = EntityType.POTION.create(helper.getLevel());
+            var cloud = EntityType.AREA_EFFECT_CLOUD.create(helper.getLevel());
+            potion.setOwner(witch);
+            cloud.setOwner(zombie);
+            var types = helper.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
+            for (long day : new long[]{1, 65, 161}) {
+                set(helper, day);
+                hit(helper, target, target.damageSources().indirectMagic(potion, witch), 6F, 6F);
+                hit(helper, target, target.damageSources().indirectMagic(cloud, zombie), 6F, 6F);
+                hit(helper, target, new DamageSource(types.getHolderOrThrow(DamageTypes.MAGIC), witch), 6F, 6F);
+                hit(helper, target, new DamageSource(types.getHolderOrThrow(DamageTypes.DRAGON_BREATH), cloud, zombie), 6F, 6F);
+            }
+            potion.discard(); cloud.discard(); target.discard(); witch.discard(); zombie.discard();
         }
         helper.succeed();
     }

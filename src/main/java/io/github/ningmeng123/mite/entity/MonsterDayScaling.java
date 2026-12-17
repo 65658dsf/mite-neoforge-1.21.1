@@ -24,6 +24,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -184,7 +185,9 @@ public final class MonsterDayScaling {
         if ((causingEntity == null || causingEntity == directEntity) && directEntity instanceof Projectile projectile)
             causingEntity = projectile.getOwner();
         if (!(causingEntity instanceof Mob attacker)) return;
-        if (directEntity == attacker && source.is(DamageTypes.MOB_ATTACK) && MonsterMeleeScaling.active(attacker)) {
+        // Potions and breath clouds carry a monster owner, but their magic has a fixed potency.
+        if (source.is(Tags.DamageTypes.IS_MAGIC)
+                || directEntity == attacker && source.is(DamageTypes.MOB_ATTACK) && MonsterMeleeScaling.active(attacker)) {
             double multiplier = MonsterBirthScaling.damageMultiplier(attacker);
             if (multiplier != 1D) event.setAmount((float)Math.min(Float.MAX_VALUE, amount * multiplier));
         } else event.setAmount(scaledOwnedDamage(attacker, amount));
