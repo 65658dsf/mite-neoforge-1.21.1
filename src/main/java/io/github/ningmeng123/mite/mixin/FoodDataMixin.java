@@ -161,7 +161,7 @@ public abstract class FoodDataMixin implements DualFoodData {
     }
     // Apply the requested 15% increase once, including metabolism and regeneration.
     @ModifyVariable(method="addExhaustion(F)V",at=@At("HEAD"),argsOnly=true,ordinal=0,require=1,allow=1)
-    private float mite$increaseHungerRate(float amount) { return amount*1.15F; }
+    private float mite$increaseHungerRate(float amount) { return amount * NutritionRules.EXHAUSTION_MULTIPLIER; }
     @Inject(method="addExhaustion",at=@At("HEAD"),cancellable=true)
     private void mite$ignoreInvulnerableHunger(float amount,CallbackInfo ci) {
         if(mite$player!=null && (mite$player.isCreative() || mite$player.isSpectator() || mite$player.getAbilities().invulnerable))

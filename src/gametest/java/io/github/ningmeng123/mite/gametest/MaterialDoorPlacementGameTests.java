@@ -63,6 +63,11 @@ public final class MaterialDoorPlacementGameTests {
                 player.setItemInHand(InteractionHand.MAIN_HAND, held);
                 var result = held.useOn(context(player, pos));
                 h.assertTrue(result.consumesAction(), "A framed survival door item places: " + door + "/" + facing + "/" + side);
+                float cost = door == sourceDoor("ancient_metal") ? 8F
+                        : door == sourceDoor("mithril") || door == sourceDoor("adamantium") ? 20F : 2F;
+                h.assertTrue(Math.abs(player.getFoodData().getExhaustionLevel() - cost) < .00001F,
+                        "Metal door pays the material cost once, capped at 20: " + door);
+                player.getFoodData().setExhaustion(0F);
                 assertHalves(h, door, pos, false);
                 h.assertTrue(held.isEmpty(), "Accepted placement consumes exactly one door");
                 h.assertTrue(!h.getLevel().captureBlockSnapshots && h.getLevel().capturedBlockSnapshots.isEmpty(), "Placement finishes its NeoForge snapshot transaction");

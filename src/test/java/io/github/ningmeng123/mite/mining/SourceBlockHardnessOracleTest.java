@@ -56,6 +56,16 @@ class SourceBlockHardnessOracleTest {
     }
 
     @Test
+    void legacyWallHardnessAlreadyIncludesTheSixEighthsFactor() {
+        for (String path : new String[]{"cobblestone_wall", "mossy_cobblestone_wall"}) {
+            float mapped = BlockHardnessRules.effectiveHardness("minecraft", path, false, 2F);
+            assertEquals(1.5F, BlockHardnessRules.placementHardness("minecraft", path, mapped));
+        }
+        assertEquals(3.5F, BlockHardnessRules.placementHardness("other", "cobbled_deepslate_wall", 3.5F));
+        assertEquals(-1F, BlockHardnessRules.placementHardness("minecraft", "cobblestone_wall", -1F));
+    }
+
+    @Test
     void placementUsesSourceMetadataZeroWithoutChangingMiningStateHardness() {
         assertEquals(.05F, BlockHardnessRules.placementHardness("minecraft", "snow", .4F));
         assertEquals(.2F, BlockHardnessRules.placementHardness("minecraft", "vine", .8F));

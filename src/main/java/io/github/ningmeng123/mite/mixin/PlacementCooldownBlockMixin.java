@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.enchantment.EnduranceActions;
 import io.github.ningmeng123.mite.world.PlacementDelay;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
@@ -21,6 +22,9 @@ public abstract class PlacementCooldownBlockMixin {
     @Inject(method = "place", at = @At("RETURN"))
     private void mite$completedBlockPlacement(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> callback) {
         if (callback.getReturnValue().consumesAction()) {
+            // Water plants use BlockItem.place directly, outside NeoForge's useOn snapshot transaction.
+            if (!context.getLevel().isClientSide && !context.getLevel().captureBlockSnapshots)
+                EnduranceActions.placing(context.getPlayer(), (BlockItem)(Object)this, context.getClickedPos());
             PlacementDelay.blockPlaced(context.getPlayer(), context.getLevel(),
                     (Object) this instanceof SolidBucketItem);
         }

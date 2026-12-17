@@ -1,0 +1,32 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:fletching_table",
+    "minecraft:smithing_table",
+    "minecraft:cartography_table",
+    "minecraft:loom",
+    "mite:flint_crafting_table",
+    "mite:obsidian_crafting_table",
+    "mite:copper_crafting_table",
+    "mite:silver_crafting_table",
+    "mite:gold_crafting_table",
+    "mite:iron_crafting_table",
+    "mite:ancient_metal_crafting_table",
+    "mite:mithril_crafting_table",
+    "mite:adamantium_crafting_table",
+    "mite:vibranium_crafting_table",
+    "mite:obsidian_fletching_table",
+    "mite:copper_fletching_table",
+    "mite:silver_fletching_table",
+    "mite:gold_fletching_table",
+    "mite:iron_fletching_table",
+    "mite:ancient_metal_fletching_table",
+    "mite:mithril_fletching_table",
+    "mite:adamantium_fletching_table",
+    "mite:vibranium_fletching_table",
+    "mite:ancient_metal_smithing_table",
+    "mite:mithril_smithing_table",
+    "mite:adamantium_smithing_table",
+    "mite:vibranium_smithing_table"
+  ]
+}

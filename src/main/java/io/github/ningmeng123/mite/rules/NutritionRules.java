@@ -11,6 +11,7 @@ public final class NutritionRules {
     public static final int SEVERE_RESISTANCE = 2;
     public static final float HUNGER_PER_TICK = 0.002F;
     public static final float HUNGER_PER_FOOD_UNIT = 4F;
+    public static final float EXHAUSTION_MULTIPLIER = 1.15F;
     public static final float NUTRITION_ONLY_HUNGER_PER_TICK = 0.0005F;
 
     private NutritionRules() {}

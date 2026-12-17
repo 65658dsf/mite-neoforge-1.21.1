@@ -1,13 +1,12 @@
 package io.github.ningmeng123.mite.enchantment;
 
 import io.github.ningmeng123.mite.Mite;
-import io.github.ningmeng123.mite.mining.MiningProgress;
-import io.github.ningmeng123.mite.rules.BlockHardnessRules;
+import io.github.ningmeng123.mite.rules.NutritionRules;
+import io.github.ningmeng123.mite.survival.PlacementCosts;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -32,11 +31,10 @@ public final class EnduranceActions {
     public static void throwing(Player player) { spend(player, .25F); }
     public static void tilling(Player player, float hardness) { spend(player, Math.max(0F, hardness) / 2F); }
 
-    public static void placing(Player player, BlockState placed, BlockPos pos) {
-        float hardness = MiningProgress.effectiveHardness(placed, placed.getDestroySpeed(player.level(), pos));
-        var id = BuiltInRegistries.BLOCK.getKey(placed.getBlock());
-        hardness = BlockHardnessRules.placementHardness(id.getNamespace(), id.getPath(), hardness);
-        spend(player, Math.min(hardness, 20F));
+    public static void placing(Player player, BlockItem item, BlockPos pos) {
+        if (player == null || player.level().isClientSide) return;
+        // uf.tryPlaceHeldItemAsBlock specifies the final cost. FoodData applies the global multiplier on entry.
+        spend(player, PlacementCosts.exhaustion(item, player.level(), pos) / NutritionRules.EXHAUSTION_MULTIPLIER);
     }
 
     @SubscribeEvent
