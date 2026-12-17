@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.survival;
 
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.R196DiggerGoal;
 import io.github.ningmeng123.mite.world.LunarWeather;
 import io.github.ningmeng123.mite.worldgen.R196OutdoorChecks;
@@ -59,10 +60,13 @@ public final class PlayerRest {
         return io.github.ningmeng123.mite.worldgen.R196MobSpawning.category(mob)
                 == io.github.ningmeng123.mite.rules.R196SpawnRules.Category.MONSTER;
     }
+    static boolean threatens(Mob mob, ServerPlayer player) {
+        return mob.isAlive() && hostile(mob) && HostileAiRange.threatensPlayer(mob, player);
+    }
     public static Mob threat(ServerPlayer player, BlockPos bed) {
         Mob closest = null; double best = Double.MAX_VALUE;
         for (Mob mob : player.serverLevel().getEntitiesOfClass(Mob.class,
-                new AABB(bed.getX()-8, bed.getY()-5, bed.getZ()-8, bed.getX()+8, bed.getY()+5, bed.getZ()+8), m -> m.isAlive() && hostile(m))) {
+                new AABB(bed.getX()-8, bed.getY()-5, bed.getZ()-8, bed.getX()+8, bed.getY()+5, bed.getZ()+8), m -> threatens(m, player))) {
             Path path = mob.getNavigation().createPath(bed, 1);
             if (path == null || path.getEndNode() == null) continue;
             var end = path.getEndNode();

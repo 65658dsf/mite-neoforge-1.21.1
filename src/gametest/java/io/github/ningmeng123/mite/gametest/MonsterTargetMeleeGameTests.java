@@ -1,12 +1,19 @@
 package io.github.ningmeng123.mite.gametest;
 
+import io.github.ningmeng123.mite.entity.DistantPursuit;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
+import io.github.ningmeng123.mite.entity.MobCombat;
 import io.github.ningmeng123.mite.entity.MobKind;
+import io.github.ningmeng123.mite.entity.NativeArachnidEvents;
 import io.github.ningmeng123.mite.entity.R196MonsterAi;
 import io.github.ningmeng123.mite.entity.SourceMeleeGoal;
 import io.github.ningmeng123.mite.entity.SourceMonsterTargetMemory;
 import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.github.ningmeng123.mite.entity.SourceRangedAttackGoal;
+import io.github.ningmeng123.mite.phantom.PhantomBladeSystem;
 import io.github.ningmeng123.mite.registry.MiteMobs;
+import io.github.ningmeng123.mite.registry.MitePhantomBlades;
+import io.github.ningmeng123.mite.survival.PlayerRest;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.UUID;
@@ -31,8 +38,10 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -541,6 +550,187 @@ public final class MonsterTargetMeleeGameTests {
             player.setGameMode(GameType.SURVIVAL);
         }
         @Override public void close() { player.server.getPlayerList().remove(player); channel.finishAndReleaseAll(); }
+    }
+
+    private static void scan(Mob mob) {
+        mob.tickCount = 10 + Math.floorMod(-mob.getId(), 10);
+        HostileAiRange.acquireInCube(mob);
+    }
+
+    @GameTest(template = "empty", batch = "neutral_species")
+    public static void sharedScanLeavesOtherNeutralSpeciesAloneAndKeepsHostileVariants(GameTestHelper h) {
+        var origin = h.absolutePos(BlockPos.ZERO).atY(h.getLevel().getMaxBuildHeight() - 8).getCenter();
+        try (var fixture = new SurvivalPlayer(h)) {
+            var player = fixture.player;
+            player.moveTo(origin.add(4, 0, 0));
+            for (EntityType<? extends Mob> type : java.util.List.of(EntityType.WOLF, EntityType.BEE, EntityType.POLAR_BEAR,
+                    EntityType.IRON_GOLEM, EntityType.DOLPHIN, EntityType.LLAMA, EntityType.PANDA, MiteMobs.type(MobKind.DIRE_WOLF))) {
+                var neutral = type.create(h.getLevel());
+                neutral.moveTo(origin);
+                scan(neutral);
+                h.assertTrue(neutral.getTarget() == null, "Proximity alone cannot provoke " + type);
+                neutral.discard();
+            }
+            for (EntityType<? extends Mob> type : java.util.List.of(EntityType.CAVE_SPIDER, MiteMobs.type(MobKind.WOOD_SPIDER),
+                    MiteMobs.type(MobKind.BLACK_WIDOW_SPIDER), MiteMobs.type(MobKind.DEMON_SPIDER),
+                    MiteMobs.type(MobKind.PHASE_SPIDER), MiteMobs.type(MobKind.HELLHOUND))) {
+                var hostile = type.create(h.getLevel());
+                hostile.moveTo(origin);
+                scan(hostile);
+                h.assertTrue(hostile.getTarget() == player, "The hostile variant still acquires players outdoors " + type);
+                hostile.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "pigman_anger")
+    public static void pigmenIgnorePlayersAndZombieAlertsButRetaliateTogether(GameTestHelper h) {
+        var pig = mob(h, EntityType.ZOMBIFIED_PIGLIN, 0, 50, 0);
+        var ally = mob(h, EntityType.ZOMBIFIED_PIGLIN, 1, 50, 0);
+        var zombie = mob(h, EntityType.ZOMBIE, 2, 50, 0);
+        try (var fixture = new SurvivalPlayer(h)) {
+            var player = fixture.player;
+            player.moveTo(pig.position().add(4, 0, 0));
+            scan(pig);
+            scan(zombie);
+            h.assertTrue(zombie.getTarget() == player, "Ordinary zombie sees and acquires the survival player");
+            h.assertTrue(pig.getTarget() == null, "A calm pigman does not acquire the same player");
+            zombie.setTarget(null);
+            zombie.setLastHurtByMob(player);
+            var revenge = new SourceMonsterTargeting.Revenge(zombie, true);
+            h.assertTrue(revenge.canUse(), "Zombie can retaliate");
+            revenge.start();
+            h.assertTrue(pig.getTarget() == null && ally.getTarget() == null, "A zombie cannot recruit neutral pigmen");
+            var memory = (SourceMonsterTargetMemory)pig;
+            memory.mite$pendingTarget(player.getUUID());
+            pig.tickCount = 20;
+            SourceMonsterTargeting.restorePendingTarget(pig);
+            h.assertTrue(pig.getTarget() == null && memory.mite$pendingTarget() == null,
+                    "A stale target UUID without anger cannot provoke a pigman");
+            pig.setPersistentAngerTarget(UUID.randomUUID());
+            pig.startPersistentAngerTimer();
+            scan(pig);
+            h.assertFalse(HostileAiRange.threatensPlayer(pig, player) || pig.getTarget() != null,
+                    "Anger at someone else cannot be transferred to the nearest player");
+            pig.setPersistentAngerTarget(player.getUUID());
+            pig.startPersistentAngerTimer();
+            memory.mite$pendingTarget(player.getUUID());
+            pig.tickCount = 30;
+            SourceMonsterTargeting.restorePendingTarget(pig);
+            h.assertTrue(pig.getTarget() == player, "Saved anger against this player can still resume");
+            pig.stopBeingAngry();
+            player.moveTo(pig.position().add(30, 0, 0));
+            h.assertFalse(HostileAiRange.sleeping(pig), "Distant pursuit must leave native anger timers running");
+            player.moveTo(pig.position().add(4, 0, 0));
+            h.assertTrue(pig.hurt(pig.damageSources().playerAttack(player), 1F), "Pigman really takes damage");
+            pig.targetSelector.tick();
+            h.assertTrue(pig.getTarget() == player && ally.getTarget() == player, "Hitting a pigman alerts its peers");
+        } finally { pig.discard(); ally.discard(); zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "spider_daylight")
+    public static void brightOutdoorSpiderKeepsItsNightTargetButWillNotStartANewHunt(GameTestHelper h) {
+        var level = h.getLevel();
+        long oldTime = level.getDayTime();
+        var spider = EntityType.SPIDER.create(level);
+        // This unregistered spider can exercise a distant route update in the same server tick.
+        spider.setId(spider.getId() + Math.floorMod(-level.getGameTime() - spider.getId(), DistantPursuit.INTERVAL));
+        spider.moveTo(h.absolutePos(BlockPos.ZERO).atY(level.getMaxBuildHeight() - 8).getCenter());
+        try (var fixture = new SurvivalPlayer(h)) {
+            var player = fixture.player;
+            player.moveTo(spider.position().add(4, 0, 0));
+            player.getInventory().setItem(0, new ItemStack(MitePhantomBlades.get("vibranium")));
+            level.setDayTime(18000L);
+            level.updateSkyBrightness();
+            scan(spider);
+            h.assertTrue(spider.getTarget() == player, "An unprovoked spider can hunt in the dark");
+            h.assertTrue(PhantomBladeSystem.validTarget(player, spider), "The night hunter is within blade range");
+            level.setDayTime(6000L);
+            level.updateSkyBrightness();
+            h.assertTrue(NativeArachnidEvents.peacefulHere(spider), "Bright outdoor fixture");
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(spider));
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(spider));
+            h.assertTrue(spider.getTarget() == player, "Sunrise does not interrupt an existing hunt");
+            h.assertTrue(PhantomBladeSystem.validTarget(player, spider), "The spider is still attacking after sunrise");
+            player.moveTo(spider.position().add(30, 0, 0));
+            h.assertTrue(HostileAiRange.sleeping(spider), "A distant night target keeps its existing pursuit route");
+            var escaped = h.makeMockPlayer(GameType.SURVIVAL);
+            escaped.moveTo(spider.position().add(0, -200, 0));
+            spider.setTarget(escaped);
+            new DistantPursuit(spider).tick(spider);
+            h.assertTrue(spider.getTarget() == null, "A lost target cannot be replaced by another visible player after sunrise");
+            h.assertFalse(HostileAiRange.sleeping(spider), "Distant pursuit cannot start a daylight hunt");
+            player.moveTo(spider.position().add(4, 0, 0));
+            scan(spider);
+            spider.tickCount += Math.floorMod(-MobCombat.ticksWithOffset(spider), 10);
+            NativeArachnidEvents.acquireTarget(spider);
+            h.assertTrue(spider.getTarget() == null, "The nearby scan cannot restart a daylight hunt");
+            h.assertFalse(PhantomBladeSystem.validTarget(player, spider), "Automated defense cannot provoke the peaceful spider");
+            spider.setLastHurtByMob(player);
+            spider.targetSelector.tick();
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(spider));
+            h.assertTrue(spider.getTarget() == player, "The spider can still defend itself in the light");
+            h.assertTrue(PhantomBladeSystem.validTarget(player, spider), "Automated defense can respond to a hostile spider");
+        } finally {
+            spider.discard();
+            level.setDayTime(oldTime);
+            level.updateSkyBrightness();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "neutral_rest")
+    public static void aPathToBedOnlyMattersWhenThePigmanIsAngryAtTheSleeper(GameTestHelper h) {
+        var pig = mob(h, EntityType.ZOMBIFIED_PIGLIN, 0, 50, 0);
+        var level = h.getLevel();
+        var floor = pig.blockPosition().below();
+        var bed = pig.blockPosition().east(4);
+        try (var fixture = new SurvivalPlayer(h)) {
+            for (int x = 0; x <= 4; ++x) level.setBlockAndUpdate(floor.east(x), Blocks.STONE.defaultBlockState());
+            pig.setOnGround(true);
+            var player = fixture.player;
+            player.moveTo(Vec3.atBottomCenterOf(bed));
+            h.assertTrue(PlayerRest.threat(player, bed) == null, "A reachable neutral pigman does not prevent rest");
+            pig.setPersistentAngerTarget(player.getUUID());
+            pig.startPersistentAngerTimer();
+            h.assertTrue(PlayerRest.threat(player, bed) == pig, "The same route is a threat after provocation");
+        } finally {
+            pig.discard();
+            for (int x = 0; x <= 4; ++x) level.setBlockAndUpdate(floor.east(x), Blocks.AIR.defaultBlockState());
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "conditional_brain_targets")
+    public static void genericPursuitCannotWriteAnUnprovokedBrainTarget(GameTestHelper h) {
+        var piglin = mob(h, EntityType.PIGLIN, 0, 50, 0);
+        var hoglin = mob(h, EntityType.HOGLIN, 0, 50, 1);
+        var warden = mob(h, EntityType.WARDEN, 0, 50, 2);
+        var brute = mob(h, EntityType.PIGLIN_BRUTE, 0, 50, 3);
+        try (var fixture = new SurvivalPlayer(h)) {
+            var player = fixture.player;
+            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            player.getInventory().setItem(0, new ItemStack(MitePhantomBlades.get("vibranium")));
+            player.moveTo(piglin.position().add(4, 0, 0));
+            h.assertTrue(PiglinAi.isWearingGold(player), "The helmet prevents ordinary piglin hostility");
+            hoglin.getBrain().setMemory(MemoryModuleType.PACIFIED, true);
+            for (Mob mob : java.util.List.of(piglin, hoglin, warden)) {
+                scan(mob);
+                h.assertTrue(mob.getTarget() == null && !mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET),
+                        "Native brain conditions control initial hostility for " + mob.getType());
+                h.assertFalse(PhantomBladeSystem.validTarget(player, mob), "The blade cannot provoke " + mob.getType());
+            }
+            scan(brute);
+            h.assertTrue(brute.getBrain().isMemoryValue(MemoryModuleType.ATTACK_TARGET, player), "Gold does not stop piglin brutes");
+            h.assertTrue(PhantomBladeSystem.validTarget(player, brute), "The farthest mob is still within blade range");
+            player.moveTo(piglin.position().add(30, 0, 0));
+            for (Mob mob : java.util.List.of(piglin, hoglin, warden)) {
+                h.assertFalse(HostileAiRange.sleeping(mob), "Native brain keeps running outside the cube for " + mob.getType());
+            }
+        } finally { piglin.discard(); hoglin.discard(); warden.discard(); brute.discard(); }
+        h.succeed();
     }
 
     @GameTest(template = "empty", batch = "drowned_shoreline", timeoutTicks = 600)

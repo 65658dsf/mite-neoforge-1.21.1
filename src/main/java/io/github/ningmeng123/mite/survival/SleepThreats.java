@@ -27,7 +27,7 @@ public final class SleepThreats {
         int distance=0;
         while(distance<64 && mobs.size()<16) {
             distance+=16;
-            mobs=level.getEntitiesOfClass(Mob.class,player.getBoundingBox().inflate(distance,distance/4D,distance),m -> PlayerRest.hostile(m) && !SourceMonsterTargeting.displacesPlayer(m, player));
+            mobs=level.getEntitiesOfClass(Mob.class,player.getBoundingBox().inflate(distance,distance/4D,distance),m -> PlayerRest.threatens(m, player) && !SourceMonsterTargeting.displacesPlayer(m, player));
         }
         boolean[] tried=new boolean[mobs.size()];
         for(int attempt=0;attempt<Math.min(mobs.size(),16);attempt++) {
@@ -84,7 +84,7 @@ public final class SleepThreats {
             Mob mob=chosen.type().create(level);
             if(mob==null || mob instanceof EnderMan || mob instanceof Slime)continue;
             mob.moveTo(pos.getX()+.5D,pos.getY(),pos.getZ()+.5D,level.random.nextFloat()*360F,0);
-            if(R196SpawnQualification.qualifies(mob,level,true,false))return mob;
+            if(PlayerRest.threatens(mob, player) && R196SpawnQualification.qualifies(mob,level,true,false))return mob;
         }
         return null;
     }

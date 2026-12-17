@@ -105,9 +105,14 @@ public final class SourceMonsterTargeting {
         return ((SourceMonsterLivingAccess)mob).mite$recentlyHit() > 0 ? range * 2D : range;
     }
 
+    // An addon can enable digging and melee for a neutral species without replacing its anger goals.
+    private static boolean usesSourceTargets(PathfinderMob mob) {
+        return R196MonsterAi.managed(mob) && HostileAiRange.usesGenericPursuit(mob);
+    }
+
     /** Only the confirmed new-AI source families are installed; old on AI remains species-owned. */
     public static void install(PathfinderMob mob) {
-        if (!R196MonsterAi.managed(mob)) return;
+        if (!usesSourceTargets(mob)) return;
         boolean creeper = sourceIs(mob, "tf"), zombie = sourceIs(mob, "tw");
         boolean ghoul = sourceIs(mob, "EntityGhoul"), elemental = sourceIs(mob, "EntityEarthElemental");
         boolean alerts = zombie || ghoul || elemental || sourceIs(mob, "EntityWight")
@@ -207,8 +212,7 @@ public final class SourceMonsterTargeting {
     public static Player lockedPlayer(Mob mob) {
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive()) return null;
-        Player player = target instanceof Player direct ? direct
-                : target.getFirstPassenger() instanceof Player rider ? rider : null;
+        Player player = HostileAiRange.playerOrRider(target);
         return player != null && (mob instanceof R196Bat || MonsterHunting.monster(mob)) && suitable(mob, player) ? player : null;
     }
 
@@ -437,7 +441,9 @@ public final class SourceMonsterTargeting {
             String source = R196MobSpawning.sourceClass(mob);
             var bounds = new AABB(mob.getX(), mob.getY(), mob.getZ(), mob.getX() + 1, mob.getY() + 1, mob.getZ() + 1).inflate(range, 10, range);
             for (PathfinderMob peer : mob.level().getEntitiesOfClass(PathfinderMob.class, bounds)) {
-                if (peer != mob && peer.getTarget() == null && sourceIs(peer, source) && !peer.isAlliedTo(target)) {
+                // The old zombie hierarchy also contains neutral zombified piglins.
+                if (peer != mob && peer.getTarget() == null && sourceIs(peer, source)
+                        && HostileAiRange.usesGenericPursuit(peer) && !peer.isAlliedTo(target)) {
                     MonsterHunting.forget(peer); setGoalTarget(peer, target);
                 }
             }
@@ -450,7 +456,7 @@ public final class SourceMonsterTargeting {
             ClientPursuitHints.forget(zombie);
         if (!GOAL_CHANGE.get()) MonsterHunting.acceptedTargetChange(owner, target);
         if (GOAL_CHANGE.get() || owner.level().isClientSide || !(owner instanceof PathfinderMob mob)
-                || !R196MonsterAi.managed(mob)) return;
+                || !usesSourceTargets(mob)) return;
         if (previous != target) ((SourceMonsterTargetMemory)mob).mite$retarget(target != null && target.isAlive() ? target : null);
     }
 
@@ -469,8 +475,13 @@ public final class SourceMonsterTargeting {
         for (LivingEntity nearby : mob.level().getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(32, 8, 32),
                 entity -> entity != mob && entity.getUUID().equals(uuid))) {
             if (!nearby.isAlive()) { memory.mite$pendingTarget(null); return; }
-            // Legacy saves only contain a target UUID; do not restart an old passive hunt outside a blood night.
-            if (!MonsterHunting.mayAttackPrey(mob, nearby)) { memory.mite$pendingTarget(null); return; }
+            // An old target UUID alone is neither proof of anger nor permission to hunt outside a blood night.
+            Player player = HostileAiRange.playerOrRider(nearby);
+            if (!MonsterHunting.mayAttackPrey(mob, nearby)
+                    || player != null && (!suitable(mob, player) || !HostileAiRange.threatensPlayer(mob, player))) {
+                memory.mite$pendingTarget(null);
+                return;
+            }
             mob.setTarget(nearby);
             if (mob.getTarget() != null) {
                 memory.mite$pendingTarget(null);

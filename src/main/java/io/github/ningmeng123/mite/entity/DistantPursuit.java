@@ -94,6 +94,8 @@ public final class DistantPursuit {
         }
         Player player = locked;
         if (player == null) {
+            // Losing a night target in daylight does not let a spider switch to a new player.
+            if (!HostileAiRange.usesGenericPursuit(mob)) return;
             player = ((ServerLevel)mob.level()).getNearestPlayer(mob.getX(), mob.getY(), mob.getZ(), range,
                     candidate -> candidate instanceof Player nearby && SourceMonsterTargeting.suitable(mob, nearby));
             if (player == null) {

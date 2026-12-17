@@ -1,18 +1,23 @@
 package io.github.ningmeng123.mite.entity;
 
+import io.github.ningmeng123.mite.api.MiteExtensions;
 import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
-import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 
 /** Range is measured from each live player in the mob's dimension. @author NingMeng123 */
@@ -25,10 +30,26 @@ public final class HostileAiRange {
         return mob instanceof Enemy || MonsterHunting.monster(mob);
     }
 
-    // Only the Enderman's own goal may decide whether a visible player has provoked it.
-    // Keep that goal active at range as well, including its warning and anger timers.
-    private static boolean usesGenericPursuit(Mob mob) {
-        return !(mob instanceof EnderMan) && hostile(mob);
+    // Both the nearby scan and distant AI replacement must leave conditional targeting
+    // to the species. Its own goals and brain also advance anger and pacification timers.
+    private static boolean hasConditionalTargeting(Mob mob) {
+        if (mob instanceof NeutralMob) {
+            if (mob instanceof R196Wolf wolf && wolf.miteKind() == MobKind.HELLHOUND) return false;
+            return !MiteExtensions.policy().alwaysHostileVariant(mob);
+        }
+        return mob instanceof Piglin || mob instanceof Hoglin || mob instanceof Warden
+                || mob instanceof Spider spider && NativeArachnidEvents.peacefulHere(spider);
+    }
+
+    static boolean usesGenericPursuit(Mob mob) {
+        return hostile(mob) && !hasConditionalTargeting(mob);
+    }
+
+    /** Shared by saved targets, sleep interruptions and automated player defenses. */
+    public static boolean threatensPlayer(Mob mob, Player player) {
+        if (mob.getTarget() == player || usesGenericPursuit(mob)) return true;
+        if (mob instanceof NeutralMob neutral) return neutral.isAngryAt(player);
+        return mob instanceof Piglin piglin && piglin.getBrain().isMemoryValue(MemoryModuleType.ANGRY_AT, player.getUUID());
     }
 
     public static boolean inside(Mob mob, Player player) {
@@ -61,20 +82,25 @@ public final class HostileAiRange {
 
     /** True when ordinary goals are paused and only distant pursuit should run. */
     public static boolean sleeping(Mob mob) {
-        if (!(mob.level() instanceof ServerLevel level) || !usesGenericPursuit(mob)) return false;
+        if (!(mob.level() instanceof ServerLevel level) || !hostile(mob)) return false;
         Player target = playerOf(mob, mob.getTarget());
         if (target != null && inside(mob, target)) return false;
         for (Player player : level.players()) {
             if (player.isAlive() && !player.isSpectator() && inside(mob, player)) return false;
         }
+        // A spider can keep following its night target at dawn, even outside the active cube.
+        if (hasConditionalTargeting(mob)) return mob instanceof Spider && target != null;
         // The flight to the exit portal completes the dragon's death sequence.
         return !(mob instanceof EnderDragon dragon && dragon.getPhaseManager().getCurrentPhase().getPhase() == EnderDragonPhase.DYING);
     }
 
+    @Nullable static Player playerOrRider(Entity target) {
+        return target instanceof Player direct ? direct : target.getFirstPassenger() instanceof Player rider ? rider : null;
+    }
+
     @Nullable static Player playerOf(Mob mob, @Nullable Entity target) {
         if (target == null || !target.isAlive() || target.level() != mob.level()) return null;
-        Player player = target instanceof Player direct ? direct
-                : target.getFirstPassenger() instanceof Player rider ? rider : null;
+        Player player = playerOrRider(target);
         return player != null && player.isAlive() && !player.isSpectator() && !player.isCreative() ? player : null;
     }
 

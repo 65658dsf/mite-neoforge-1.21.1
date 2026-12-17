@@ -153,24 +153,39 @@ public final class NativeArachnidGameTests {
         BrightSpider(Level level) { super(EntityType.SPIDER,level); }
         @Override public float getLightLevelDependentMagicValue() { return 1F; }
     }
-    @GameTest(template="ranged_027") public static void dayPeaceRequiresActualOutdoorRouteAndRetaliationAndCaveAlwaysHostile(GameTestHelper h) {
+    @GameTest(template="ranged_027") public static void daylightKeepsTheWebAttackOnAnAlreadyTargetedMount(GameTestHelper h) {
+        Spider spider=new BrightSpider(h.getLevel());
+        spider.moveTo(h.absolutePos(new BlockPos(1,3,1)).atY(h.getLevel().getMaxBuildHeight()-8).getCenter());
+        Cow mount=webTarget(h,spider);
+        try {
+            SourceVanillaMobLoot.setWebStock(spider,2);
+            h.assertTrue(NativeArachnidEvents.peacefulHere(spider) && NativeArachnidEvents.clearThrowRay(spider,mount),
+                    "The rider is in bright outdoor light and the web has a clear path");
+            clock(spider,500);
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(spider));
+            h.assertTrue(spider.getTarget()==mount && webs(spider).size()==1 && SourceVanillaMobLoot.webStock(spider)==1,
+                    "An existing mount target still receives the scheduled daylight web");
+        } finally { webs(spider).forEach(R196Web::discard); mount.discard(); }
+        h.succeed();
+    }
+    @GameTest(template="ranged_027") public static void daylightBlocksOnlyNewOutdoorHuntsAndCaveSpidersStayHostile(GameTestHelper h) {
         BrightSpider spider=new BrightSpider(h.getLevel()); BlockPos origin=h.absolutePos(new BlockPos(2,3,2)).atY(h.getLevel().getMaxBuildHeight()-8);
         spider.moveTo(origin.getCenter()); var player=h.makeMockPlayer(GameType.SURVIVAL);
         player.moveTo(spider.position().add(3,0,0)); spider.setTarget(player);
         h.assertFalse(HostileAiRange.sleeping(spider),"Daylight behavior requires a nearby target");
-        SourceVanillaMobLoot.setWebStock(spider,0); // Initialize its constructor-equivalent stock before the independent peaceful draw seed.
+        SourceVanillaMobLoot.setWebStock(spider,0);
         h.assertTrue(NativeArachnidEvents.isOutdoors(spider) && NativeArachnidEvents.peacefulHere(spider),"Bright open sky permits ordinary source peaceful behavior");
-        long seed=0; while(new Random(seed).nextInt(100)!=0) seed++;
         h.assertTrue(spider.isAlive() && !spider.isNoAi(),"Bright fixture is alive with source AI enabled");
         h.assertTrue(spider.getLastHurtByMob()==null && spider.getTarget()==player,"Bright fixture begins with an unprovoked player target");
-        h.assertValueEqual(SourceVanillaMobLoot.webStock(spider),0,"Stock already initialized before the peaceful draw");
-        spider.getRandom().setSeed(seed); h.assertValueEqual(spider.getRandom().nextInt(100),0,"Actual entity random source agrees with independent peaceful fixture");
-        spider.getRandom().setSeed(seed); NativeArachnidEvents.tickSource(spider); h.assertTrue(spider.getTarget()==null,"Unprovoked player forgotten on exact source one-in-hundred draw; stock="+SourceVanillaMobLoot.webStock(spider)+", last="+spider.getLastHurtByMob()+", target="+spider.getTarget());
-        spider.setTarget(player); spider.setLastHurtByMob(player); spider.getRandom().setSeed(seed); NativeArachnidEvents.tickSource(spider);
+        long seed=0; while(new Random(seed).nextInt(100)!=0) seed++;
+        spider.getRandom().setSeed(seed);
+        NativeArachnidEvents.tickSource(spider);
+        h.assertTrue(spider.getTarget()==player,"Even the former one-in-hundred daylight roll cannot end an active hunt");
+        spider.setTarget(player); spider.setLastHurtByMob(player); NativeArachnidEvents.tickSource(spider);
         h.assertTrue(spider.getTarget()==player,"Player retaliation is retained in bright outdoors"); spider.setLastHurtByMob(null);
         for(BlockPos roof:BlockPos.betweenClosed(origin.offset(-3,3,-3),origin.offset(3,3,3))) h.getLevel().setBlock(roof,Blocks.STONE.defaultBlockState(),3);
         h.assertTrue(!NativeArachnidEvents.isOutdoors(spider) && !NativeArachnidEvents.peacefulHere(spider),"Bright indoor source creature remains hostile beneath complete roof");
-        spider.setTarget(player); spider.getRandom().setSeed(seed); NativeArachnidEvents.tickSource(spider); h.assertTrue(spider.getTarget()==player,"No modern brightness-only indoor pacification");
+        spider.setTarget(player); NativeArachnidEvents.tickSource(spider); h.assertTrue(spider.getTarget()==player,"No modern brightness-only indoor pacification");
         CaveSpider cave=new CaveSpider(EntityType.CAVE_SPIDER,h.getLevel()); cave.moveTo(origin.getCenter());
         h.assertTrue(!NativeArachnidEvents.peacefulHere(cave),"Source te explicitly overrides peacefulDuringDay false");
         for(BlockPos roof:BlockPos.betweenClosed(origin.offset(-3,3,-3),origin.offset(3,3,3))) h.getLevel().setBlock(roof,Blocks.AIR.defaultBlockState(),3);

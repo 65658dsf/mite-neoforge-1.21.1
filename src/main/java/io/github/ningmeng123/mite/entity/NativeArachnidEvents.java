@@ -42,8 +42,6 @@ public final class NativeArachnidEvents {
         if (spider.level().isClientSide || !spider.isAlive() || spider.isNoAi() || HostileAiRange.sleeping(spider)) return;
         SourceVanillaMobLoot.initialize(spider);
         acquireTarget(spider);
-        if (spider.getTarget() instanceof Player && peacefulHere(spider) && !(spider.getLastHurtByMob() instanceof Player)
-                && spider.getRandom().nextInt(100)==0) spider.setTarget(null);
         LivingEntity target=spider.getTarget();
         if (target!=null && SourceVanillaMobLoot.webStock(spider)>0 && MobCombat.ticksWithOffset(spider)%throwInterval(spider)==0
                 && spider.distanceTo(target)<=8F && clearThrowRay(spider,target)) throwWeb(spider,target);
@@ -53,6 +51,7 @@ public final class NativeArachnidEvents {
         LivingEntity old=spider.getTarget();
         if (old != null && (!old.isAlive() || old instanceof Player player && (!SourceMonsterTargeting.suitable(spider, player)
                 || spider.distanceToSqr(player) > Math.pow(SourceMonsterTargeting.effectiveRange(spider), 2D)))) spider.setTarget(null);
+        // Sunlight prevents a new hunt but does not cancel a valid target or its web attacks.
         if (spider.getTarget()!=null || peacefulHere(spider)) return;
         double range=Math.min(24D,spider.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE));
         if (MobCombat.ticksWithOffset(spider)%10==0) {

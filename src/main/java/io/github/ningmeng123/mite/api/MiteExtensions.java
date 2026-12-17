@@ -109,6 +109,8 @@ public final class MiteExtensions {
         default float creeperExplosionRadius(net.minecraft.world.entity.monster.Creeper creeper, float original) { return original; }
         default void villagerOffers(net.minecraft.world.entity.npc.Villager villager, net.minecraft.world.item.trading.MerchantOffers offers) {}
         default boolean mobDefense(Mob mob, boolean original) { return original; }
+        /** Hostile addon species can inherit NeutralMob solely through their vanilla base class. */
+        default boolean alwaysHostileVariant(Mob mob) { return false; }
         /** Identify the addon's actual archer roles without turning every skeleton subtype into an archer. */
         default boolean earlyEquipmentArcher(Mob mob, boolean original) { return original; }
         /** Legacy compatibility callback; the host no longer clears visible or hidden birth equipment. */

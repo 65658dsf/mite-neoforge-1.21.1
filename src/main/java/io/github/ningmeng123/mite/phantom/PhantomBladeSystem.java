@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.phantom;
 
 import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import io.github.ningmeng123.mite.rules.PhantomBladeRules;
 import java.util.HashMap;
@@ -65,7 +66,7 @@ public final class PhantomBladeSystem {
                 || target instanceof TamableAnimal tame && tame.isTame()
                 || target instanceof OwnableEntity owned && owned.getOwnerUUID() != null) return false;
         if (target instanceof NeutralMob neutral) return neutral.isAngryAt(owner) || mob.getTarget() == owner;
-        return target instanceof Enemy || mob.getTarget() == owner;
+        return mob.getTarget() == owner || target instanceof Enemy && HostileAiRange.threatensPlayer(mob, owner);
     }
 
     @Nullable public static PhantomBladeSwarm swarm(ServerPlayer player) {
