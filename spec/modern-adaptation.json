@@ -571,6 +571,8 @@
       "station": "vanilla_profession_blocks",
       "behavior": "保留现代职业、供需和交易进度，特殊材料成本不受折扣",
       "design": {
+        "maximum_first_input_discount_percent": 50,
+        "discounted_price_rounding": "ceil",
         "minimum_restock_delay_game_ticks": 48000,
         "restock_timer_start": "first_trade_from_full_stock",
         "new_trades_after_master": false,
@@ -587,7 +589,7 @@
         "AUTO-03"
       ],
       "risks": [
-        "治愈/需求折扣至零",
+        "声望和村庄英雄叠加后低于五折",
         "跨天或重载存档提前补货",
         "刷职业清除交易进度",
         "先取得绿宝石绕过高阶加工"

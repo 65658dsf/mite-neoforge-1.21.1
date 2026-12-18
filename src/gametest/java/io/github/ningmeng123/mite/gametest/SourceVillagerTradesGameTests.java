@@ -8,6 +8,7 @@ import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Kind;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Listing;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -22,6 +23,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
@@ -44,6 +48,43 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_trades")
 @PrefixGameTestTemplate(false)
 public final class SourceVillagerTradesGameTests {
+    @GameTest(template = "ranged_027")
+    public static void combinedDiscountsNeverChargeLessThanHalfTheBasePrice(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var villager = new Villager(EntityType.VILLAGER, helper.getLevel());
+        villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.FARMER));
+        var offers = new MerchantOffers();
+        var odd = new MerchantOffer(new ItemCost(Items.EMERALD, 9), Optional.of(new ItemCost(Items.BOOK)),
+                new ItemStack(Items.CLOCK), 7, 1, .05F);
+        var even = new MerchantOffer(new ItemCost(Items.WHEAT, 10), new ItemStack(Items.EMERALD), 7, 1, .05F);
+        var small = new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.BREAD), 7, 1, .05F);
+        var partial = new MerchantOffer(new ItemCost(Items.EMERALD, 10), new ItemStack(Items.APPLE), 7, 1, 0F);
+        offers.add(odd);
+        offers.add(even);
+        offers.add(small);
+        offers.add(partial);
+        villager.setOffers(offers);
+        villager.onReputationEventFrom(ReputationEventType.ZOMBIE_VILLAGER_CURED, player);
+        player.addEffect(new MobEffectInstance(MobEffects.HERO_OF_THE_VILLAGE, 200));
+        villager.mobInteract(player, InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(odd.getCostA().getCount(), 5, "Nine emeralds round up to five");
+        helper.assertValueEqual(even.getCostA().getCount(), 5, "Buying goods also respects half price");
+        helper.assertValueEqual(small.getCostA().getCount(), 1, "A single item remains payable");
+        helper.assertValueEqual(partial.getCostA().getCount(), 7, "A smaller discount stays unchanged");
+        helper.assertFalse(odd.satisfiedBy(new ItemStack(Items.EMERALD, 4), new ItemStack(Items.BOOK)), "Underpayment fails");
+        var payment = new ItemStack(Items.EMERALD, 5);
+        var book = new ItemStack(Items.BOOK);
+        helper.assertTrue(odd.take(payment, book) && payment.isEmpty() && book.isEmpty(), "Both displayed costs are collected");
+        villager.setTradingPlayer(null);
+        helper.assertValueEqual(odd.getCostA().getCount(), 9, "Closing the screen clears the player's discount");
+        var attacker = helper.makeMockPlayer(GameType.SURVIVAL);
+        villager.onReputationEventFrom(ReputationEventType.VILLAGER_HURT, attacker);
+        villager.mobInteract(attacker, InteractionHand.MAIN_HAND);
+        helper.assertTrue(odd.getCostA().getCount() > 9, "Negative reputation still raises prices");
+        villager.discard();
+        helper.succeed();
+    }
+
     @GameTest(template = "ranged_027")
     public static void playerReputationScalesPositiveAndNegativeMemoriesSeparately(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);

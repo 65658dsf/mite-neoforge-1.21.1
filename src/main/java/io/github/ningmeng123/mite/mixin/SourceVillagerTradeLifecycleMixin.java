@@ -7,13 +7,14 @@ import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Native job loss clears offers even when nobody reads them before the same job is acquired again. @author NingMeng123 */
+/** Keep stock tied to the job and limit the combined discount for each trading player. @author NingMeng123 */
 @Mixin(Villager.class)
 public abstract class SourceVillagerTradeLifecycleMixin {
     @Unique private boolean mite$loadingSourceStock;
@@ -33,6 +34,17 @@ public abstract class SourceVillagerTradeLifecycleMixin {
                 && self.getVillagerData().getProfession() != next.getProfession()) {
             self.getPersistentData().remove(SourceVillagerTrades.STATE);
             self.getPersistentData().remove(VillagerRestockTiming.RESTOCK_AT);
+        }
+    }
+
+    @Inject(method = "updateSpecialPrices", at = @At("TAIL"))
+    private void mite$limitCombinedDiscount(Player player, CallbackInfo ci) {
+        // Reputation and Hero of the Village stack. Round the discount down so odd prices round up.
+        var offers = ((VillagerRestockAccess)this).mite$existingOffers();
+        if (offers == null) return;
+        for (var offer : offers) {
+            int maxDiscount = offer.getItemCostA().count() / 2;
+            if (offer.getSpecialPriceDiff() < -maxDiscount) offer.setSpecialPriceDiff(-maxDiscount);
         }
     }
 }
