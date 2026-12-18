@@ -3,6 +3,7 @@ package io.github.ningmeng123.mite.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
+import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
@@ -29,7 +30,9 @@ public abstract class SourceVillagerTradeLifecycleMixin {
     private void mite$forgetStockWhenTheNativeProfessionChanges(VillagerData next, CallbackInfo ci) {
         Villager self = (Villager)(Object)this;
         if (!self.level().isClientSide && !mite$loadingSourceStock
-                && self.getVillagerData().getProfession() != next.getProfession())
+                && self.getVillagerData().getProfession() != next.getProfession()) {
             self.getPersistentData().remove(SourceVillagerTrades.STATE);
+            self.getPersistentData().remove(VillagerRestockTiming.RESTOCK_AT);
+        }
     }
 }

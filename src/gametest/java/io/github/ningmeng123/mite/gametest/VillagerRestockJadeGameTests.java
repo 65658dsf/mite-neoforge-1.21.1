@@ -19,6 +19,7 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -44,33 +45,41 @@ public final class VillagerRestockJadeGameTests {
             var data = new CompoundTag();
             var accessor = new EntityAccessorImpl.Builder().level(level).player(helper.makeMockPlayer(GameType.SURVIVAL))
                     .serverData(data).entity(villager).hit(new EntityHitResult(villager)).build();
+            var clock = (ServerLevelData)level.getLevelData();
+            long start = level.getGameTime();
             long previousTime = level.getDayTime();
             try {
                 level.setDayTime(3000);
                 inspect(helper, accessor, "full");
-                helper.assertTrue(((VillagerRestockAccess.Stock)villager).mite$existingOffers() == null,
+                helper.assertTrue(((VillagerRestockAccess)villager).mite$existingOffers() == null,
                         "Looking at a fresh villager does not generate offers");
                 var offer = new MerchantOffer(new ItemCost(Items.PAPER, 4), new ItemStack(Items.EMERALD), 8, 1, .05F);
                 var stock = new MerchantOffers();
                 stock.add(offer);
                 villager.setOffers(stock);
-                offer.increaseUses();
+                villager.notifyTrade(offer);
                 inspect(helper, accessor, "no_site");
                 var desk = helper.absolutePos(new BlockPos(2, 2, 2));
                 level.setBlockAndUpdate(desk, Blocks.LECTERN.defaultBlockState());
                 villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), desk));
+                var countdown = inspect(helper, accessor, "countdown");
+                helper.assertValueEqual(countdown.getArgs()[0], "40:00", "First sale starts a forty-minute wait");
+                level.setDayTime(51_000);
+                clock.setGameTime(start + 24_000);
+                helper.assertValueEqual(inspect(helper, accessor, "countdown").getArgs()[0], "20:00", "Skipping days cannot clear the timer");
+                helper.assertValueEqual(offer.getUses(), 1, "Polling Jade does not refill stock");
+                clock.setGameTime(start + 48_000);
                 inspect(helper, accessor, "waiting");
                 villager.restock();
                 inspect(helper, accessor, "full");
-                offer.increaseUses();
-                var countdown = inspect(helper, accessor, "countdown");
-                helper.assertValueEqual(countdown.getArgs()[0], "2:01", "The 2401-tick cooldown rounds up");
-                helper.assertValueEqual(offer.getUses(), 1, "Polling Jade does not refill stock");
+                villager.notifyTrade(offer);
+                helper.assertValueEqual(inspect(helper, accessor, "countdown").getArgs()[0], "40:00", "A new cycle starts after refill");
                 level.setBlockAndUpdate(desk, Blocks.AIR.defaultBlockState());
                 inspect(helper, accessor, "no_site");
                 villager.setBaby(true);
                 helper.assertTrue(VillagerRestockJadeProvider.line(accessor) == null, "A stale adult tooltip is hidden");
             } finally {
+                clock.setGameTime(start);
                 level.setDayTime(previousTime);
             }
         }

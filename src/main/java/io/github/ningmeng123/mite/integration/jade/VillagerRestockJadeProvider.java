@@ -1,7 +1,6 @@
 package io.github.ningmeng123.mite.integration.jade;
 
 import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
-import io.github.ningmeng123.mite.mixin.VillagerRestockAccess;
 import java.util.Locale;
 import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
@@ -14,7 +13,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
-import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.GameRules;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
@@ -47,21 +45,19 @@ public enum VillagerRestockJadeProvider implements IEntityComponentProvider, ISe
         Villager villager = (Villager)accessor.getEntity();
         CompoundTag payload = new CompoundTag();
         payload.putUUID("villager", villager.getUUID());
-        var offers = ((VillagerRestockAccess.Stock)villager).mite$existingOffers();
-        if (offers == null || offers.stream().noneMatch(MerchantOffer::needsRestock)) {
+        if (!VillagerRestockTiming.needsRestock(villager)) {
             payload.putString("status", "full");
         } else if (villager.isNoAi()) {
             payload.putString("status", "inactive");
         } else if (!hasJobSite(villager, level)) {
             payload.putString("status", "no_site");
         } else {
-            var restock = (VillagerRestockAccess)villager;
             double configuredRate = level.getDayTimePerTick();
             double rate = configuredRate < 0 ? 1 : configuredRate;
             if (!level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)) rate = 0;
             double fraction = configuredRate < 0 ? 0 : level.getDayTimeFraction();
-            long wait = VillagerRestockTiming.ticksUntilWork(restock.mite$restockCount(), restock.mite$lastRestock(),
-                    restock.mite$lastRestockCheck(), level.getGameTime(), level.getDayTime(), rate, fraction);
+            long wait = VillagerRestockTiming.ticksUntilWork(VillagerRestockTiming.remainingTicks(villager),
+                    level.getDayTime(), rate, fraction);
             if (wait < 0) {
                 payload.putString("status", "off_hours");
             } else {

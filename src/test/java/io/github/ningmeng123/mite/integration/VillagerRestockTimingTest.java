@@ -6,23 +6,24 @@ import org.junit.jupiter.api.Test;
 
 /** @author NingMeng123 */
 class VillagerRestockTimingTest {
-    @Test void bothCooldownsExpireOnTheTickAfterTheThreshold() {
-        assertEquals(0, ticksUntilWork(0, 1000, 2000, 1000, 2000, 1, 0));
-        assertEquals(1, ticksUntilWork(1, 1000, 2000, 3400, 5000, 1, 0));
-        assertEquals(0, ticksUntilWork(1, 1000, 2000, 3401, 5001, 1, 0));
-        assertEquals(1, ticksUntilWork(2, 1000, 2000, 13000, 5000, 1, 0));
+    @Test void fortyMinutesOfGameTimeAreIndependentOfTheDayNumber() {
+        assertEquals(48_000, VillagerRestockTiming.DELAY_TICKS);
+        assertEquals(48_000, ticksUntilWork(VillagerRestockTiming.DELAY_TICKS, 3000, 1, 0));
+        assertEquals(24_000, ticksUntilWork(24_000, 51_000, 1, 0));
+        assertEquals(1, ticksUntilWork(1, 50_999, 1, 0));
+        assertEquals(0, ticksUntilWork(0, 51_000, 1, 0));
     }
 
     @Test void aCooldownEndingAfterWorkWaitsForTheNextOpening() {
-        assertEquals(17_500, ticksUntilWork(1, 5000, 8500, 5000, 8500, 1, 0));
-        assertEquals(3000, ticksUntilWork(2, 5000, 8000, 5000, 23000, 1, 0));
-        assertEquals(0, ticksUntilWork(2, 5000, 8000, 5001, 26000, 1, 0));
-        assertEquals(17_000, ticksUntilWork(0, 0, 0, 0, 9000, 1, 0));
+        assertEquals(65_000, ticksUntilWork(48_000, 9000, 1, 0));
+        assertEquals(17_500, ticksUntilWork(500, 8500, 1, 0));
+        assertEquals(3000, ticksUntilWork(0, 23000, 1, 0));
+        assertEquals(0, ticksUntilWork(0, 26000, 1, 0));
     }
 
     @Test void frozenAndSlowerDaylightOnlyAffectTheWorkSchedule() {
-        assertEquals(-1, ticksUntilWork(0, 0, 0, 0, 13000, 0, 0));
-        assertEquals(2401, ticksUntilWork(1, 5000, 5000, 5000, 5000, 0, 0));
-        assertEquals(3, ticksUntilWork(0, 0, 0, 0, 1998, .5, .5));
+        assertEquals(-1, ticksUntilWork(48_000, 13000, 0, 0));
+        assertEquals(48_000, ticksUntilWork(48_000, 5000, 0, 0));
+        assertEquals(48_003, ticksUntilWork(48_000, 1998, .5, .5));
     }
 }

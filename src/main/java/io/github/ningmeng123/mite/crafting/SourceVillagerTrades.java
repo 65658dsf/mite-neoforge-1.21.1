@@ -1,10 +1,12 @@
 package io.github.ningmeng123.mite.crafting;
 
+import io.github.ningmeng123.mite.Mite;
+import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentTable;
+import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Listing;
-import io.github.ningmeng123.mite.api.MiteExtensions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +19,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,11 +29,34 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
+import net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent;
 
 /** Adds source stock to modern professions without replacing native offers or trade transactions. @author NingMeng123 */
+@EventBusSubscriber(modid = Mite.MOD_ID)
 public final class SourceVillagerTrades {
     public static final String STATE = "mite_source_villager_trades";
     private SourceVillagerTrades() {}
+
+    @SubscribeEvent
+    public static void traded(TradeWithVillagerEvent event) {
+        if (event.getAbstractVillager() instanceof Villager villager) VillagerRestockTiming.startCycle(villager);
+    }
+
+    @SubscribeEvent
+    public static void preserveStockOnConversion(LivingConversionEvent.Post event) {
+        var from = event.getEntity();
+        var to = event.getOutcome();
+        if (!(from instanceof Villager && to instanceof ZombieVillager
+                || from instanceof ZombieVillager && to instanceof Villager)) return;
+        // Vanilla transfers the offers and their uses, but not their generation history or deadline.
+        for (String key : List.of(STATE, VillagerRestockTiming.RESTOCK_AT)) {
+            var value = from.getPersistentData().get(key);
+            if (value != null) to.getPersistentData().put(key, value.copy());
+        }
+    }
 
     public static void ensure(Villager villager, MerchantOffers offers) {
         ensureSourceStock(villager,offers);
@@ -127,7 +153,7 @@ public final class SourceVillagerTrades {
     }
 
     private static MerchantOffer offer(ItemCost first, Optional<ItemCost> second, ItemStack output) {
-        // Source offers start with seven uses. Modern restock, merchant XP and reputation discounts remain native.
+        // Source offers start with seven uses and share the villager's restock cycle.
         return new MerchantOffer(first,second,output,7,1,0F);
     }
 }

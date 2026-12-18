@@ -25,15 +25,18 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -100,9 +103,111 @@ public final class SourceVillagerTradesGameTests {
             helper.assertValueEqual(loaded.getOffers().size(),count,"Real entity NBT preserves the source-generation stamp and complete offers");
             helper.assertValueEqual(sourceOffer(helper,loaded).getUses(),1,"The recorded source offer's uses survive an actual native save/load");
             loaded.restock();
+            helper.assertValueEqual(sourceOffer(helper,loaded).getUses(),1,"Used stock from a legacy save also starts a cooldown");
+            var clock = (ServerLevelData)helper.getLevel().getLevelData();
+            long start = clock.getGameTime();
+            try {
+                clock.setGameTime(start + 48_000);
+                helper.assertTrue(loaded.shouldRestock(), "Saved stock becomes eligible after forty minutes");
+                loaded.restock();
+            } finally {
+                clock.setGameTime(start);
+            }
             helper.assertValueEqual(loaded.getOffers().size(),count,"Restock refreshes existing goods without duplicating them");
-            helper.assertValueEqual(sourceOffer(helper,loaded).getUses(),0,"Source offers use the ordinary modern restock lifecycle");
+            helper.assertValueEqual(sourceOffer(helper,loaded).getUses(),0,"Source offers refill with the rest of the stock");
             villager.discard();loaded.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void allRanksWaitFortyMinutesFromTheFirstSaleAndMastersKeepTheirStockList(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var clock = (ServerLevelData)level.getLevelData();
+        long previousTime = level.getGameTime();
+        long previousDay = level.getDayTime();
+        long start = previousTime + 100_000;
+        try {
+            for (int rank = 1; rank <= VillagerData.MAX_VILLAGER_LEVEL; rank++) {
+                clock.setGameTime(start);
+                level.setDayTime(3000);
+                var villager = new Villager(EntityType.VILLAGER, level);
+                villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.FARMER).setLevel(rank));
+                var offer = new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.STICK), 2, 1, .05F);
+                var stock = new MerchantOffers();
+                stock.add(offer);
+                villager.setOffers(stock);
+                int count = villager.getOffers().size();
+                helper.assertFalse(villager.shouldRestock(), "Full stock cannot refill");
+                villager.notifyTrade(offer);
+                level.setDayTime(51_000);
+                helper.assertFalse(villager.shouldRestock(), "Skipping two days cannot refill rank " + rank);
+                helper.assertValueEqual(offer.getUses(), 1, "Checking on a new day leaves stock alone");
+
+                clock.setGameTime(start + 24_000);
+                villager.notifyTrade(offer);
+                var loaded = new Villager(EntityType.VILLAGER, level);
+                loaded.load(villager.saveWithoutId(new CompoundTag()));
+                var soldOut = loaded.getOffers().getFirst();
+                int demand = soldOut.getDemand();
+                clock.setGameTime(start + 47_999);
+                helper.assertFalse(loaded.shouldRestock(), "Still cooling down after reload at rank " + rank);
+                loaded.restock();
+                helper.assertTrue(soldOut.isOutOfStock(), "Direct restock cannot bypass the last tick");
+                clock.setGameTime(start + 48_000);
+                helper.assertTrue(loaded.shouldRestock(), "Neither the second sale nor reloading restarted the timer");
+                helper.assertTrue(soldOut.isOutOfStock(), "A daily demand reset cannot refill ahead of actual work");
+                loaded.restock();
+                helper.assertValueEqual(soldOut.getUses(), 0, "Stock refills on the boundary");
+                helper.assertValueEqual(soldOut.getDemand(), demand + 2, "The actual sales update demand once");
+                helper.assertValueEqual(loaded.getOffers().size(), count, "Restock adds no trades at rank " + rank);
+                loaded.notifyTrade(soldOut);
+                helper.assertFalse(loaded.shouldRestock(), "The next sale starts a fresh cycle");
+                clock.setGameTime(start + 96_000);
+                helper.assertTrue(loaded.shouldRestock(), "The second refill is available after another forty minutes");
+                loaded.restock();
+                helper.assertValueEqual(loaded.getOffers().size(), count, "Continued trade alone does not unlock new offers");
+                villager.discard();
+                loaded.discard();
+            }
+        } finally {
+            clock.setGameTime(previousTime);
+            level.setDayTime(previousDay);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template="ranged_027")
+    public static void curingAMasterKeepsTheOffersAndOriginalRestockDeadline(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var clock = (ServerLevelData)level.getLevelData();
+        long start = level.getGameTime();
+        try {
+            var master = helper.spawn(EntityType.VILLAGER, new BlockPos(2, 2, 2));
+            master.setVillagerData(master.getVillagerData().setProfession(VillagerProfession.FARMER)
+                    .setLevel(VillagerData.MAX_VILLAGER_LEVEL));
+            int count = master.getOffers().size();
+            master.notifyTrade(master.getOffers().getFirst());
+            var zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
+            zombie.killedEntity(level, master);
+            var infected = helper.findOneEntity(EntityType.ZOMBIE_VILLAGER);
+            var saved = infected.saveWithoutId(new CompoundTag());
+            saved.putInt("ConversionTime", 1);
+            clock.setGameTime(start + 24_000);
+            infected.load(saved);
+            infected.tick();
+            var cured = helper.findOneEntity(EntityType.VILLAGER);
+            helper.assertValueEqual(cured.getOffers().size(), count, "Curing does not reroll the master's source stock");
+            helper.assertFalse(cured.shouldRestock(), "Curing cannot skip the remaining twenty minutes");
+            helper.assertValueEqual(cured.getOffers().getFirst().getUses(), 1, "Curing preserves the sale");
+            clock.setGameTime(start + 48_000);
+            helper.assertTrue(cured.shouldRestock(), "The original deadline survives conversion in both directions");
+            cured.restock();
+            helper.assertValueEqual(cured.getOffers().size(), count, "Cured master restocks existing offers only");
+            cured.discard();
+            zombie.discard();
+        } finally {
+            clock.setGameTime(start);
         }
         helper.succeed();
     }
@@ -111,7 +216,7 @@ public final class SourceVillagerTradesGameTests {
     public static void anExistingVillagerKeepsAuthoredModernOffersWhileNewRanksOnlyAddSourceAttempts(GameTestHelper helper) {
         Villager villager=new Villager(EntityType.VILLAGER,helper.getLevel());
         villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.TOOLSMITH));
-        MerchantOffer nativeMarker=new MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD,2),new ItemStack(Items.STICK),12,4,.05F);
+        MerchantOffer nativeMarker=new MerchantOffer(new ItemCost(Items.EMERALD,2),new ItemStack(Items.STICK),12,4,.05F);
         MerchantOffers authored=new MerchantOffers();authored.add(nativeMarker);villager.setOffers(authored);
         villager.getOffers();
         helper.assertTrue(villager.getOffers().getFirst()==nativeMarker,"Source stock is appended without rewriting an existing modern offer");

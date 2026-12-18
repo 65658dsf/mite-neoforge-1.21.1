@@ -571,7 +571,9 @@
       "station": "vanilla_profession_blocks",
       "behavior": "保留现代职业、供需和交易进度，特殊材料成本不受折扣",
       "design": {
-        "max_restocks_per_offer_per_day": 2,
+        "minimum_restock_delay_game_ticks": 48000,
+        "restock_timer_start": "first_trade_from_full_stock",
+        "new_trades_after_master": false,
         "minimum_payment_per_input": 1,
         "diamond_second_input": "2_mithril_ingots",
         "mending_inputs": "16_emeralds_and_4_mithril_ingots",
@@ -586,6 +588,7 @@
       ],
       "risks": [
         "治愈/需求折扣至零",
+        "跨天或重载存档提前补货",
         "刷职业清除交易进度",
         "先取得绿宝石绕过高阶加工"
       ]
