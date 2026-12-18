@@ -62,7 +62,9 @@ public final class WorkbenchEquipmentGameTests {
                 var state = MiteWorkbenches.TABLES.get(materials[i]).get().defaultBlockState();
                 helper.getLevel().setBlockAndUpdate(pos, state);
                 helper.assertValueEqual(WorkbenchRules.capacity(state), capacities[i], materials[i] + " capacity");
-                var menu = state.getMenuProvider(helper.getLevel(), pos).createMenu(10, player.getInventory(), player);
+                var provider = state.getMenuProvider(helper.getLevel(), pos);
+                helper.assertValueEqual(provider.getDisplayName(), state.getBlock().getName(), materials[i] + " localized menu title");
+                var menu = provider.createMenu(10, player.getInventory(), player);
                 player.containerMenu = menu;
                 helper.assertTrue(menu instanceof CraftingMenu && menu.stillValid(player), materials[i] + " opens modern crafting menu");
                 helper.getLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
