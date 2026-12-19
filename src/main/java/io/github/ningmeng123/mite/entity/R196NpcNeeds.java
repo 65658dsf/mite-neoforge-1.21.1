@@ -66,6 +66,7 @@ public final class R196NpcNeeds {
         else if (repair || !undead) mob.heal(mob.getMaxHealth() * .5F);
         ItemStack remaining = item.getItem().copy(); remaining.shrink(1);
         if (remaining.isEmpty()) item.discard(); else { item.setItem(remaining); ((io.github.ningmeng123.mite.mixin.SourceItemAgeAccess)item).mite$setAge(-18000); }
+        HostileIdleDespawn.pickedUpItem(mob);
         mob.getPersistentData().putInt(COOLDOWN, 400); mob.setNoActionTime(-2400);
         if(io.github.ningmeng123.mite.entity.animal.SourceAnimalDespawn032.managed(mob))
             io.github.ningmeng123.mite.entity.animal.SourceAnimalDespawn032.refresh(mob,-2400);
