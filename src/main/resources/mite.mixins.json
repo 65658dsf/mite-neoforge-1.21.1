@@ -101,6 +101,7 @@
     "VillagerReputationMixin",
     "VillagerRestockAccess",
     "VillagerRestockMixin",
+    "ZombieVillagerCureMixin",
     "AutoRestockGameModeMixin",
     "AutoRestockConsumptionMixin",
     "AutoRestockAttackMixin",

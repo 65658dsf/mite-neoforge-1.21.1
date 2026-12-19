@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
@@ -41,6 +43,8 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.ServerLevelData;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -233,11 +237,16 @@ public final class SourceVillagerTradesGameTests {
             zombie.killedEntity(level, master);
             var infected = helper.findOneEntity(EntityType.ZOMBIE_VILLAGER);
             var saved = infected.saveWithoutId(new CompoundTag());
-            saved.putInt("ConversionTime", 1);
             clock.setGameTime(start + 24_000);
             infected.load(saved);
-            infected.tick();
+            var player = healer(helper, GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+            infected.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
+            player.interactOn(infected, InteractionHand.MAIN_HAND);
+            helper.assertTrue(infected.isRemoved(), "Enchanted apple cures during the interaction without a tick");
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "Survival consumes exactly one enchanted apple");
             var cured = helper.findOneEntity(EntityType.VILLAGER);
+            helper.assertValueEqual(cured.getVillagerData().getLevel(), VillagerData.MAX_VILLAGER_LEVEL, "Curing preserves mastery");
             helper.assertValueEqual(cured.getOffers().size(), count, "Curing does not reroll the master's source stock");
             helper.assertFalse(cured.shouldRestock(), "Curing cannot skip the remaining twenty minutes");
             helper.assertValueEqual(cured.getOffers().getFirst().getUses(), 1, "Curing preserves the sale");
@@ -250,6 +259,66 @@ public final class SourceVillagerTradesGameTests {
         } finally {
             clock.setGameTime(start);
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void enchantedCureRequiresWeaknessAndSupportsTheOffHandInCreative(GameTestHelper helper) {
+        var zombie = helper.spawn(EntityType.ZOMBIE_VILLAGER, new BlockPos(2, 2, 2));
+        var player = healer(helper, GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
+        helper.assertTrue(player.interactOn(zombie, InteractionHand.MAIN_HAND).consumesAction(), "An invalid cure does not start eating");
+        helper.assertTrue(zombie.isAlive() && !zombie.isConverting(), "Without Weakness the zombie remains unchanged");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "A failed cure costs nothing");
+
+        var creative = healer(helper, GameType.CREATIVE);
+        creative.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
+        zombie.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
+        creative.interactOn(zombie, InteractionHand.OFF_HAND);
+        helper.assertTrue(zombie.isRemoved(), "Off-hand use also cures instantly");
+        helper.assertValueEqual(creative.getOffhandItem().getCount(), 1, "Creative players keep the apple");
+        helper.findOneEntity(EntityType.VILLAGER).discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void ordinaryGoldenAppleStillUsesTheVanillaCureTimer(GameTestHelper helper) {
+        var zombie = helper.spawn(EntityType.ZOMBIE_VILLAGER, new BlockPos(2, 2, 2));
+        var player = healer(helper, GameType.SURVIVAL);
+        zombie.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+        player.interactOn(zombie, InteractionHand.MAIN_HAND);
+        int ticks = zombie.saveWithoutId(new CompoundTag()).getInt("ConversionTime");
+        helper.assertTrue(zombie.isConverting() && ticks >= 3600 && ticks <= 6000, "An ordinary apple still takes 3–5 minutes");
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "Survival consumes the ordinary golden apple");
+        zombie.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void enchantedCureHonorsConversionHooksAndCreditsThePlayer(GameTestHelper helper) {
+        var zombie = helper.spawn(EntityType.ZOMBIE_VILLAGER, new BlockPos(2, 2, 2));
+        var player = healer(helper, GameType.SURVIVAL);
+        zombie.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
+        Consumer<LivingConversionEvent.Pre> defer = event -> {
+            if (event.getEntity() == zombie && event.getOutcome() == EntityType.VILLAGER) {
+                event.setConversionTimer(100);
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(LivingConversionEvent.Pre.class, defer);
+        try {
+            player.interactOn(zombie, InteractionHand.MAIN_HAND);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(defer);
+        }
+        var saved = zombie.saveWithoutId(new CompoundTag());
+        helper.assertTrue(zombie.isAlive() && zombie.isConverting(), "A deferred conversion remains pending");
+        helper.assertValueEqual(saved.getInt("ConversionTime"), 100, "The mod's timer is honored");
+        helper.assertValueEqual(saved.getUUID("ConversionPlayer"), player.getUUID(), "The native cure retains the player");
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "The last apple in the stack is consumed");
+        zombie.discard();
         helper.succeed();
     }
 
@@ -326,6 +395,13 @@ public final class SourceVillagerTradesGameTests {
             try(Fixture f=new Fixture(helper,quote)) { f.payAndTake(); }
         }
         villager.discard();helper.succeed();
+    }
+
+    private static Player healer(GameTestHelper helper, GameType mode) {
+        var player = helper.makeMockPlayer(mode);
+        mode.updatePlayerAbilities(player.getAbilities());
+        player.moveTo(helper.absolutePos(new BlockPos(1, 2, 2)).getBottomCenter());
+        return player;
     }
 
     private static MerchantOffer sourceOffer(GameTestHelper helper, Villager villager) {
