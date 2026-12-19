@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.rules.R196OreRules;
+import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 import java.io.InputStreamReader;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -60,8 +62,19 @@ public final class BundledDefaultsGameTests {
             helper.assertValueEqual(((Number)legacy.get("overworld_ores.emerald")).doubleValue(), 1.5D, "Missing regular emerald uses one point five");
             helper.assertValueEqual(((Number)legacy.get("overworld_ores.deepslate_emerald")).doubleValue(), 1.5D, "Missing deep emerald uses one point five");
             helper.assertValueEqual(((Number)legacy.get("underworld_generation.coal.candidates")).doubleValue(), 50D, "Old exports gain actual underworld coal candidates");
+            helper.assertValueEqual(((Number)legacy.get("underworld_generation.coal.chance_percent")).doubleValue(), 0D, "Missing underworld coal chance defaults to disabled");
             helper.assertValueEqual(((Number)legacy.get("underworld_generation.emerald.chance_percent")).doubleValue(), 100D, "Underworld emerald preserves every singleton attempt");
         }
+        helper.succeed();
+    }
+
+    @GameTest(template="empty", timeoutTicks=400)
+    public static void freshUnderworldChunksExcludeBothCoalVariantsByDefault(GameTestHelper helper) {
+        helper.assertValueEqual(MiteConfig.underworldOrePassChance(R196OreRules.Kind.COAL), 0D, "Underworld coal is disabled by default");
+        var level = helper.getLevel().getServer().getLevel(MiteWorldDimensions.UNDERWORLD);
+        helper.assertTrue(level != null, "The underworld is available");
+        level.getChunk(6250, -6250).findBlocks(state -> state.is(Blocks.COAL_ORE) || state.is(Blocks.DEEPSLATE_COAL_ORE),
+                (pos, state) -> helper.fail("Unexpected underworld coal at " + pos));
         helper.succeed();
     }
 

@@ -31,9 +31,13 @@ final class ModernUnderworldOreRulesTest {
         assertEquals(1D, R196OreRules.configuredCandidateChance(RED_DIAMOND, UNDERWORLD));
         assertEquals(new OreHeightRange(131, 274), OreHeightRange.defaults(RED_DIAMOND, UNDERWORLD));
     }
+    @Test void coalIsDisabledByDefaultOnlyInTheUnderworld() {
+        assertEquals(0D, R196OreRules.configuredCandidateChance(COAL, UNDERWORLD));
+        assertEquals(.1D, R196OreRules.configuredCandidateChance(COAL, OVERWORLD));
+    }
+
     @Test void defaultBudgetsDoNotAccidentallyApplyTheUnderworldEightfoldOrTenfoldFilter() {
         assertEquals(50, R196OreRules.configuredCandidateCount(COAL, UNDERWORLD));
-        assertEquals(.1D, R196OreRules.configuredCandidateChance(COAL, UNDERWORLD));
         assertEquals(16, R196OreRules.baseSize(COAL));
         assertEquals(3, R196OreRules.configuredCandidateCount(EMERALD, UNDERWORLD));
         assertEquals(1D, R196OreRules.configuredCandidateChance(EMERALD, UNDERWORLD));

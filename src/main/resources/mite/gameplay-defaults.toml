@@ -227,7 +227,7 @@
 # Modern underworld additions requested after the original export; preserve all earlier values.
 [underworld_generation.coal]
     candidates = 50.0
-    chance_percent = 10.0
+    chance_percent = 0.0
     height_range = "[-64,319]"
     deepslate_height_range = "[-64,319]"
 [underworld_generation.emerald]

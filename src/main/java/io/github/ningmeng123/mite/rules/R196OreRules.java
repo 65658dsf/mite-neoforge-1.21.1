@@ -73,6 +73,7 @@ public final class R196OreRules {
         return candidateCount(kind, dimension);
     }
     public static double configuredCandidateChance(Kind kind, Dimension dimension) {
+        if (kind == Kind.COAL && dimension == Dimension.UNDERWORLD) return 0D;
         if (kind == Kind.RED_DIAMOND && dimension == Dimension.UNDERWORLD) return 1D;
         return kind == Kind.EMERALD && dimension != Dimension.NETHER ? 1D : candidateChance(dimension);
     }

@@ -126,7 +126,7 @@ public final class MiteConfig {
                     .comment("Actual candidate vein attempts before the probability filter, per new chunk. The original generator supplies the default.")
                     .defineInRange("candidates", (double)R196OreRules.configuredCandidateCount(kind, R196OreRules.Dimension.UNDERWORLD), 0D, 100000D));
             UNDERWORLD_ORE_CHANCES.put(kind, builder.translation("mite.config.ore_chance")
-                    .comment("Candidate pass chance in percent. Modern underworld emeralds use 3..8 singleton attempts at 100%; other ores default to 10%.")
+                    .comment("Candidate pass chance in percent. Set to 0 to disable generation for all variants of this ore.")
                     .defineInRange("chance_percent", 100D * R196OreRules.configuredCandidateChance(kind, R196OreRules.Dimension.UNDERWORLD), 0D, 100D));
             defineOreHeights(builder, kind, R196OreRules.Dimension.UNDERWORLD, UNDERWORLD_ORE_HEIGHTS, UNDERWORLD_DEEPSLATE_ORE_HEIGHTS);
             builder.pop();
