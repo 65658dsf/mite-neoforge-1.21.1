@@ -142,6 +142,10 @@ public final class WitherHuntingGameTests {
             Mob cow = f.cow(); f.time(18_000L);
             f.shoot(2, cow);
             helper.assertTrue(f.skulls().isEmpty(), "The actual side-head attack method cannot shoot passive prey on an ordinary night");
+            var villager = f.mob(EntityType.VILLAGER, f.wither.blockPosition(), 3D);
+            f.shoot(2, villager);
+            helper.assertValueEqual(f.skulls().size(), 1, "A wither can still shoot villagers outside blood nights");
+            f.clearSkulls();
             var player = helper.makeMockPlayer(GameType.SURVIVAL);
             player.moveTo(cow.position());
             f.shoot(2, player);

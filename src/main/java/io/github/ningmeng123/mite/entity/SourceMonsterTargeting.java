@@ -383,8 +383,12 @@ public final class SourceMonsterTargeting {
             double dx = player.getX() - mob.getX(), dz = player.getZ() - mob.getZ();
             return dy >= vertical && dy <= 14D && dx * dx + dz * dz < 16D;
         }
+        private boolean canSeek() {
+            return type == Player.class || type == Villager.class && MonsterHunting.huntsVillagers(mob)
+                    || MonsterHunting.active(mob.level());
+        }
         @Override public boolean canUse() {
-            if (type != Player.class && !MonsterHunting.active(mob.level())) return false;
+            if (!canSeek()) return false;
             var memory = (SourceMonsterTargetMemory)mob;
             if (lockedPlayer(mob) != null) {
                 if (type != Player.class) return false;
@@ -400,7 +404,7 @@ public final class SourceMonsterTargeting {
             return target != null;
         }
         @Override public boolean canContinueToUse() {
-            return (type == Player.class || lockedPlayer(mob) != null || MonsterHunting.active(mob.level())) && super.canContinueToUse();
+            return (canSeek() || lockedPlayer(mob) != null) && super.canContinueToUse();
         }
         @Override public void start() {
             target = mountedTarget(target); super.start();

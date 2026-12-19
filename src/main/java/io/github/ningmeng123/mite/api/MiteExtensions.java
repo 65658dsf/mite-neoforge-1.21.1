@@ -111,6 +111,8 @@ public final class MiteExtensions {
         default boolean mobDefense(Mob mob, boolean original) { return original; }
         /** Hostile addon species can inherit NeutralMob solely through their vanilla base class. */
         default boolean alwaysHostileVariant(Mob mob) { return false; }
+        /** Addon mobs with their own villager goals can use them outside blood nights. */
+        default boolean huntsVillagers(Mob mob) { return false; }
         /** Identify the addon's actual archer roles without turning every skeleton subtype into an archer. */
         default boolean earlyEquipmentArcher(Mob mob, boolean original) { return original; }
         /** Legacy compatibility callback; the host no longer clears visible or hidden birth equipment. */

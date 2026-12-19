@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Summoned vexes copy proactive prey only during blood nights and still assist their attacked owner. @author NingMeng123 */
+/** Summoned vexes can assist an evoker against villagers and retain the blood-night limit for other prey. @author NingMeng123 */
 @Mixin(targets = "net.minecraft.world.entity.monster.Vex$VexCopyOwnerTargetGoal")
 public abstract class VexPreyTargetMixin extends TargetGoal {
     protected VexPreyTargetMixin(Mob mob, boolean sight) { super(mob, sight); }

@@ -10,20 +10,27 @@ import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.github.ningmeng123.mite.registry.MiteMobs;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.behavior.StartAttacking;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.monster.Drowned;
+import net.minecraft.world.entity.monster.Zoglin;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -34,6 +41,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_hunting")
 @PrefixGameTestTemplate(false)
 public final class MonsterHuntingGameTests {
+    private static final long ORDINARY_DAY = 6_000L;
     private static final long ORDINARY_NIGHT = 18_000L;
     private static final long BLOOD_DAY = 31L * 24_000L + 6_000L;
     private static final long BLUE_NIGHT = 127L * 24_000L + 18_000L;
@@ -55,17 +63,20 @@ public final class MonsterHuntingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void sourceAnimalAndVillagerGoalsOnlyAcquireOnActualBloodNights(GameTestHelper h) {
+    public static void zombiesAlwaysHuntVillagersButOnlyHuntAnimalsOnBloodNights(GameTestHelper h) {
         try (var f = new Fixture(h)) {
             var zombie = f.mob(EntityType.ZOMBIE, 0);
             var cow = f.mob(EntityType.COW, 2);
             var villager = f.mob(EntityType.VILLAGER, 3);
             var animalGoal = new SourceMonsterTargeting.Nearest(zombie, Animal.class, 0, false);
             var villagerGoal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, false);
-            for (long time : new long[]{ORDINARY_NIGHT, BLOOD_DAY, BLUE_NIGHT}) {
+            for (long time : new long[]{ORDINARY_DAY, ORDINARY_NIGHT, BLOOD_DAY, BLUE_NIGHT}) {
                 f.time(time);
                 h.assertFalse(animalGoal.canUse(), "Passive animals are not hunted outside an actual blood night: " + time);
-                h.assertFalse(villagerGoal.canUse(), "Villagers are not hunted outside an actual blood night: " + time);
+                h.assertTrue(villagerGoal.canUse(), "A zombie can acquire a villager at " + time);
+                villagerGoal.start();
+                h.assertTrue(zombie.getTarget() == villager && villagerGoal.canContinueToUse(), "The villager remains a valid target");
+                villagerGoal.stop();
             }
             f.time(BloodMoonHuntingTestClock.BLOOD_NIGHT);
             h.assertTrue(animalGoal.canUse() && villagerGoal.canUse(), "Both original prey categories activate during a blood night");
@@ -76,17 +87,42 @@ public final class MonsterHuntingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void bloodNightEndingClearsHuntBeforeNextAiAndCannotRequeueIt(GameTestHelper h) {
+    public static void armoredZombiesChooseAndHitAdjacentVillagersThroughoutTheDay(GameTestHelper h) {
         try (var f = new Fixture(h)) {
-            var zombie = f.mob(EntityType.ZOMBIE, 0); f.mob(EntityType.VILLAGER, 2);
-            var goal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, false);
-            h.assertTrue(goal.canUse(), "Blood-night hunt starts"); goal.start();
-            h.assertTrue(zombie.getTarget() != null, "Fixture has a real target before the transition");
+            for (long time : new long[]{ORDINARY_DAY, ORDINARY_NIGHT, BLOOD_DAY, BloodMoonHuntingTestClock.BLOOD_NIGHT, BLUE_NIGHT}) {
+                f.time(time);
+                var zombie = f.mob(EntityType.ZOMBIE, 0);
+                zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHAINMAIL_HELMET));
+                var villager = f.mob(EntityType.VILLAGER, 1);
+                float health = villager.getHealth();
+                zombie.targetSelector.tick();
+                h.assertTrue(zombie.getTarget() == villager, "The installed goals select an adjacent villager at " + time);
+                zombie.goalSelector.tick();
+                h.assertTrue(villager.getHealth() < health, "The armored zombie lands a real melee hit at " + time);
+                zombie.discard();
+                villager.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void bloodNightEndingKeepsTheVillagerButClearsAnimalHunts(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            var zombie = f.mob(EntityType.ZOMBIE, 0); var villager = f.mob(EntityType.VILLAGER, 2);
+            var other = f.mob(EntityType.ZOMBIE, 1); var cow = f.mob(EntityType.COW, 3);
+            var villagerGoal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, false);
+            var animalGoal = new SourceMonsterTargeting.Nearest(other, Animal.class, 0, false);
+            h.assertTrue(villagerGoal.canUse() && animalGoal.canUse(), "Both goals start during a blood night");
+            villagerGoal.start(); animalGoal.start();
+            h.assertTrue(zombie.getTarget() == villager && other.getTarget() == cow, "Both real targets are acquired");
             f.time(32L * 24_000L + 1L);
             NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(zombie));
-            h.assertTrue(zombie.getTarget() == null && ((SourceMonsterTargetMemory)zombie).mite$retarget() == null,
-                    "The pre-AI event clears both active and queued hunting targets");
-            h.assertFalse(goal.canContinueToUse(), "The old source goal cannot continue across the transition");
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(other));
+            h.assertTrue(zombie.getTarget() == villager && villagerGoal.canContinueToUse(), "Dawn preserves the villager target");
+            h.assertTrue(other.getTarget() == null && ((SourceMonsterTargetMemory)other).mite$retarget() == null,
+                    "Dawn still clears active and queued animal targets");
+            h.assertFalse(animalGoal.canContinueToUse(), "The animal hunt cannot resume");
         }
         h.succeed();
     }
@@ -111,10 +147,10 @@ public final class MonsterHuntingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void savedBloodHuntDoesNotResumeAfterTimeChanges(GameTestHelper h) {
+    public static void savedAnimalHuntDoesNotResumeAfterTimeChanges(GameTestHelper h) {
         try (var f = new Fixture(h)) {
-            var zombie = f.mob(EntityType.ZOMBIE, 0); f.mob(EntityType.VILLAGER, 2);
-            var goal = new SourceMonsterTargeting.Nearest(zombie, Villager.class, 0, false);
+            var zombie = f.mob(EntityType.ZOMBIE, 0); f.mob(EntityType.COW, 2);
+            var goal = new SourceMonsterTargeting.Nearest(zombie, Animal.class, 0, false);
             h.assertTrue(goal.canUse(), "Save fixture starts a real hunt"); goal.start();
             var saved = new CompoundTag(); zombie.saveWithoutId(saved);
             var restored = EntityType.ZOMBIE.create(h.getLevel()); restored.load(saved); restored.setUUID(java.util.UUID.randomUUID());
@@ -128,11 +164,94 @@ public final class MonsterHuntingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ordinaryVanillaMonsterNearestGoalsUseTheSameBloodNightGate(GameTestHelper h) {
+    public static void oldAndNewZombieSavesKeepVillagerTargetsAfterSunrise(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            var zombie = f.mob(EntityType.ZOMBIE, 0);
+            var villager = f.mob(EntityType.VILLAGER, 2);
+            zombie.targetSelector.tick();
+            h.assertTrue(zombie.getTarget() == villager, "A blood-night zombie starts a real villager hunt");
+            String marker = "mite_blood_moon_prey";
+            h.assertFalse(zombie.getPersistentData().hasUUID(marker), "New saves do not restrict this hunt to the blood night");
+            for (boolean legacy : new boolean[]{false, true}) {
+                if (legacy) zombie.getPersistentData().putUUID(marker, villager.getUUID());
+                var saved = new CompoundTag();
+                zombie.saveWithoutId(saved);
+                saved.remove("UUID");
+                var restored = EntityType.ZOMBIE.create(h.getLevel());
+                restored.load(saved);
+                f.entities.add(restored);
+                h.getLevel().addFreshEntity(restored);
+                f.time(ORDINARY_DAY);
+                restored.tickCount = 10;
+                NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(restored));
+                h.assertTrue(restored.getTarget() == villager && !restored.getPersistentData().hasUUID(marker),
+                        "The saved villager is restored and any obsolete marker is removed, legacy=" + legacy);
+                restored.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void existingZombieAndRaiderGoalsAcquireVillagersWithoutABloodMoon(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            var villager = f.mob(EntityType.VILLAGER, 2);
+            f.time(ORDINARY_DAY);
+            for (EntityType<? extends Mob> type : List.of(EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED,
+                    EntityType.VINDICATOR, EntityType.EVOKER, EntityType.ILLUSIONER, EntityType.PILLAGER, EntityType.RAVAGER,
+                    MiteMobs.type(MobKind.REVENANT))) {
+                var owner = f.mob(type, 0);
+                owner.getRandom().setSeed(1234);
+                for (int tick = 0; tick < 80 && owner.getTarget() == null; tick++) owner.targetSelector.tick();
+                h.assertTrue(owner.getTarget() == villager, "Existing daylight villager goal is available for " + type);
+                if (owner instanceof Drowned drowned)
+                    h.assertTrue(drowned.okTarget(villager), "A dry villager is also a daytime melee target");
+                owner.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "raider_villager_age")
+    public static void raidersIgnoreBabyVillagersButAcquireThemAfterGrowingUp(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            f.time(ORDINARY_DAY);
+            var villager = f.mob(EntityType.VILLAGER, 2);
+            for (var type : List.of(EntityType.PILLAGER, EntityType.RAVAGER)) {
+                villager.setBaby(true);
+                h.assertTrue(villager.isBaby(), "The test villager is a child");
+                var raider = f.mob(type, 0);
+                raider.getRandom().setSeed(1234);
+                for (int tick = 0; tick < 80; tick++) raider.targetSelector.tick();
+                h.assertTrue(raider.getTarget() == null, "The native baby exclusion still applies to " + type + ", target=" + raider.getTarget());
+                villager.setBaby(false);
+                for (int tick = 0; tick < 80 && raider.getTarget() == null; tick++) raider.targetSelector.tick();
+                h.assertTrue(raider.getTarget() == villager, "The same villager becomes eligible when grown: " + type);
+                raider.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void zoglinsKeepTheirVillagerBrainTargetInDaylight(GameTestHelper h) {
+        try (var f = new Fixture(h)) {
+            f.time(ORDINARY_DAY);
+            var villager = f.mob(EntityType.VILLAGER, 2);
+            var zoglin = f.mob(EntityType.ZOGLIN, 0);
+            var attack = StartAttacking.<Zoglin>create(actor -> Optional.of(villager));
+            h.assertTrue(attack.tryStart(h.getLevel(), zoglin, h.getLevel().getGameTime()), "A zoglin can target an adult villager");
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(zoglin));
+            h.assertTrue(zoglin.getBrain().isMemoryValue(MemoryModuleType.ATTACK_TARGET, villager), "Daytime preserves the brain target");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void unrelatedMonsterGoalsStillRequireABloodNight(GameTestHelper h) {
         try (var f = new Fixture(h)) {
             var prey = f.mob(EntityType.VILLAGER, 2);
-            for (EntityType<? extends PathfinderMob> type : List.of(EntityType.HUSK, EntityType.DROWNED, EntityType.STRAY,
-                    EntityType.PILLAGER, EntityType.VINDICATOR)) {
+            for (EntityType<? extends PathfinderMob> type : List.of(EntityType.STRAY, EntityType.SKELETON, EntityType.ZOMBIFIED_PIGLIN)) {
                 var owner = f.mob(type, 0);
                 var goal = new NearestAttackableTargetGoal<>(owner, Villager.class, 0, false, false, entity -> entity == prey);
                 f.time(ORDINARY_NIGHT); h.assertFalse(goal.canUse(), "Shared vanilla selection rejects ordinary-night prey: " + type);
@@ -223,13 +342,19 @@ public final class MonsterHuntingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void vexOwnerCopyOnlyHuntsDuringBloodNightAndStillAssistsRetaliation(GameTestHelper h) {
+    public static void vexesAssistEvokersAgainstVillagersButOnlyHuntAnimalsOnBloodNights(GameTestHelper h) {
         try (var f = new Fixture(h)) {
             var owner = f.mob(EntityType.EVOKER, 0); var vex = f.mob(EntityType.VEX, 1);
-            var prey = f.mob(EntityType.VILLAGER, 3); vex.setOwner(owner); owner.setTarget(prey);
+            var villager = f.mob(EntityType.VILLAGER, 3); vex.setOwner(owner); owner.setTarget(villager);
             var copy = vex.targetSelector.getAvailableGoals().stream().map(wrapped -> wrapped.getGoal())
                     .filter(goal -> goal.getClass().getSimpleName().equals("VexCopyOwnerTargetGoal")).findFirst().orElseThrow();
-            f.time(ORDINARY_NIGHT); h.assertFalse(copy.canUse(), "An idle vex cannot copy an ordinary-night passive victim");
+            f.time(ORDINARY_NIGHT);
+            h.assertTrue(copy.canUse(), "A vex can assist its evoker against a villager");
+            copy.start();
+            h.assertTrue(vex.getTarget() == villager && copy.canContinueToUse(), "The vex keeps the evoker's villager target");
+            copy.stop();
+            var prey = f.mob(EntityType.COW, 3); owner.setTarget(prey);
+            h.assertFalse(copy.canUse(), "An idle vex cannot copy an ordinary-night animal target");
             f.time(BloodMoonHuntingTestClock.BLOOD_NIGHT); h.assertTrue(copy.canUse(), "The actual owner-copy goal activates on blood nights");
             copy.start(); h.assertTrue(vex.getTarget() == prey, "The summoned vex has the actual selected victim");
             f.time(ORDINARY_NIGHT); NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(vex));
