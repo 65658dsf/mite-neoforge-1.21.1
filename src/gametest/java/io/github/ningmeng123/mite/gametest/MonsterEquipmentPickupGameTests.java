@@ -1,5 +1,6 @@
 package io.github.ningmeng123.mite.gametest;
 
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.MobEquipmentUpgrades;
 import io.github.ningmeng123.mite.entity.MonsterEquipmentScavenging;
 import io.github.ningmeng123.mite.entity.SeekBetterEquipmentGoal;
@@ -60,9 +61,17 @@ public final class MonsterEquipmentPickupGameTests {
             double start = f.mob.distanceToSqr(item);
             h.assertTrue(f.mob.canPickUpLoot() && !f.mob.isNoAi(), "A joined ordinary zombie can run the installed pickup AI");
             boolean sawPath = false;
-            for (int tick = 0; tick < 220 && !item.isRemoved(); ++tick) {
-                h.getLevel().tickNonPassenger(f.mob);
-                sawPath |= f.mob.getNavigation().getPath() != null;
+            // The isolated arena needs a nearby creative player to run ordinary goals without attracting the zombie.
+            var observer = h.makeMockServerPlayerInLevel();
+            try {
+                observer.setPos(f.mob.getX(), f.mob.getY(), f.mob.getZ() + 4);
+                h.assertFalse(HostileAiRange.sleeping(f.mob), "The zombie is inside the active AI range");
+                for (int tick = 0; tick < 220 && !item.isRemoved(); ++tick) {
+                    h.getLevel().tickNonPassenger(f.mob);
+                    sawPath |= f.mob.getNavigation().getPath() != null;
+                }
+            } finally {
+                h.getLevel().getServer().getPlayerList().remove(observer);
             }
             h.assertTrue(sawPath && f.mob.distanceToSqr(item) < start - 9D,
                     "The normal goal selector and actual native navigation move towards the distant world item");
