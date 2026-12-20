@@ -18,6 +18,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
@@ -32,10 +34,12 @@ import net.minecraft.world.entity.ai.village.ReputationEventType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
@@ -52,6 +56,27 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_trades")
 @PrefixGameTestTemplate(false)
 public final class SourceVillagerTradesGameTests {
+    @GameTest(template = "ranged_027")
+    public static void allNativeCropAndMaterialPurchasesKeepTheirFullPrices(GameTestHelper helper) {
+        var villager = new Villager(EntityType.VILLAGER, helper.getLevel());
+        var tested = new HashSet<Item>();
+        VillagerTrades.TRADES.forEach((profession, ranks) -> {
+            villager.setVillagerData(villager.getVillagerData().setProfession(profession));
+            for (var listings : ranks.values()) for (var listing : listings) {
+                if (!(listing instanceof VillagerTrades.EmeraldForItems)) continue;
+                var offer = listing.getOffer(villager, villager.getRandom());
+                var base = offer.getBaseCostA();
+                helper.assertTrue(ItemStack.matches(base, offer.getCostA()), "Undiscounted payment equals " + base);
+                if (base.getCount() <= base.getMaxStackSize() || !tested.add(base.getItem())) continue;
+                try (Fixture f = new Fixture(helper, offer)) { f.payAndTake(); }
+            }
+        });
+        helper.assertTrue(tested.containsAll(Set.of(Items.WHITE_WOOL, Items.STONE, Items.ROTTEN_FLESH, Items.FLINT,
+                Items.GLASS_BOTTLE, Items.POTATO, Items.CARROT)), "Cross-profession purchases covered");
+        villager.discard();
+        helper.succeed();
+    }
+
     @GameTest(template = "ranged_027")
     public static void combinedDiscountsNeverChargeLessThanHalfTheBasePrice(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -119,13 +144,12 @@ public final class SourceVillagerTradesGameTests {
             MerchantOffer quote=SourceVillagerTrades.create(villager,listing,RandomSource.create(seed));
             helper.assertFalse(quote.getResult().isEmpty(),"Source listing resolves a registered output: "+listing.id());
             helper.assertValueEqual(quote.getMaxUses(),7,"Source quotes start with seven uses");
-            helper.assertTrue(quote.getBaseCostA().getCount()<=quote.getBaseCostA().getMaxStackSize(),"Primary cost fits its real stack limit");
-            helper.assertTrue(quote.getCostB().isEmpty()||quote.getCostB().getCount()<=quote.getCostB().getMaxStackSize(),"Secondary cost is actually payable");
-            helper.assertTrue(quote.getResult().getCount()<=quote.getResult().getMaxStackSize(),"Source sale quantity has the source item limit");
-            if(listing.kind()==Kind.BUY&&listing.item().equals("minecraft:wheat"))
-                helper.assertValueEqual(quote.getBaseCostA().getCount(),16,"Source wheat clamps both range endpoints before drawing");
-            if(listing.kind()==Kind.BUY&&listing.item().equals("minecraft:white_wool"))
-                helper.assertValueEqual(quote.getBaseCostA().getCount(),8,"Source wool purchase uses its eight-item stock cap");
+            helper.assertTrue(quote.satisfiedBy(quote.getCostA(), quote.getCostB()), "Both displayed payments satisfy " + listing.id());
+            if (listing.kind() == Kind.BUY || listing.kind() == Kind.SELL) {
+                int expected = listing.rollCount(RandomSource.create(seed)::nextInt);
+                helper.assertValueEqual(quote.getCostA().getCount(), Math.max(1, expected), "Original cost for " + listing.id());
+                helper.assertValueEqual(quote.getResult().getCount(), Math.max(1, -expected), "Original result for " + listing.id());
+            }
             if(listing.kind()==Kind.BOOK) {
                 var enchantments=quote.getResult().get(DataComponents.STORED_ENCHANTMENTS);
                 helper.assertTrue(enchantments!=null&&enchantments.entrySet().size()==1,"A source librarian generates exactly one actual stored enchantment");
@@ -365,7 +389,7 @@ public final class SourceVillagerTradesGameTests {
     }
 
     @GameTest(template="ranged_027")
-    public static void librarianBookPricesKeepTheAuthoredAmountUpToTwoLegalEmeraldStacks(GameTestHelper helper) {
+    public static void librarianBookPricesKeepTheBookAndAllEmeraldsInSeparateSlots(GameTestHelper helper) {
         Villager villager=new Villager(EntityType.VILLAGER,helper.getLevel());
         villager.setVillagerData(villager.getVillagerData().setLevel(2));
         Listing listing=SourceVillagerTradeRules.listings().stream().filter(l->l.kind()==Kind.BOOK).findFirst().orElseThrow();
@@ -378,13 +402,60 @@ public final class SourceVillagerTradesGameTests {
             int price=2+oracle.nextInt(5+level*10)+3*level;
             if(!boundaries.remove(price))continue;
             MerchantOffer quote=SourceVillagerTrades.create(villager,listing,RandomSource.create(seed));
-            int actual=(quote.getBaseCostA().is(Items.EMERALD)?quote.getBaseCostA().getCount():0)+quote.getCostB().getCount();
-            helper.assertValueEqual(actual,Math.min(price,64),"Book source total is retained until the two-slot capacity boundary at authored price "+price);
-            helper.assertTrue(quote.getBaseCostA().is(price<=32?Items.BOOK:Items.EMERALD),"Only high-price books replace the ordinary-book input with a second legal emerald stack");
+            helper.assertTrue(quote.getCostA().is(Items.BOOK) && quote.getCostA().getCount() == 1, "All book offers consume a book");
+            helper.assertTrue(quote.getCostB().is(Items.EMERALD), "Emeralds occupy the second slot");
+            helper.assertValueEqual(quote.getCostB().getCount(), price, "Full emerald price " + price);
             try(Fixture f=new Fixture(helper,quote)) { f.payAndTake(); }
         }
         helper.assertTrue(boundaries.isEmpty(),"Independent seeded samples cover 32/33/64/65/71 authored-price boundaries");
         villager.discard();helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void oldSourceStockRestoresOnlyRecognizableClampedPricesOnce(GameTestHelper helper) {
+        record Saved(VillagerProfession profession, Item item, int oldPrice, int restoredPrice) {}
+        for (var saved : new Saved[]{new Saved(VillagerProfession.FARMER, Items.WHEAT, 16, 18),
+                new Saved(VillagerProfession.SHEPHERD, Items.WHITE_WOOL, 8, 14),
+                new Saved(VillagerProfession.LIBRARIAN, Items.ENCHANTED_BOOK, 32, 64)}) {
+            var villager = new Villager(EntityType.VILLAGER, helper.getLevel());
+            villager.setVillagerData(villager.getVillagerData().setProfession(saved.profession()).setLevel(2));
+            var profession = BuiltInRegistries.VILLAGER_PROFESSION.getKey(saved.profession());
+            var listing = SourceVillagerTradeRules.listings(profession.getPath()).stream()
+                    .filter(l -> l.item().equals(BuiltInRegistries.ITEM.getKey(saved.item()).toString())).findFirst().orElseThrow();
+            boolean book = listing.kind() == Kind.BOOK;
+            var result = SourceVillagerTrades.create(villager, listing, RandomSource.create(196)).getResult();
+            var old = new MerchantOffer(new ItemCost(book ? Items.EMERALD : saved.item(), saved.oldPrice()),
+                    book ? Optional.of(new ItemCost(Items.EMERALD, 32)) : Optional.empty(), result, 3, 7, 1, 0F, 2);
+            var marker = new MerchantOffer(new ItemCost(Items.WHEAT, 16), new ItemStack(Items.EMERALD), 16, 2, .05F);
+            var offers = new MerchantOffers();
+            offers.add(marker);
+            offers.add(old);
+            villager.setOffers(offers);
+            var state = new CompoundTag();
+            state.putString("profession", profession.toString());
+            state.putInt("level", 2);
+            var known = new ListTag();
+            known.add(StringTag.valueOf(listing.id()));
+            state.put("known", known);
+            villager.getPersistentData().put(SourceVillagerTrades.STATE, state);
+            var restored = villager.getOffers().get(1);
+            helper.assertTrue(offers.getFirst() == marker && offers.size() == 2, "Unrelated offers stay intact");
+            helper.assertTrue(ItemStack.matches(restored.getResult(), result), "Original result and enchantments retained");
+            helper.assertValueEqual(restored.getUses(), 3, "Recorded uses retained");
+            helper.assertValueEqual(restored.getDemand(), 2, "Demand retained");
+            if (book) helper.assertTrue(restored.getCostA().is(Items.BOOK), "The book is required again");
+            helper.assertValueEqual((book ? restored.getCostB() : restored.getCostA()).getCount(), saved.restoredPrice(),
+                    "Restore the known price without inventing a new roll");
+            helper.assertTrue(villager.getOffers().get(1) == restored, "Reading offers again keeps the restored quote");
+            var loaded = new Villager(EntityType.VILLAGER, helper.getLevel());
+            loaded.load(villager.saveWithoutId(new CompoundTag()));
+            var reloaded = loaded.getOffers().get(1);
+            helper.assertTrue(reloaded.satisfiedBy(restored.getCostA(), restored.getCostB()) && reloaded.getUses() == 3,
+                    "The same visible payments and uses survive saving");
+            villager.discard();
+            loaded.discard();
+        }
+        helper.succeed();
     }
 
     @GameTest(template="ranged_027")
@@ -443,7 +514,13 @@ public final class SourceVillagerTradesGameTests {
             payments=(MerchantContainer)menu.getSlot(0).container;menu.setSelectionHint(0);
         }
         void payAndTake() {
-            payments.setItem(0,quote.getBaseCostA().copy());payments.setItem(1,quote.getCostB().copy());
+            int slot = 9;
+            for (var payment : new ItemStack[]{quote.getCostA().copy(), quote.getCostB().copy()}) {
+                while (!payment.isEmpty()) player.getInventory().setItem(slot++, payment.split(payment.getMaxStackSize()));
+            }
+            menu.tryMoveItems(0);
+            helper.assertTrue(ItemStack.matches(payments.getItem(0), quote.getCostA()), "Autofill combines the whole primary payment");
+            helper.assertTrue(ItemStack.matches(payments.getItem(1), quote.getCostB()), "Autofill combines the whole secondary payment");
             helper.assertTrue(ItemStack.matches(menu.getSlot(2).getItem(),quote.assemble()),"Actual native input slots can preview the complete source quote");
             menu.clicked(2,0,ClickType.PICKUP,player);
             helper.assertTrue(ItemStack.matches(menu.getCarried(),quote.assemble()),"Native result pickup delivers precisely the paid source output and its components");

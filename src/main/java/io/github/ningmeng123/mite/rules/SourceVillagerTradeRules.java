@@ -7,12 +7,10 @@ import java.util.function.IntUnaryOperator;
 /** All reachable ub.q candidates; migration-only offers and unused stock-map entries are absent. @author NingMeng123 */
 public final class SourceVillagerTradeRules {
     public enum Kind { BUY, SELL, GRAVEL, BOOK, ENCHANT }
-    public record BookPayment(boolean consumesBook, int firstEmeralds, int secondEmeralds) {
-        public int emeralds() { return firstEmeralds + secondEmeralds; }
-    }
     public record Listing(String id, int legacyProfession, String professions, Kind kind, String item,
                           float probability, int minimum, int maximum) {
         public boolean applies(String profession) { return List.of(professions.split(",")).contains(profession); }
+        public int rollCount(IntUnaryOperator nextInt) { return count(minimum, maximum, nextInt); }
     }
     private static final List<Listing> LISTINGS = build();
     private SourceVillagerTradeRules() {}
@@ -24,18 +22,9 @@ public final class SourceVillagerTradeRules {
         return value > .9F ? .9F - (value - .9F) : value;
     }
 
-    /** ub.b/c uses an exclusive upper bound, after stock-list endpoint clamping for purchases. */
+    /** The authored range has an exclusive upper bound, independent of inventory stack limits. */
     public static int count(int minimum, int maximum, IntUnaryOperator nextInt) {
         return minimum >= maximum ? minimum : minimum + nextInt.applyAsInt(maximum - minimum);
-    }
-    public static int purchaseCount(Listing listing, int stackLimit, IntUnaryOperator nextInt) {
-        return count(Math.min(listing.minimum(), stackLimit), Math.min(listing.maximum(), stackLimit), nextInt);
-    }
-    public static BookPayment bookPayment(int authoredEmeralds, int stackLimit) {
-        if (authoredEmeralds < 1 || stackLimit < 1) throw new IllegalArgumentException("Invalid book payment");
-        if (authoredEmeralds <= stackLimit) return new BookPayment(true,0,authoredEmeralds);
-        int total = Math.min(authoredEmeralds,stackLimit*2);
-        return new BookPayment(false,stackLimit,total-stackLimit);
     }
 
     private static List<Listing> build() {

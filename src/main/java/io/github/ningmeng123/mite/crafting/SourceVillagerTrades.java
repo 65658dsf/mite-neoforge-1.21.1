@@ -75,8 +75,12 @@ public final class SourceVillagerTrades {
             state.putString("profession", professionId.toString());
         }
         int level = villager.getVillagerData().getLevel();
-        if (state.getInt("level") >= level) return;
         ListTag known = state.getList("known", 8);
+        if (!state.getBoolean("full_prices")) {
+            if (!known.isEmpty()) restoreSavedPrices(pool, known, offers);
+            state.putBoolean("full_prices", true);
+        }
+        if (state.getInt("level") >= level) return;
         // One source q(1) attempt per modern rank; existing villagers receive their attained ranks once.
         for (int rank=state.getInt("level")+1; rank<=level; rank++) {
             List<Listing> candidates = new ArrayList<>();
@@ -97,6 +101,38 @@ public final class SourceVillagerTrades {
         villager.getPersistentData().put(STATE,state);
     }
 
+    /** Repair only recorded source offers whose old costs cannot occur in the full price table. */
+    private static void restoreSavedPrices(List<Listing> pool, ListTag known, MerchantOffers offers) {
+        for (Listing listing : pool) {
+            if (!known.contains(StringTag.valueOf(listing.id()))) continue;
+            if (listing.kind() != SourceVillagerTradeRules.Kind.BUY && listing.kind() != SourceVillagerTradeRules.Kind.BOOK) continue;
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(listing.item()));
+            for (int i = 0; i < offers.size(); i++) {
+                MerchantOffer old = offers.get(i);
+                if (old.getMaxUses() != 7 || old.getXp() != 1 || old.getPriceMultiplier() != 0F || !old.shouldRewardExp()) continue;
+                ItemStack first = old.getBaseCostA(), second = old.getCostB();
+                ItemCost payment;
+                Optional<ItemCost> extra;
+                if (listing.kind() == SourceVillagerTradeRules.Kind.BUY && first.is(item) && second.isEmpty()
+                        && first.getCount() == first.getMaxStackSize() && first.getCount() < listing.minimum()
+                        && old.getResult().is(Items.EMERALD) && old.getResult().getCount() == 1) {
+                    // The old fixed wheat/wool price stored no roll. Use the lowest valid price.
+                    payment = new ItemCost(item, listing.minimum());
+                    extra = Optional.empty();
+                } else if (listing.kind() == SourceVillagerTradeRules.Kind.BOOK && old.getResult().is(item)
+                        && first.is(Items.EMERALD) && first.getCount() == 32 && second.is(Items.EMERALD) && second.getCount() <= 32) {
+                    payment = new ItemCost(Items.BOOK);
+                    extra = Optional.of(new ItemCost(Items.EMERALD, first.getCount() + second.getCount()));
+                } else continue;
+                var restored = new MerchantOffer(payment, extra, old.getResult().copy(), old.getUses(), old.getMaxUses(),
+                        old.getXp(), old.getPriceMultiplier(), old.getDemand());
+                restored.setSpecialPriceDiff(old.getSpecialPriceDiff());
+                offers.set(i, restored);
+                break;
+            }
+        }
+    }
+
     public static Listing fallback(String profession) {
         return new Listing("fallback_gold",3,profession,SourceVillagerTradeRules.Kind.BUY,"minecraft:gold_ingot",1F,4,8);
     }
@@ -105,13 +141,11 @@ public final class SourceVillagerTrades {
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(listing.item()));
         if (item == Items.AIR) throw new IllegalStateException("Missing source villager item: "+listing.item());
         return switch (listing.kind()) {
-            case BUY -> offer(new ItemCost(item,SourceVillagerTradeRules.purchaseCount(listing,
-                    new ItemStack(item).getMaxStackSize(),random::nextInt)),Optional.empty(),new ItemStack(Items.EMERALD));
+            case BUY -> offer(new ItemCost(item, listing.rollCount(random::nextInt)), Optional.empty(), new ItemStack(Items.EMERALD));
             case SELL -> {
-                int price = SourceVillagerTradeRules.count(listing.minimum(),listing.maximum(),random::nextInt);
-                ItemStack output = new ItemStack(item,price < 0 ? Math.min(-price,new ItemStack(item).getMaxStackSize()) : 1);
-                yield offer(new ItemCost(Items.EMERALD,price < 0 ? 1 : Math.min(price,new ItemStack(Items.EMERALD).getMaxStackSize())),
-                        Optional.empty(),output);
+                int price = listing.rollCount(random::nextInt);
+                yield offer(new ItemCost(Items.EMERALD, price < 0 ? 1 : price), Optional.empty(),
+                        new ItemStack(item, price < 0 ? -price : 1));
             }
             case GRAVEL -> offer(new ItemCost(Items.GRAVEL,4),Optional.of(new ItemCost(Items.EMERALD)),
                     new ItemStack(Items.FLINT,SourceVillagerTradeRules.count(4,6,random::nextInt)));
@@ -139,17 +173,13 @@ public final class SourceVillagerTrades {
     public static MerchantOffer book(Villager villager, R196EnchantmentCatalog.Definition definition, RandomSource random) {
         int level = random.nextInt(definition.maxGeneratedLevel()) + 1;
         int emeralds = 2 + random.nextInt(5 + level * 10) + 3 * level;
-        var payment = SourceVillagerTradeRules.bookPayment(emeralds, new ItemStack(Items.EMERALD).getMaxStackSize());
         Holder<Enchantment> holder = villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.parse(definition.resourceId())));
         var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         enchantments.set(holder, level);
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         book.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
-        return payment.consumesBook()
-                ? offer(new ItemCost(Items.BOOK), Optional.of(new ItemCost(Items.EMERALD, payment.secondEmeralds())), book)
-                : offer(new ItemCost(Items.EMERALD, payment.firstEmeralds()),
-                        Optional.of(new ItemCost(Items.EMERALD, payment.secondEmeralds())), book);
+        return offer(new ItemCost(Items.BOOK), Optional.of(new ItemCost(Items.EMERALD, emeralds)), book);
     }
 
     private static MerchantOffer offer(ItemCost first, Optional<ItemCost> second, ItemStack output) {

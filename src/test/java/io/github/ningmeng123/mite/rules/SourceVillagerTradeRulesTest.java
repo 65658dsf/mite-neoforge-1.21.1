@@ -24,21 +24,14 @@ class SourceVillagerTradeRulesTest {
         assertEquals(.7F,SourceVillagerTradeRules.probability(.9F,1),1E-6F);
         assertEquals(.9F,SourceVillagerTradeRules.probability(.5F,4),1E-6F);
     }
-    @Test void sourceBuyEndpointsClampBeforeDrawingAndSalesKeepTheExclusiveMaximum() {
+    @Test void sourcePurchasesAndSalesUseTheFullAuthoredRange() {
         var wheat=SourceVillagerTradeRules.listings().stream().filter(l->l.item().equals("minecraft:wheat")).findFirst().orElseThrow();
-        assertEquals(16,SourceVillagerTradeRules.purchaseCount(wheat,16,bound->{fail("Both wheat endpoints clamp to sixteen");return 0;}));
+        assertEquals(18, wheat.rollCount(bound -> 0));
+        assertEquals(21, wheat.rollCount(bound -> bound - 1));
+        var wool=SourceVillagerTradeRules.listings().stream().filter(l->l.item().equals("minecraft:white_wool")).findFirst().orElseThrow();
+        assertEquals(14, wool.rollCount(bound -> 0));
+        assertEquals(21, wool.rollCount(bound -> bound - 1));
         assertEquals(7,SourceVillagerTradeRules.count(4,8,bound->{assertEquals(4,bound);return bound-1;}));
         assertEquals(-8,SourceVillagerTradeRules.count(-10,-7,bound->{assertEquals(3,bound);return bound-1;}));
-    }
-    @Test void bookPaymentsPreserveSourcePriceThroughTwoLegalEmeraldStacks() {
-        for(int price:new int[]{5,31,32}) {
-            var payment=SourceVillagerTradeRules.bookPayment(price,32);
-            assertTrue(payment.consumesBook());assertEquals(price,payment.emeralds());
-        }
-        for(int price:new int[]{33,47,63,64,65,71}) {
-            var payment=SourceVillagerTradeRules.bookPayment(price,32);
-            assertFalse(payment.consumesBook());assertEquals(Math.min(price,64),payment.emeralds());
-            assertTrue(payment.firstEmeralds()<=32&&payment.secondEmeralds()<=32);
-        }
     }
 }

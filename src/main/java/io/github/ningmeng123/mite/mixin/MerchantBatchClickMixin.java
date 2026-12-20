@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.mixin;
 
 import io.github.ningmeng123.mite.crafting.MerchantBatchTransfers;
+import io.github.ningmeng123.mite.crafting.MerchantPayments;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -18,6 +19,10 @@ public abstract class MerchantBatchClickMixin {
     private void mite$oneCompleteTrade(int slot, int button, ClickType type, Player player, CallbackInfo ci) {
         if (type == ClickType.QUICK_MOVE) return; // Preserve the native repeat loop and direct quickMoveStack callers.
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
+        if (menu instanceof MerchantMenu merchant && MerchantPayments.withdraw(merchant, player, slot, button, type)) {
+            ci.cancel();
+            return;
+        }
         if (!MerchantBatchTransfers.handles(menu, player, slot, type)) return;
         if (player instanceof ServerPlayer serverPlayer) MerchantBatchTransfers.take(serverPlayer, (MerchantMenu) menu, button, type);
         ci.cancel();

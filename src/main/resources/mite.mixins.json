@@ -283,6 +283,8 @@
     "LegacyDropperStackMixin",
     "LegacyCapabilityStackMixin",
     "LegacySwapStackMixin",
+    "MerchantOfferMixin",
+    "MerchantPaymentMenuMixin",
     "MerchantBatchContainerMixin",
     "MerchantBatchClickMixin",
     "MerchantBatchQuickMoveMixin",

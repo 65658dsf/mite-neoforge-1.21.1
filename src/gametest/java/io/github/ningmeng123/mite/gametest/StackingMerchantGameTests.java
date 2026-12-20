@@ -29,6 +29,7 @@ import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.GameType;
@@ -37,8 +38,8 @@ import net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Native eighteen-cookie trades retain yield, payment, uses, events and statistics under R196 limits. @author NingMeng123 */
-@GameTestHolder("mite")
+/** Full merchant payments and results with ordinary R196 limits outside the menu. @author NingMeng123 */
+@GameTestHolder("mite_trades")
 @PrefixGameTestTemplate(false)
 public final class StackingMerchantGameTests {
     private StackingMerchantGameTests() {}
@@ -147,32 +148,111 @@ public final class StackingMerchantGameTests {
     }
 
     @GameTest(template = "ranged_027")
-    public static void paymentAndUnverifiedResultSlotsStillApplyOrdinarySourceLimits(GameTestHelper helper) {
+    public static void onlyPaymentSlotsAndVerifiedResultsCanExceedCarriedLimits(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper, 6)) {
             fixture.container.setItem(1, new ItemStack(Items.COOKIE, 64));
-            helper.assertValueEqual(fixture.container.getItem(1).getCount(), 16, "The batch preview exception does not relax an ordinary payment slot");
+            helper.assertValueEqual(fixture.container.getItem(1).getCount(), 64, "Secondary payments allow multiple carried stacks");
             fixture.container.setItem(2, new ItemStack(Items.STONE, 9));
             helper.assertValueEqual(fixture.container.getItem(2).getCount(), 4, "A manually supplied result that does not match an active offer is not a batch exemption");
             fixture.container.setItem(0, new ItemStack(Items.EMERALD, 64));
-            helper.assertValueEqual(fixture.container.getItem(0).getCount(), 32, "The primary payment slot keeps the source emerald cap");
+            helper.assertValueEqual(fixture.container.getItem(0).getCount(), 64, "Primary payments allow multiple carried stacks");
+            helper.assertValueEqual(fixture.container.getItem(0).getMaxStackSize(), 32, "The emerald item itself is unchanged");
         }
         helper.succeed();
     }
 
     @GameTest(template = "ranged_027")
-    public static void nativePrimaryPriceClampingAndUnclampedSecondaryPriceRemainExplicitAdaptationBoundaries(GameTestHelper helper) {
+    public static void farmerPricesAndFletcherSecondaryCostsKeepNativeAmounts(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper, 6)) {
             MerchantOffer wheat = VillagerTrades.TRADES.get(VillagerProfession.FARMER).get(1)[0].getOffer(fixture.villager, RandomSource.create(30));
             helper.assertTrue(wheat != null && wheat.getBaseCostA().is(Items.WHEAT), "The independent pinned farmer listing buys wheat");
             helper.assertValueEqual(wheat.getBaseCostA().getCount(), 20, "The native authored wheat price remains twenty");
-            helper.assertValueEqual(wheat.getCostA().getCount(), 16, "Vanilla's existing primary-price formula clamps to the new wheat stack cap; this batch fix does not rewrite it");
+            helper.assertValueEqual(wheat.getCostA().getCount(), 20, "The payable price matches the native offer");
+            wheat.setSpecialPriceDiff(-2);
+            helper.assertValueEqual(wheat.getCostA().getCount(), 18, "Discounts apply to the full base price");
             MerchantOffer gravel = java.util.Arrays.stream(VillagerTrades.TRADES.get(VillagerProfession.FLETCHER).get(1))
                     .map(listing -> listing.getOffer(fixture.villager, RandomSource.create(30)))
                     .filter(offer -> offer != null && offer.getCostB().is(Items.GRAVEL)).findFirst().orElseThrow();
             helper.assertValueEqual(gravel.getCostB().getCount(), 10, "The pinned secondary gravel price remains ten");
             helper.assertValueEqual(new ItemStack(Items.GRAVEL).getMaxStackSize(), 4, "The source gravel cap is four");
             helper.assertFalse(gravel.satisfiedBy(new ItemStack(Items.EMERALD), new ItemStack(Items.GRAVEL, 4)),
-                    "A legal four-gravel payment cannot satisfy the unchanged ten-gravel secondary price; modern trading adaptation is still required");
+                    "A single four-gravel stack cannot satisfy the ten-gravel secondary price");
+            fixture.villager.getOffers().add(gravel);
+            fixture.menu.setSelectionHint(1);
+            fixture.player.getInventory().setItem(9, new ItemStack(Items.GRAVEL, 4));
+            fixture.player.getInventory().setItem(10, new ItemStack(Items.GRAVEL, 4));
+            fixture.player.getInventory().setItem(11, new ItemStack(Items.GRAVEL, 2));
+            fixture.menu.tryMoveItems(1);
+            helper.assertValueEqual(fixture.container.getItem(1).getCount(), 10, "Three gravel stacks combine in the second slot");
+            fixture.menu.clicked(2, 0, ClickType.PICKUP, fixture.player);
+            helper.assertTrue(ItemStack.matches(fixture.menu.getCarried(), gravel.getResult()), "One verified flint result");
+            helper.assertTrue(fixture.container.getItem(1).isEmpty(), "All ten gravel are charged");
+            helper.assertValueEqual(fixture.container.getItem(0).getCount(), 5, "One emerald is charged");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void manualPaymentCanBeToppedUpAndWithdrawnOnlyInCarriedStacks(GameTestHelper helper) {
+        try (Fixture f = new Fixture(helper, 0)) {
+            var purchase = new MerchantOffer(new ItemCost(Items.POTATO, 26), new ItemStack(Items.EMERALD), 16, 2, .05F);
+            f.villager.getOffers().add(purchase);
+            f.menu.setSelectionHint(1);
+            for (int count : new int[]{16, 9, 1}) {
+                helper.assertTrue(f.menu.getSlot(2).getItem().isEmpty(), "No emerald until all 26 potatoes arrive");
+                f.menu.setCarried(new ItemStack(Items.POTATO, count));
+                f.menu.clicked(0, 0, ClickType.PICKUP, f.player);
+                helper.assertTrue(f.menu.getCarried().isEmpty(), "Each partial payment is accepted");
+            }
+            helper.assertTrue(f.menu.getSlot(2).getItem().is(Items.EMERALD), "Full manual payment previews one emerald");
+            f.menu.clicked(0, 0, ClickType.PICKUP, f.player);
+            helper.assertValueEqual(f.menu.getCarried().getCount(), 16, "Only one inventory stack moves to the cursor");
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 10, "Excess stays in the payment slot");
+            helper.assertTrue(f.menu.getSlot(2).getItem().isEmpty(), "Withdrawing cancels the preview");
+            f.menu.clicked(0, 0, ClickType.PICKUP, f.player);
+            f.menu.clicked(0, 40, ClickType.SWAP, f.player);
+            helper.assertValueEqual(f.player.getInventory().getItem(40).getCount(), 16, "Offhand receives one legal stack");
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 10, "Offhand withdrawal preserves change");
+            helper.assertValueEqual(purchase.getUses(), 0, "Moving payments never trades");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void switchingOffersShiftAndClosingReturnEveryPaymentInLegalStacks(GameTestHelper helper) {
+        try (Fixture f = new Fixture(helper, 0)) {
+            var inventory = f.player.getInventory();
+            inventory.setItem(9, new ItemStack(Items.EMERALD, 3));
+            f.container.setItem(0, new ItemStack(Items.STONE, 20));
+            f.container.setItem(1, new ItemStack(Items.GRAVEL, 10));
+            f.menu.tryMoveItems(0);
+            helper.assertValueEqual(inventory.countItem(Items.STONE), 20, "Changing offers returns all five stone stacks");
+            helper.assertValueEqual(inventory.countItem(Items.GRAVEL), 10, "Changing offers also clears the second payment");
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 3, "Selection fills the new payment");
+            f.container.setItem(1, new ItemStack(Items.WHITE_WOOL, 18));
+            f.menu.clicked(1, 0, ClickType.QUICK_MOVE, f.player);
+            helper.assertValueEqual(inventory.countItem(Items.WHITE_WOOL), 18, "Shift returns the full secondary payment");
+            f.container.setItem(1, new ItemStack(Items.CARROT, 45));
+            f.menu.removed(f.player);
+            helper.assertValueEqual(inventory.countItem(Items.CARROT), 45, "Closing returns all remaining carrots");
+            helper.assertValueEqual(inventory.countItem(Items.EMERALD), 3, "Closing returns all remaining emeralds");
+            for (var stack : inventory.items)
+                helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(), "Every returned inventory stack is legal");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void fullInventoryAndThrowSplitExcessPaymentsWithoutLoss(GameTestHelper helper) {
+        for (boolean close : new boolean[]{false, true}) try (Fixture f = new Fixture(helper, 0)) {
+            f.fill(false);
+            f.container.setItem(0, new ItemStack(Items.COOKIE, 55));
+            f.menu.clicked(0, 0, ClickType.QUICK_MOVE, f.player);
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 55, "Blocked shift leaves payment intact");
+            if (close) f.menu.removed(f.player);
+            else f.menu.clicked(0, 1, ClickType.THROW, f.player);
+            f.assertOutput(55);
+            helper.assertTrue(f.container.getItem(0).isEmpty(), "The returned payment is no longer in the menu");
         }
         helper.succeed();
     }
