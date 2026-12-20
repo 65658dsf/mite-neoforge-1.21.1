@@ -3,11 +3,15 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
+import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Kind;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Listing;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -57,6 +61,28 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class SourceVillagerTradesGameTests {
     @GameTest(template = "ranged_027")
+    public static void noviceFarmersBuyLemonsAlongsidePotatoesAndCarrots(GameTestHelper helper) {
+        var farmer = new Villager(EntityType.VILLAGER, helper.getLevel());
+        farmer.setVillagerData(farmer.getVillagerData().setProfession(VillagerProfession.FARMER));
+        var offers = Arrays.stream(VillagerTrades.TRADES.get(VillagerProfession.FARMER).get(1))
+                .map(listing -> listing.getOffer(farmer, farmer.getRandom()))
+                .filter(Objects::nonNull).toList();
+        Map.of(Items.WHEAT, 20, Items.POTATO, 26, Items.CARROT, 22, MiteFoods.LEMON.get(), 22).forEach((crop, price) -> {
+            var purchases = offers.stream().filter(offer -> offer.getCostA().is(crop)).toList();
+            helper.assertValueEqual(purchases.size(), 1, "One novice farmer listing for " + crop);
+            var offer = purchases.getFirst();
+            helper.assertTrue(ItemStack.matches(offer.getResult(), new ItemStack(Items.EMERALD)), "One emerald for " + crop);
+            helper.assertValueEqual(offer.getMaxUses(), 16, "Trades per restock for " + crop);
+            helper.assertValueEqual(offer.getXp(), 2, "Villager experience for " + crop);
+            helper.assertValueEqual(offer.getCostA().getCount(), price, "Full price for " + crop);
+            helper.assertFalse(offer.satisfiedBy(new ItemStack(crop, price - 1), ItemStack.EMPTY), "Reject underpayment for " + crop);
+            try (Fixture f = new Fixture(helper, offer)) { f.payAndTake(); }
+        });
+        farmer.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
     public static void allNativeCropAndMaterialPurchasesKeepTheirFullPrices(GameTestHelper helper) {
         var villager = new Villager(EntityType.VILLAGER, helper.getLevel());
         var tested = new HashSet<Item>();
@@ -72,7 +98,7 @@ public final class SourceVillagerTradesGameTests {
             }
         });
         helper.assertTrue(tested.containsAll(Set.of(Items.WHITE_WOOL, Items.STONE, Items.ROTTEN_FLESH, Items.FLINT,
-                Items.GLASS_BOTTLE, Items.POTATO, Items.CARROT)), "Cross-profession purchases covered");
+                Items.GLASS_BOTTLE, Items.POTATO, Items.CARROT, MiteFoods.LEMON.get())), "Cross-profession purchases covered");
         villager.discard();
         helper.succeed();
     }

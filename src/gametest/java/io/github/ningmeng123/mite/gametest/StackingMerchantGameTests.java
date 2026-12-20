@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.gametest;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
+import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -214,6 +215,35 @@ public final class StackingMerchantGameTests {
             helper.assertValueEqual(f.player.getInventory().getItem(40).getCount(), 16, "Offhand receives one legal stack");
             helper.assertValueEqual(f.container.getItem(0).getCount(), 10, "Offhand withdrawal preserves change");
             helper.assertValueEqual(purchase.getUses(), 0, "Moving payments never trades");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void demandAndShiftTradingChargeTheDisplayedPriceAndReturnChange(GameTestHelper helper) {
+        try (Fixture f = new Fixture(helper, 0)) {
+            var lemon = MiteFoods.LEMON.get();
+            var purchase = java.util.Arrays.stream(VillagerTrades.TRADES.get(VillagerProfession.FARMER).get(1))
+                    .map(listing -> listing.getOffer(f.villager, f.villager.getRandom()))
+                    .filter(offer -> offer != null && offer.getBaseCostA().is(lemon)).findFirst().orElseThrow();
+            purchase.setToOutOfStock();
+            purchase.updateDemand();
+            purchase.resetUses();
+            helper.assertValueEqual(purchase.getCostA().getCount(), 39, "Demand adds 17 to the full base of 22");
+            purchase.setSpecialPriceDiff(-10);
+            helper.assertValueEqual(purchase.getCostA().getCount(), 29, "Reputation adjusts the demand price");
+            f.villager.getOffers().add(purchase);
+            f.menu.setSelectionHint(1);
+            var inventory = f.player.getInventory();
+            for (int i = 9; i < 13; i++) inventory.setItem(i, new ItemStack(lemon, 16));
+            f.menu.tryMoveItems(1);
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 64, "Autofill collects four stacks of lemons");
+            f.menu.clicked(2, 0, ClickType.QUICK_MOVE, f.player);
+            helper.assertValueEqual(inventory.countItem(Items.EMERALD), 2, "Two complete trades");
+            helper.assertValueEqual(purchase.getUses(), 2, "Two offer uses");
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 6, "Each trade costs the displayed 29 lemons");
+            f.menu.removed(f.player);
+            helper.assertValueEqual(inventory.countItem(lemon), 6, "Closing returns exactly the change");
         }
         helper.succeed();
     }
