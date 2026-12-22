@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.crafting.TimedCraftingController;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRecipes;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRules;
+import io.github.ningmeng123.mite.integration.jei.WorkbenchJeiRecipes;
 import io.github.ningmeng123.mite.registry.MiteMaterials;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
@@ -32,7 +33,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
-/** Netherite ingot recipes use the adamantium batch cost and require a mithril workbench. @author NingMeng123 */
+/** Both ingot recipes work on mithril and higher workbenches. @author NingMeng123 */
 @GameTestHolder("mite_crafting_audit")
 @PrefixGameTestTemplate(false)
 public final class NetheriteCraftingGameTests {
@@ -65,6 +66,19 @@ public final class NetheriteCraftingGameTests {
         checkRecipe(helper, "mite:adamantium_ingots_from_block", 9, Items.NETHERITE_BLOCK);
     }
 
+    @GameTest(template = "empty")
+    public static void netheriteJeiListsMithrilAndHigherWorkbenches(GameTestHelper helper) {
+        var pages = WorkbenchJeiRecipes.groupedIndex(helper.getLevel()).recipes();
+        var benches = List.of("mite:mithril_crafting_table", "mite:adamantium_crafting_table", "mite:vibranium_crafting_table");
+        for (String recipe : List.of("netherite_ingot", "netherite_ingot_from_netherite_block")) {
+            var id = ResourceLocation.withDefaultNamespace(recipe);
+            var page = pages.stream().filter(p -> p.source().id().equals(id)).findFirst().orElseThrow();
+            helper.assertFalse(page.requiresExactWorkbench(), recipe + " has a minimum workbench tier");
+            helper.assertValueEqual(page.compatibleWorkstations(), benches, recipe + " supports all three workbenches");
+        }
+        helper.succeed();
+    }
+
     private static void checkRecipe(GameTestHelper helper, String referenceRecipe, int outputCount, Item... ingredients) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -90,24 +104,25 @@ public final class NetheriteCraftingGameTests {
             var menu = new CraftingMenu(42, player.getInventory(), ContainerLevelAccess.create(level, pos));
             player.containerMenu = menu;
             checkBlocked(helper, player, menu, ingredients);
-            for (String material : List.of("adamantium", "vibranium", "mithril")) {
+            float difficulty = TimedCraftingRecipes.get(ResourceLocation.parse(referenceRecipe)).difficulty();
+            for (String material : List.of("mithril", "adamantium", "vibranium")) {
                 level.setBlockAndUpdate(pos, MiteWorkbenches.TABLES.get(material).get().defaultBlockState());
+                player.getInventory().clearContent();
+                for (int i = 0; i < ingredients.length; i++) menu.getSlot(i + 1).set(new ItemStack(ingredients[i]));
                 menu.slotsChanged(menu.getSlot(1).container);
                 var preview = menu.getSlot(0).getItem();
                 helper.assertTrue(preview.is(Items.NETHERITE_INGOT) && preview.getCount() == outputCount,
                         material + " workbench previews the full netherite batch");
-                helper.assertTrue(TimedCraftingController.start(player, menu), material + " workbench can start crafting");
-                TimedCraftingController.cancel(player);
-            }
-
-            float difficulty = TimedCraftingRecipes.get(ResourceLocation.parse(referenceRecipe)).difficulty();
-            helper.assertValueEqual(TimedCraftingController.period(player, menu), TimedCraftingRules.period(difficulty, 0, .6F, false),
-                    "Level-zero mithril workbench uses the corresponding adamantium batch difficulty");
-            TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
-            helper.assertValueEqual(player.getInventory().countItem(Items.NETHERITE_INGOT), outputCount,
-                    "The complete batch is delivered after the full period");
-            for (int i = 0; i < ingredients.length; i++) {
-                helper.assertTrue(menu.getSlot(i + 1).getItem().isEmpty(), "Crafting consumes the ingredient in slot " + i);
+                if (material.equals("mithril")) {
+                    helper.assertValueEqual(TimedCraftingController.period(player, menu), TimedCraftingRules.period(difficulty, 0, .6F, false),
+                            "Level-zero mithril workbench uses the corresponding adamantium batch difficulty");
+                }
+                TimedCraftingTestSupport.craftOne(helper, player, menu, ClickType.QUICK_MOVE);
+                helper.assertValueEqual(player.getInventory().countItem(Items.NETHERITE_INGOT), outputCount,
+                        material + " workbench delivers the complete batch after the full period");
+                for (int i = 0; i < ingredients.length; i++) {
+                    helper.assertTrue(menu.getSlot(i + 1).getItem().isEmpty(), material + " consumes the ingredient in slot " + i);
+                }
             }
         } finally {
             TimedCraftingController.cancel(player);

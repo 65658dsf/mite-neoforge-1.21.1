@@ -8,12 +8,12 @@
 
 在 Minecraft 1.21.1 NeoForge 的现代地形中，体验 MITE R196 的分级制造、营养管理与地底探索。
 
-[![源码版本 0.4.7-Dev1](https://img.shields.io/badge/version-0.4.7--Dev1-159b7d?style=flat-square)](docs/release-0.4.7-Dev1.md)
+[![源码版本 0.4.7](https://img.shields.io/badge/version-0.4.7-159b7d?style=flat-square)](docs/release-0.4.7.md)
 [![CurseForge 下载量](https://img.shields.io/curseforge/dt/1783573?style=flat-square&color=439fa8)](https://www.curseforge.com/minecraft/mc-mods/mite-modern)
 [![NeoForge 21.1.259](https://img.shields.io/badge/NeoForge-21.1.259-f07335?style=flat-square)](gradle.properties)
 [![GitHub Stars](https://img.shields.io/github/stars/65658dsf/mite-neoforge-1.21.1?style=flat-square&color=e9b44c)](https://github.com/65658dsf/mite-neoforge-1.21.1/stargazers)
 
-[**📥 下载本体**](https://www.curseforge.com/minecraft/mc-mods/mite-modern) · [**📖 开局指南**](docs/flint-start-adaptation.md) · [**📋 更新记录**](docs/release-0.4.7-Dev1.md) · [**💬 反馈问题**](https://github.com/65658dsf/mite-neoforge-1.21.1/issues)
+[**📥 下载本体**](https://www.curseforge.com/minecraft/mc-mods/mite-modern) · [**📖 开局指南**](docs/flint-start-adaptation.md) · [**📋 更新记录**](docs/release-0.4.7.md) · [**💬 反馈问题**](https://github.com/65658dsf/mite-neoforge-1.21.1/issues)
 
 开发者 **[NingMeng123](https://github.com/65658dsf)**
 
@@ -52,8 +52,8 @@
 | Minecraft | 1.21.1 |
 | 模组加载器 | NeoForge 21.1.259，元数据声明范围为 `[21.1.259,21.2)` |
 | Java | 21，64 位 |
-| 本体文件 | `MITE-Modern-0.4.7-Dev1.jar` |
-| 可选 ITE 扩展 | `MITE-Modern-ITE-0.4.7-Dev1.jar`，配套本体 0.4.7-Dev1 或更新版本 |
+| 本体文件 | `MITE-Modern-0.4.7.jar` |
+| 可选 ITE 扩展 | `MITE-Modern-ITE-0.4.7.jar`，配套本体 0.4.7 或更新版本 |
 | 联机安装 | 客户端与服务端均安装本体，使用相同的配套版本 |
 
 模组 ID 为 `mite`。本体可单独游玩。[Modern ITE 扩展](https://github.com/65658dsf/MITE-Modern-ITE) 提供更多生物、宝石和强化系统。
@@ -152,7 +152,7 @@ Simply Swords 的声明版本为 1.70.2 及以上，Better Combat 为 `[2.4.0,3)
 
 ## 📚 更多文档
 
-[燧石开局](docs/flint-start-adaptation.md) · [装备成长](docs/equipment-progression.md) · [配置导出](docs/mod-menu-settings.md) · [常见问题](#常见问题) · [0.4.7-Dev1 更新日志](docs/release-0.4.7-Dev1.md) · [本地开发](#本地开发)
+[燧石开局](docs/flint-start-adaptation.md) · [装备成长](docs/equipment-progression.md) · [配置导出](docs/mod-menu-settings.md) · [常见问题](#常见问题) · [0.4.7 更新日志](docs/release-0.4.7.md) · [本地开发](#本地开发)
 
 | 主题 | 入口 |
 | --- | --- |
@@ -163,7 +163,7 @@ Simply Swords 的声明版本为 1.70.2 及以上，Better Combat 为 `[2.4.0,3)
 | 生产与生存 | [炉体与热量](docs/furnaces-024-evidence.md)、[作物生长](docs/crop-growth.md)、[家畜健康](docs/livestock-health-033-evidence.md)、[坍塌](docs/collapse-physics.md) |
 | 怪物与月相 | [怪物生命与攻击成长](docs/monster-day-scaling.md)、[装备进阶](docs/blood-moon-equipment.md)、[自然刷怪](docs/monster-natural-spawning.md)、[月相](docs/lunar-source-evidence.md) |
 | 探索与特殊装备 | [地底世界](docs/underworld-depth-022.md)、[地底地牢](docs/underworld-dungeons.md)、[幻灵刃](docs/phantom-blades-2026-10-24.md) |
-| 历史更新 | [0.4.7-Dev1](docs/release-0.4.7-Dev1.md)、[0.4.6](docs/release-0.4.6.md)、[0.4.5](docs/release-0.4.5.md)、[0.4.5-Dev2](docs/release-0.4.5-Dev2.md)、[0.4.5-Dev1](docs/release-0.4.5-Dev1.md)、[0.4.4](docs/release-0.4.4.md)、[0.4.4-Dev6](docs/release-0.4.4-Dev6.md)、[0.4.4DEV5](docs/release-0.4.4DEV5.md)、[0.4.4-Dev4](docs/release-0.4.4-Dev4.md)、[0.4.4-Dev3](docs/release-0.4.4-Dev3.md)、[0.4.4DEV2](docs/release-0.4.4DEV2.md)、[0.4.4DEV1](docs/release-0.4.4DEV1.md)、[0.4.3](docs/release-0.4.3.md)、[0.4.2-PreView1](docs/release-0.4.2-PreView1.md)、[0.4.1](docs/release-0.4.1.md)、[0.4.0](docs/release-0.4.0.md)、[0.3.9](docs/release-0.3.9.md)、[0.3.8-bugfix1](docs/release-0.3.8-bugfix1.md)、[0.3.8](docs/release-0.3.8.md)、[0.3.7](docs/release-0.3.7.md)、[0.3.6](docs/release-0.3.6.md)、[0.3.5](docs/release-0.3.5.md)、[0.3.4](docs/release-0.3.4.md)、[0.3.3](docs/release-0.3.3.md)、[0.3.2](docs/release-0.3.2.md)、[0.2.16](docs/release-0.2.16.md)、[0.2.15](docs/release-0.2.15.md)、[0.2.10](docs/release-0.2.10.md) |
+| 历史更新 | [0.4.7](docs/release-0.4.7.md)、[0.4.7-Dev3](docs/release-0.4.7-Dev3.md)、[0.4.7-Dev2](docs/release-0.4.7-Dev2.md)、[0.4.7-Dev1](docs/release-0.4.7-Dev1.md)、[0.4.6](docs/release-0.4.6.md)、[0.4.5](docs/release-0.4.5.md)、[0.4.5-Dev2](docs/release-0.4.5-Dev2.md)、[0.4.5-Dev1](docs/release-0.4.5-Dev1.md)、[0.4.4](docs/release-0.4.4.md)、[0.4.4-Dev6](docs/release-0.4.4-Dev6.md)、[0.4.4DEV5](docs/release-0.4.4DEV5.md)、[0.4.4-Dev4](docs/release-0.4.4-Dev4.md)、[0.4.4-Dev3](docs/release-0.4.4-Dev3.md)、[0.4.4DEV2](docs/release-0.4.4DEV2.md)、[0.4.4DEV1](docs/release-0.4.4DEV1.md)、[0.4.3](docs/release-0.4.3.md)、[0.4.2-PreView1](docs/release-0.4.2-PreView1.md)、[0.4.1](docs/release-0.4.1.md)、[0.4.0](docs/release-0.4.0.md)、[0.3.9](docs/release-0.3.9.md)、[0.3.8-bugfix1](docs/release-0.3.8-bugfix1.md)、[0.3.8](docs/release-0.3.8.md)、[0.3.7](docs/release-0.3.7.md)、[0.3.6](docs/release-0.3.6.md)、[0.3.5](docs/release-0.3.5.md)、[0.3.4](docs/release-0.3.4.md)、[0.3.3](docs/release-0.3.3.md)、[0.3.2](docs/release-0.3.2.md)、[0.2.16](docs/release-0.2.16.md)、[0.2.15](docs/release-0.2.15.md)、[0.2.10](docs/release-0.2.10.md) |
 
 <a id="本地开发"></a>
 
@@ -177,7 +177,7 @@ Simply Swords 的声明版本为 1.70.2 及以上，Better Combat 为 `[2.4.0,3)
 .\gradlew.bat runClient
 ```
 
-当前构建产物为 `build/libs/MITE-Modern-0.4.7-Dev1.jar`。macOS 和 Linux 可通过 `bash ./gradlew` 执行对应任务。构建配置见工程文件。[build.gradle](build.gradle)、[gradle.properties](gradle.properties)
+当前构建产物为 `build/libs/MITE-Modern-0.4.7.jar`。macOS 和 Linux 可通过 `bash ./gradlew` 执行对应任务。构建配置见工程文件。[build.gradle](build.gradle)、[gradle.properties](gradle.properties)
 
 | 命令 | 作用 |
 | --- | --- |
