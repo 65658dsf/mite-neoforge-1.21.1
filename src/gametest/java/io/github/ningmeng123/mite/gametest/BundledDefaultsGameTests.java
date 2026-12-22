@@ -1,6 +1,7 @@
 package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.rules.OreHeightRange;
 import io.github.ningmeng123.mite.rules.R196OreRules;
 import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
@@ -75,6 +76,17 @@ public final class BundledDefaultsGameTests {
         helper.assertTrue(level != null, "The underworld is available");
         level.getChunk(6250, -6250).findBlocks(state -> state.is(Blocks.COAL_ORE) || state.is(Blocks.DEEPSLATE_COAL_ORE),
                 (pos, state) -> helper.fail("Unexpected underworld coal at " + pos));
+        helper.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void underworldAdamantiumCapsOnlyStoneVeinsAtY168(GameTestHelper helper) {
+        var kind = R196OreRules.Kind.ADAMANTIUM;
+        var dimension = R196OreRules.Dimension.UNDERWORLD;
+        var range = new OreHeightRange(-64, 168);
+        helper.assertValueEqual(MiteConfig.factoryOreHeight(kind, dimension, false), range, "Reset restores the stone adamantium range");
+        helper.assertValueEqual(MiteConfig.oreHeightOverride(kind, dimension, false), range, "Stone veins are capped at Y=168 inclusive");
+        helper.assertTrue(MiteConfig.oreHeightOverride(kind, dimension, true) == null, "Deepslate adamantium keeps its original distribution");
         helper.succeed();
     }
 

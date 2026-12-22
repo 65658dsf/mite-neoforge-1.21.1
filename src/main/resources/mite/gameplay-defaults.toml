@@ -89,7 +89,7 @@
 	[underworld_generation.adamantium]
 		candidates = 80.0
 		chance_percent = 10.0
-		height_range = ""
+		height_range = "[-64,168]"
 		deepslate_height_range = ""
 
 	[underworld_generation.redstone]
