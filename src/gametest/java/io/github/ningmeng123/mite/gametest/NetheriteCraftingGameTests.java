@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.crafting.TimedCraftingController;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRecipes;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRules;
+import io.github.ningmeng123.mite.registry.MiteMaterials;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -24,6 +25,8 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -35,9 +38,26 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 public final class NetheriteCraftingGameTests {
     @GameTest(template = "empty")
     public static void alloyingNetheriteRequiresMithril(GameTestHelper helper) {
-        checkRecipe(helper, "mite:adamantium_ingot_from_nuggets", 1, Items.NETHERITE_SCRAP, Items.NETHERITE_SCRAP,
-                Items.NETHERITE_SCRAP, Items.NETHERITE_SCRAP, Items.GOLD_INGOT, Items.GOLD_INGOT,
-                Items.GOLD_INGOT, Items.GOLD_INGOT);
+        Item nugget = MiteMaterials.MITHRIL_NUGGET.get(), gold = Items.GOLD_INGOT;
+        checkRecipe(helper, "mite:adamantium_ingot_from_nuggets", 1,
+                nugget, gold, nugget,
+                gold, Items.NETHERITE_SCRAP, gold,
+                nugget, gold, nugget);
+    }
+
+    @GameTest(template = "empty")
+    public static void alloyingNetheriteRejectsOldAndMisplacedIngredients(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Item nugget = MiteMaterials.MITHRIL_NUGGET.get(), gold = Items.GOLD_INGOT, scrap = Items.NETHERITE_SCRAP;
+        for (var grid : List.of(
+                List.of(scrap, scrap, scrap, scrap, gold, gold, gold, gold, Items.AIR),
+                List.of(gold, nugget, nugget, gold, scrap, gold, nugget, gold, nugget),
+                List.of(nugget, scrap, nugget, gold, gold, gold, nugget, gold, nugget))) {
+            var input = CraftingInput.of(3, 3, grid.stream().map(ItemStack::new).toList());
+            helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(),
+                    "Only the centered scrap, gold cross and four mithril corners can alloy netherite: " + grid);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty")

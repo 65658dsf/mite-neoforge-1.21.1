@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "netherite_ingot",
+  "pattern": ["MGM", "GSG", "MGM"],
+  "key": {
+    "M": { "item": "mite:mithril_nugget" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "S": { "item": "minecraft:netherite_scrap" }
+  },
+  "result": { "id": "minecraft:netherite_ingot", "count": 1 }
+}

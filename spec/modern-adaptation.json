@@ -260,38 +260,39 @@
     },
     {
       "id": "netherite_ingot",
-      "status": "planned",
+      "status": "implemented",
       "provenance": "modern_design",
-      "stage": "adamantium",
-      "station": "adamantium_workbench",
-      "behavior": "配方增加原作末端材料成本",
+      "stage": "mithril",
+      "station": "mithril_workbench",
+      "behavior": "中心放下界合金碎片，上下左右放金锭，四角放秘银粒",
       "design": {
         "inputs": [
           {
             "id": "minecraft:netherite_scrap",
-            "count": 4
+            "count": 1
           },
           {
             "id": "minecraft:gold_ingot",
             "count": 4
           },
           {
-            "material": "adamantium_ingot",
-            "count": 1
+            "id": "mite:mithril_nugget",
+            "count": 4
           }
         ],
         "output": {
           "id": "minecraft:netherite_ingot",
           "count": 1
         },
-        "craft_ticks": 600
+        "craft_ticks": "r196_recipe_duration_rule",
+        "crafting_difficulty": 25600
       },
       "acceptance": [
         "MODERN-01",
         "CRAFT-01"
       ],
       "risks": [
-        "逆向分解创造艾德曼"
+        "旧无序配方绕过秘银粒消耗"
       ]
     },
     {
