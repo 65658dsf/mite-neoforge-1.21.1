@@ -220,6 +220,17 @@ public final class JerClientAudit {
                 output(runtime, JEIConfig.DUNGEON_TYPE, item("modern_ite:gem_health_6"));
                 output(runtime, JEIConfig.MOB_TYPE, item("modern_ite:voucher_villager"));
                 output(runtime, JEIConfig.VILLAGER_TYPE, item("mite:mithril_ingot"));
+                boolean largeBookPrice = false;
+                for (var entry : villagers) if (entry instanceof JerVillagerTrades.StockPage page
+                        && page.getProfession() == VillagerProfession.LIBRARIAN) {
+                    for (var row : page.getPossibleLevels(null)) for (var trade : page.getVillagerTrades(row)) {
+                        var first = trade.getMinCostA();
+                        if (!first.is(Items.EMERALD) || !trade.getMinResult().is(Items.ENCHANTED_BOOK)) continue;
+                        check(trade.getMinCostB().isEmpty(), "Split emerald price in an ITE book preview");
+                        if (first.getCount() > first.getMaxStackSize()) largeBookPrice = true;
+                    }
+                }
+                check(largeBookPrice, "No ITE book above the emerald inventory limit");
                 check(output(runtime, JEIConfig.VILLAGER_TYPE, item("mite:emerald_shard")).stream()
                         .anyMatch(e -> e instanceof VillagerEntry v && v.getProfession() == VillagerProfession.SHEPHERD), "Wool payment");
             }

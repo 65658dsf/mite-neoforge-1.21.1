@@ -1,6 +1,8 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.crafting.MerchantPayments;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
+import io.github.ningmeng123.mite.crafting.VillagerBookTrades;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -15,8 +17,11 @@ public abstract class SourceVillagerTradesMixin {
     @Inject(method = "getOffers", at = @At("RETURN"))
     private void mite$sourceStockAlongsideModernProfessions(CallbackInfoReturnable<MerchantOffers> cir) {
         if ((Object)this instanceof Villager villager) {
-            SourceVillagerTrades.ensure(villager,cir.getReturnValue());
-            io.github.ningmeng123.mite.crafting.VillagerBookTrades.restrict(villager,cir.getReturnValue());
+            var offers = cir.getReturnValue();
+            SourceVillagerTrades.ensure(villager, offers);
+            VillagerBookTrades.restrict(villager, offers);
+            // Addons may append their own offers as ensure returns.
+            MerchantPayments.combineEmeraldPrices(offers);
         }
     }
 }

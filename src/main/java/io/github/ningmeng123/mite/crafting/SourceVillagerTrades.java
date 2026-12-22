@@ -127,10 +127,7 @@ public final class SourceVillagerTrades {
                     payment = new ItemCost(Items.BOOK);
                     extra = Optional.of(new ItemCost(Items.EMERALD, first.getCount() + second.getCount()));
                 } else continue;
-                var restored = new MerchantOffer(payment, extra, old.getResult().copy(), old.getUses(), old.getMaxUses(),
-                        old.getXp(), old.getPriceMultiplier(), old.getDemand());
-                restored.setSpecialPriceDiff(old.getSpecialPriceDiff());
-                offers.set(i, restored);
+                offers.set(i, MerchantPayments.withPayment(old, payment, extra));
                 break;
             }
         }

@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.integration.jei;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.api.MiteExtensions;
+import io.github.ningmeng123.mite.crafting.MerchantPayments;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
 import io.github.ningmeng123.mite.crafting.VillagerBookTrades;
 import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
@@ -109,6 +110,7 @@ final class JerVillagerTrades {
         var addon = MiteExtensions.policy().resourcePreviews();
         addon.adjustTrades(offers);
         addon.additionalTrades(villager, offers::add);
+        MerchantPayments.combineEmeraldPrices(offers);
         for (var offer : offers) {
             if (!allowed(offer.getBaseCostA(), offer.getCostB(), offer.getResult())) continue;
             int first = offer.getResult().is(Items.ENCHANTED_BOOK) ? VillagerBookTrades.MINIMUM_LEVEL : 1;

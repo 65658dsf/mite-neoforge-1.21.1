@@ -7,14 +7,19 @@ import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -30,6 +35,7 @@ import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -44,6 +50,67 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class StackingMerchantGameTests {
     private StackingMerchantGameTests() {}
+
+    @GameTest(template = "ranged_027")
+    public static void splitEmeraldBookPriceDisplaysAndChargesFortyInTheLeftSlot(GameTestHelper helper) {
+        try (Fixture f = new Fixture(helper, 0)) {
+            var book = new ItemStack(Items.ENCHANTED_BOOK);
+            book.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                    .getHolderOrThrow(Enchantments.SHARPNESS), 3);
+            var split = new MerchantOffer(new ItemCost(Items.EMERALD, 32), Optional.of(new ItemCost(Items.EMERALD, 8)),
+                    book, 2, 7, 1, 0F, 3);
+            split.setSpecialPriceDiff(-4);
+            f.villager.getOffers().add(split);
+            var offer = f.menu.getOffers().get(1);
+            helper.assertValueEqual(offer.getBaseCostA().getCount(), 40, "Full emerald price");
+            helper.assertValueEqual(offer.getCostA().getCount(), 36, "The existing discount applies once");
+            helper.assertValueEqual(offer.getDemand(), 3, "Demand survives the conversion");
+            helper.assertTrue(offer.getItemCostB().isEmpty() && offer == f.menu.getOffers().get(1), "One stable payment");
+            offer.resetSpecialPriceDiff();
+            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+            try {
+                MerchantOffer.STREAM_CODEC.encode(buffer, offer);
+                var client = MerchantOffer.STREAM_CODEC.decode(buffer);
+                helper.assertTrue(ItemStack.matches(client.getCostA(), new ItemStack(Items.EMERALD, 40))
+                        && client.getCostB().isEmpty(), "The client sees 40 emeralds on the left and nothing on the right");
+            } finally { buffer.release(); }
+
+            f.menu.setSelectionHint(1);
+            var inventory = f.player.getInventory();
+            inventory.setItem(9, new ItemStack(Items.EMERALD, 32));
+            inventory.setItem(10, new ItemStack(Items.EMERALD, 7));
+            f.menu.tryMoveItems(1);
+            helper.assertTrue(f.container.getItem(2).isEmpty(), "39 emeralds cannot buy the book");
+            inventory.setItem(11, new ItemStack(Items.EMERALD));
+            f.menu.tryMoveItems(1);
+            helper.assertValueEqual(f.container.getItem(0).getCount(), 40, "Autofill combines inventory stacks");
+            helper.assertTrue(f.container.getItem(1).isEmpty(), "The second payment slot stays empty");
+            f.menu.clicked(2, 0, ClickType.PICKUP, f.player);
+            helper.assertTrue(ItemStack.matches(f.menu.getCarried(), book), "The original enchanted book is delivered");
+            helper.assertTrue(f.container.getItem(0).isEmpty() && inventory.countItem(Items.EMERALD) == 0, "All 40 emeralds paid");
+            var loaded = new Villager(EntityType.VILLAGER, helper.getLevel());
+            loaded.load(f.villager.saveWithoutId(new CompoundTag()));
+            var saved = loaded.getOffers().get(1);
+            helper.assertTrue(saved.getCostA().getCount() == 40 && saved.getCostB().isEmpty() && saved.getUses() == 3,
+                    "Reload retains the combined price and the original two uses plus this trade");
+            loaded.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "ranged_027")
+    public static void distinctOrOversizedPaymentsKeepBothSlots(GameTestHelper helper) {
+        try (Fixture f = new Fixture(helper, 0)) {
+            var emeralds = new ItemCost(Items.EMERALD, 32);
+            var named = new ItemCost(Items.EMERALD, 8).withComponents(b -> b.expect(DataComponents.CUSTOM_NAME, Component.literal("Token")));
+            for (var second : List.of(new ItemCost(Items.BOOK), named, new ItemCost(Items.EMERALD, 68))) {
+                var dual = new MerchantOffer(emeralds, Optional.of(second), new ItemStack(Items.ENCHANTED_BOOK), 7, 1, 0F);
+                f.villager.getOffers().add(dual);
+                helper.assertTrue(f.menu.getOffers().getLast() == dual, "Different payments or totals above 99 stay separate");
+            }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "ranged_027")
     public static void nativeFarmerOfferPreviewAndSerializationRetainAllEighteenCookies(GameTestHelper helper) {

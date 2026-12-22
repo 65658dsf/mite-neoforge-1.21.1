@@ -1,13 +1,17 @@
 package io.github.ningmeng123.mite.crafting;
 
 import io.github.ningmeng123.mite.registry.MiteItemStacking;
+import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 
 /** Keep full payments inside the merchant menu and normal stacks everywhere else. @author NingMeng123 */
 public final class MerchantPayments {
@@ -18,6 +22,28 @@ public final class MerchantPayments {
         if (carriedLimit > 1 && (MiteItemStacking.limit(cost.itemStack()) > 0 || cost.count() > carriedLimit))
             limit = Math.max(limit, Item.DEFAULT_MAX_STACK_SIZE);
         return Math.max(limit, cost.count());
+    }
+
+    /** Older offers and addons split emeralds at the inventory limit, even when one payment slot suffices. */
+    public static void combineEmeraldPrices(MerchantOffers offers) {
+        for (int i = 0; i < offers.size(); i++) {
+            var offer = offers.get(i);
+            var second = offer.getItemCostB().orElse(null);
+            if (second == null || !second.itemStack().is(Items.EMERALD)) continue;
+            var first = offer.getItemCostA();
+            if (!first.itemStack().is(Items.EMERALD) || !first.components().equals(second.components())
+                    || first.count() > Item.ABSOLUTE_MAX_STACK_SIZE - second.count() || !offer.shouldRewardExp()) continue;
+            var total = new ItemCost(first.item(), first.count() + second.count(), first.components());
+            offers.set(i, withPayment(offer, total, Optional.empty()));
+        }
+    }
+
+    /** Public offer constructors always reward experience. Only use this for offers that already do. */
+    static MerchantOffer withPayment(MerchantOffer offer, ItemCost first, Optional<ItemCost> second) {
+        var updated = new MerchantOffer(first, second, offer.getResult().copy(), offer.getUses(), offer.getMaxUses(),
+                offer.getXp(), offer.getPriceMultiplier(), offer.getDemand());
+        updated.setSpecialPriceDiff(offer.getSpecialPriceDiff());
+        return updated;
     }
 
     /** Native selection fills from inventory in menu order, merging only identical components. */
