@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class CollapseSecondaryTriggers {
     private CollapseSecondaryTriggers() {}
 
-    /** aqz.onBlockDestroyedByExplosion schedules only the directly overlying dirt or soul sand. */
+    /** Only schedule collapse for managed soil directly above a block removed by an explosion. */
     public static void exploded(Level level, BlockPos removed, BlockState previous, Explosion explosion) {
         if (!(level instanceof ServerLevel server)
                 || (explosion.getBlockInteraction() != Explosion.BlockInteraction.DESTROY

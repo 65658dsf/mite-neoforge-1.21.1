@@ -61,8 +61,7 @@
     "minecraft:coarse_dirt",
     "minecraft:podzol",
     "minecraft:rooted_dirt",
-    "minecraft:mycelium",
-    "minecraft:soul_sand"
+    "minecraft:mycelium"
   ],
   "source_enabled_blocks": [
     "minecraft:dirt",
@@ -70,6 +69,7 @@
   ],
   "excluded_modern_blocks": [
     "minecraft:grass_block",
+    "minecraft:soul_sand",
     "minecraft:mud",
     "minecraft:soul_soil",
     "minecraft:farmland",
@@ -189,7 +189,7 @@
     "surface_state": "original BlockState retained for managed soil, including mycelium",
     "minimum_height": "dimension minBuildHeight, includes negative Y",
     "pending_marker": "versioned per-chunk Data Attachment plus native saved scheduled ticks; no shared block-state rewrite",
-    "native_soul_sand_tick": "earlier native tick executes first; later bubble-column tick retained separately from 2-tick collapse check",
+    "native_soul_sand_tick": "soul sand does not collapse; native bubble-column ticks run normally. Legacy collapse checks retire without falling and restore displaced native ticks.",
     "unloaded_behavior": "native persistent falling entity; no old 32-block-area instant teleport"
   },
   "known_scope_boundary": {

@@ -51,14 +51,14 @@ public final class CollapseFallingEntityGameTests {
     private CollapseFallingEntityGameTests() {}
 
     @GameTest(template = "empty", timeoutTicks = 300)
-    public static void sourceDirtAndSoulSandFallThroughWaterBelowZeroWithoutChangingState(GameTestHelper h) {
+    public static void dirtVariantsFallThroughWaterBelowZeroWithoutChangingState(GameTestHelper h) {
         try (var f = new Fixture(h)) {
-            for (BlockState state : List.of(Blocks.DIRT.defaultBlockState(), Blocks.SOUL_SAND.defaultBlockState())) {
+            for (BlockState state : List.of(Blocks.DIRT.defaultBlockState(), Blocks.COARSE_DIRT.defaultBlockState())) {
                 f.set(f.landed.above(2), Blocks.WATER.defaultBlockState());
                 FallingBlockEntity falling = f.fall(state, false);
                 h.assertTrue(falling.getY() < 0, "The actual falling factory starts below modern sea-level zero");
                 f.finish(falling);
-                h.assertValueEqual(f.level.getBlockState(f.landed), state, "The complete native landing keeps the original dirt or soul-sand state");
+                h.assertValueEqual(f.level.getBlockState(f.landed), state, "The complete native landing keeps the original soil state");
                 h.assertTrue(f.items().isEmpty(), "A successful water traversal and landing cannot duplicate its block as an item");
                 f.set(f.landed, Blocks.AIR.defaultBlockState());
             }
@@ -116,7 +116,7 @@ public final class CollapseFallingEntityGameTests {
             for (BlockState falling : List.of(Blocks.SAND.defaultBlockState(), Blocks.RED_SAND.defaultBlockState(),
                     Blocks.GRAVEL.defaultBlockState(), MiteResourceBlocks.NETHER_GRAVEL.get().defaultBlockState(),
                     Blocks.DIRT.defaultBlockState(), Blocks.COARSE_DIRT.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
-                    Blocks.ROOTED_DIRT.defaultBlockState(), Blocks.MYCELIUM.defaultBlockState(), Blocks.SOUL_SAND.defaultBlockState())) {
+                    Blocks.ROOTED_DIRT.defaultBlockState(), Blocks.MYCELIUM.defaultBlockState())) {
                 for (BlockState torch : List.of(Blocks.TORCH.defaultBlockState(), Blocks.SOUL_TORCH.defaultBlockState(),
                         Blocks.REDSTONE_TORCH.defaultBlockState())) {
                     f.set(f.landed, torch);
@@ -232,10 +232,10 @@ public final class CollapseFallingEntityGameTests {
             };
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, BlockDropsEvent.class, cancel);
             try {
-                f.finish(f.fall(Blocks.SOUL_SAND.defaultBlockState(), false));
+                f.finish(f.fall(Blocks.COARSE_DIRT.defaultBlockState(), false));
             } finally { NeoForge.EVENT_BUS.unregister(cancel); }
             h.assertValueEqual(observed[0], 1, "Dislodging uses exactly one real cancellable BlockDropsEvent");
-            h.assertTrue(f.level.getBlockState(button).isAir() && f.level.getBlockState(f.landed).is(Blocks.SOUL_SAND),
+            h.assertTrue(f.level.getBlockState(button).isAir() && f.level.getBlockState(f.landed).is(Blocks.COARSE_DIRT),
                     "Canceling native loot preserves the physical removal and landing transaction");
             h.assertTrue(f.items().isEmpty(), "Canceled button loot cannot leak through a separate item-spawn path");
         }
@@ -302,7 +302,7 @@ public final class CollapseFallingEntityGameTests {
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LivingIncomingDamageEvent.class, cancel);
             float initial = target.getHealth();
             try {
-                f.finish(f.fall(Blocks.SOUL_SAND.defaultBlockState(), false));
+                f.finish(f.fall(Blocks.COARSE_DIRT.defaultBlockState(), false));
                 h.assertTrue(hits[0] > 0, "Native falling damage reaches the cancellable living damage transaction");
                 h.assertValueEqual(target.getHealth(), initial, "Canceling real damage protects the target while soil still lands");
                 f.set(f.landed, Blocks.AIR.defaultBlockState());
@@ -480,28 +480,30 @@ public final class CollapseFallingEntityGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 300)
-    public static void savedMidairGrassKeepsNativeLandingWithoutDuplicationOrRestartingCollapse(GameTestHelper helper) {
+    public static void savedMidairGrassAndSoulSandLandOnceWithoutRestartingCollapse(GameTestHelper helper) {
         try (var fixture = new Fixture(helper)) {
-            for (boolean natural : new boolean[]{false, true}) {
-                FallingBlockEntity original = fixture.fall(Blocks.GRASS_BLOCK.defaultBlockState(), natural);
-                CompoundTag saved = original.saveWithoutId(new CompoundTag());
-                original.discard();
-                FallingBlockEntity loaded = new FallingBlockEntity(EntityType.FALLING_BLOCK, fixture.level);
-                loaded.load(saved);
-                fixture.entities.add(loaded);
-                helper.assertFalse(CollapsePhysics.managed(loaded.getBlockState()), "A legacy midair grass block is no longer managed collapse soil");
-                fixture.finish(loaded);
-                helper.assertTrue(fixture.level.getBlockState(fixture.source).isAir()
-                                && fixture.level.getBlockState(fixture.landed).is(Blocks.GRASS_BLOCK),
-                        "The pre-existing native entity completes one ordinary landing without recreating its old source");
-                helper.assertValueEqual(NaturalTrialBlocks.isNatural(fixture.level, fixture.landed), natural,
-                        "Legacy grass landing preserves its saved natural-trial provenance");
-                helper.assertTrue(fixture.items().isEmpty(), "Loading and settling legacy falling grass never produces a duplicate item");
-                fixture.set(fixture.floor, Blocks.AIR.defaultBlockState());
-                helper.assertFalse(CollapsePhysics.tryFall(fixture.level, fixture.landed), "Even after its new support is removed, settled legacy grass stays exempt");
-                helper.assertTrue(fixture.level.getBlockState(fixture.landed).is(Blocks.GRASS_BLOCK), "Compatibility never restarts the erroneous grass collapse lifecycle");
-                fixture.set(fixture.floor, Blocks.BEDROCK.defaultBlockState());
-                fixture.set(fixture.landed, Blocks.AIR.defaultBlockState());
+            for (BlockState state : List.of(Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.SOUL_SAND.defaultBlockState())) {
+                for (boolean natural : new boolean[]{false, true}) {
+                    FallingBlockEntity original = fixture.fall(state, natural);
+                    CompoundTag saved = original.saveWithoutId(new CompoundTag());
+                    original.discard();
+                    FallingBlockEntity loaded = new FallingBlockEntity(EntityType.FALLING_BLOCK, fixture.level);
+                    loaded.load(saved);
+                    fixture.entities.add(loaded);
+                    helper.assertFalse(CollapsePhysics.managed(loaded.getBlockState()), "Old saved entities stay outside managed soil");
+                    fixture.finish(loaded);
+                    helper.assertTrue(fixture.level.getBlockState(fixture.source).isAir()
+                                    && fixture.level.getBlockState(fixture.landed).equals(state),
+                            "The pre-existing native entity lands once without recreating its old source");
+                    helper.assertValueEqual(NaturalTrialBlocks.isNatural(fixture.level, fixture.landed), natural,
+                            "Landing preserves the saved natural-trial provenance");
+                    helper.assertTrue(fixture.items().isEmpty(), "Settling a legacy falling block never duplicates it as an item");
+                    fixture.set(fixture.floor, Blocks.AIR.defaultBlockState());
+                    helper.assertFalse(CollapsePhysics.tryFall(fixture.level, fixture.landed), "Settled blocks stay exempt after losing support");
+                    helper.assertValueEqual(fixture.level.getBlockState(fixture.landed), state, "Legacy loading cannot restart collapse");
+                    fixture.set(fixture.floor, Blocks.BEDROCK.defaultBlockState());
+                    fixture.set(fixture.landed, Blocks.AIR.defaultBlockState());
+                }
             }
         }
         helper.succeed();
@@ -538,11 +540,11 @@ public final class CollapseFallingEntityGameTests {
     public static void managedEntityTimeoutUsesNativeSingleItemConversionAndTrialSuppression(GameTestHelper h) {
         try (var f = new Fixture(h)) {
             for (boolean natural : new boolean[]{false, true}) {
-                FallingBlockEntity falling = f.fall(Blocks.SOUL_SAND.defaultBlockState(), natural);
+                FallingBlockEntity falling = f.fall(Blocks.COARSE_DIRT.defaultBlockState(), natural);
                 falling.setNoGravity(true); falling.setDeltaMovement(Vec3.ZERO); falling.time = 600;
                 falling.tick();
                 h.assertTrue(falling.isRemoved(), "The native time greater than 600 branch remains intact");
-                h.assertValueEqual(f.count(Items.SOUL_SAND), natural ? 0 : 1, "Native timeout drops exactly once and respects natural trial no-drop identity");
+                h.assertValueEqual(f.count(Items.COARSE_DIRT), natural ? 0 : 1, "Native timeout drops exactly once and respects natural trial no-drop identity");
                 h.assertTrue(f.level.getBlockState(f.landed).isAir(), "Expiration never also creates a landed block");
                 f.clearItems();
             }
@@ -555,7 +557,7 @@ public final class CollapseFallingEntityGameTests {
         try (var f = new Fixture(h)) {
             BlockPos upper = f.source.above();
             f.set(upper, Blocks.DIRT.defaultBlockState());
-            for (BlockState state : List.of(Blocks.DIRT.defaultBlockState(), Blocks.SOUL_SAND.defaultBlockState(),
+            for (BlockState state : List.of(Blocks.DIRT.defaultBlockState(), Blocks.COARSE_DIRT.defaultBlockState(),
                     Blocks.ROOTED_DIRT.defaultBlockState())) {
                 for (boolean natural : new boolean[]{false, true}) {
                     f.set(f.source, state);
@@ -576,7 +578,7 @@ public final class CollapseFallingEntityGameTests {
                     h.assertFalse(started, "Canceling the actual native entity join must report that no collapse started");
                     h.assertValueEqual(rejected.size(), 1, "The test cancels the one real factory transaction at precisely this source position");
                     h.assertFalse(rejected.getFirst().isAddedToLevel(), "A rejected falling entity cannot remain tracked in the server level");
-                    h.assertValueEqual(f.level.getBlockState(f.source), state, "Factory cancellation restores exactly the removed dirt or soul-sand state");
+                    h.assertValueEqual(f.level.getBlockState(f.source), state, "Factory cancellation restores exactly the removed soil state");
                     h.assertValueEqual(NaturalTrialBlocks.isNatural(f.level, f.source), natural,
                             "Restoring a rejected factory neither loses natural provenance nor promotes ordinary dirt");
                     h.assertTrue(f.items().isEmpty() && f.spawned.live(FallingBlockEntity.class).isEmpty(),

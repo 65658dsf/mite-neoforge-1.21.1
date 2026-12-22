@@ -61,8 +61,12 @@ public final class CollapsePhysics {
     public static void register(IEventBus bus) { TYPES.register(bus); }
     public static boolean managed(BlockState state) {
         return state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
-                || state.is(Blocks.PODZOL) || state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.MYCELIUM)
-                || state.is(Blocks.SOUL_SAND);
+                || state.is(Blocks.PODZOL) || state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.MYCELIUM);
+    }
+
+    // Old saves may still contain checks for grass or soul sand, including a displaced bubble tick.
+    private static boolean mayHavePendingCheck(BlockState state) {
+        return managed(state) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.SOUL_SAND);
     }
 
     private static LevelChunk loaded(ServerLevel level, BlockPos pos) {
@@ -144,8 +148,7 @@ public final class CollapsePhysics {
         var ticks = (net.minecraft.world.ticks.LevelChunkTicks<net.minecraft.world.level.block.Block>) chunk.getBlockTicks();
         ScheduledTick<net.minecraft.world.level.block.Block> previous = ticks.getAll()
                 .filter(t -> t.pos().equals(pos) && t.type() == state.getBlock()).findFirst().orElse(null);
-        // Soul sand can already own a later bubble-column tick. Do not let native de-duplication
-        // postpone a two-tick collapse, and keep that original tick if the block stays supported.
+        // Keep a later native callback without letting tick de-duplication postpone the collapse check.
         long due = level.getGameTime() + 2L;
         boolean preserveLater = previous != null && previous.triggerTick() >= due;
         if (preserveLater) ticks.removeIf(t -> t.pos().equals(pos) && t.type() == state.getBlock());
@@ -157,6 +160,7 @@ public final class CollapsePhysics {
 
     /** Return true when this is solely our scheduled check, rather than a native block callback. */
     public static boolean tick(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!mayHavePendingCheck(state)) return false;
         LevelChunk chunk = loaded(level, pos);
         if (chunk == null) return false;
         Pending data = chunk.getExistingDataOrNull(PENDING.get());
@@ -176,7 +180,7 @@ public final class CollapsePhysics {
     }
 
     public static void removed(Level level, BlockPos pos, BlockState previous, BlockState replacement) {
-        if (!(level instanceof ServerLevel server) || !managed(previous) && !previous.is(Blocks.GRASS_BLOCK)
+        if (!(level instanceof ServerLevel server) || !mayHavePendingCheck(previous)
                 || replacement.is(previous.getBlock())) return;
         LevelChunk chunk = loaded(server, pos);
         if (chunk == null) return;

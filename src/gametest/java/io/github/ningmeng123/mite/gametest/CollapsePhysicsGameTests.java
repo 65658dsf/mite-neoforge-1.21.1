@@ -113,7 +113,7 @@ public final class CollapsePhysicsGameTests {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void soilEnhancementLeavesFarmingShapesAndOtherSoftMaterialsOutsideTheCollapseSet(GameTestHelper helper) {
         for (Block block : List.of(Blocks.GRASS_BLOCK, Blocks.FARMLAND, Blocks.DIRT_PATH, Blocks.MUD,
-                Blocks.SOUL_SOIL, Blocks.MOSS_BLOCK, Blocks.CLAY, Blocks.SAND, Blocks.GRAVEL))
+                Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.MOSS_BLOCK, Blocks.CLAY, Blocks.SAND, Blocks.GRAVEL))
             helper.assertFalse(CollapsePhysics.managed(block.defaultBlockState()),
                     "Surface fix does not silently include farming shapes, unrelated soils or ordinary falling blocks: " + block);
         helper.succeed();
@@ -149,11 +149,11 @@ public final class CollapsePhysicsGameTests {
             f.player.setGameMode(GameType.CREATIVE);
             f.set(f.anchor, Blocks.STONE);
             f.set(f.anchor.above(), Blocks.DIRT);
-            f.set(f.anchor.east(), Blocks.SOUL_SAND);
+            f.set(f.anchor.east(), Blocks.COARSE_DIRT);
             f.player.setPos(Vec3.atCenterOf(f.anchor).add(0D,0D,2D));
             helper.assertTrue(f.player.canInteractWithBlock(f.anchor,1D),"Creative fixture also obeys actual five-block reach");
             helper.assertTrue(f.player.gameMode.destroyBlock(f.anchor), "Creative removal succeeds");
-            helper.assertTrue(f.state(f.anchor.above()).is(Blocks.DIRT) && f.state(f.anchor.east()).is(Blocks.SOUL_SAND),
+            helper.assertTrue(f.state(f.anchor.above()).is(Blocks.DIRT) && f.state(f.anchor.east()).is(Blocks.COARSE_DIRT),
                     "Creative player mining preserves unsupported neighbors");
             helper.assertTrue(f.check(f.anchor.above()) == null && f.check(f.anchor.east()) == null,
                     "Creative mining does not leave delayed undermining behind");
@@ -162,7 +162,7 @@ public final class CollapsePhysicsGameTests {
             f.set(f.anchor, Blocks.TORCH);
             helper.assertTrue(f.player.canInteractWithBlock(f.anchor,1D),"Torch removal remains in real survival reach after the mode switch");
             helper.assertTrue(f.player.gameMode.destroyBlock(f.anchor), "Actual survival torch removal succeeds");
-            helper.assertTrue(f.state(f.anchor.above()).is(Blocks.DIRT) && f.state(f.anchor.east()).is(Blocks.SOUL_SAND),
+            helper.assertTrue(f.state(f.anchor.above()).is(Blocks.DIRT) && f.state(f.anchor.east()).is(Blocks.COARSE_DIRT),
                     "The source torch-family exception also preserves nearby soil");
             helper.assertTrue(f.falling().isEmpty(), "Neither exempt operation creates a falling block");
             f.finish();
@@ -227,11 +227,11 @@ public final class CollapsePhysicsGameTests {
         run(helper, f -> {
             f.player.setGameMode(GameType.CREATIVE);
             f.set(f.anchor, Blocks.STONE);
-            f.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SOUL_SAND, 2));
+            f.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COARSE_DIRT, 2));
             helper.assertTrue(f.place(f.anchor, Direction.WEST).consumesAction(), "Creative placement follows the actual item path");
             helper.assertTrue(f.state(f.anchor.west()).isAir(), "Creative placement has no player-mining exemption");
-            helper.assertValueEqual(f.falling().size(), 1, "Placed soul sand becomes one native falling entity");
-            helper.assertTrue(f.falling().getFirst().getBlockState().is(Blocks.SOUL_SAND), "The entity preserves the selected block");
+            helper.assertValueEqual(f.falling().size(), 1, "Placed coarse dirt becomes one native falling entity");
+            helper.assertTrue(f.falling().getFirst().getBlockState().is(Blocks.COARSE_DIRT), "The entity preserves the selected block");
             helper.assertValueEqual(f.player.getMainHandItem().getCount(), 2, "The native creative item-use transaction retains its stack");
             f.finish();
         });
@@ -244,10 +244,10 @@ public final class CollapsePhysicsGameTests {
             f.set(f.anchor, Blocks.DIRT);
             Blocks.DIRT.stepOn(f.level, f.anchor, f.state(f.anchor), f.player);
             helper.assertTrue(f.state(f.anchor).isAir(), "Walking uses the native block method and undermines unsupported dirt");
-            BlockPos soul = f.anchor.east();
-            f.set(soul, Blocks.SOUL_SAND);
-            f.state(soul).entityInside(f.level, soul, f.player);
-            helper.assertTrue(f.state(soul).isAir(), "The native block-state contact method covers the soul-sand override");
+            BlockPos side = f.anchor.east();
+            f.set(side, Blocks.COARSE_DIRT);
+            f.state(side).entityInside(f.level, side, f.player);
+            helper.assertTrue(f.state(side).isAir(), "Entity contact undermines unsupported coarse dirt");
             helper.assertValueEqual(f.falling().size(), 2, "Both contact entry points create exactly one native entity");
             f.finish();
         });
@@ -269,7 +269,7 @@ public final class CollapsePhysicsGameTests {
                             && f.state(f.anchor.west()).is(Blocks.GRASS_BLOCK),
                     "World-generation-style writes and ordinary updates preserve natural overhangs");
             helper.assertTrue(f.check(f.anchor) == null && f.check(soul) == null && f.falling().isEmpty(),
-                    "Dirt and soul sand keep their original disturbed-only lifecycle");
+                    "Ordinary updates do not schedule a collapse for dirt or soul sand");
             helper.assertTrue(f.check(f.anchor.west()) == null,
                     "Grass never acquires a collapse mark from an ordinary lower-support update");
             f.finish();
@@ -299,21 +299,24 @@ public final class CollapsePhysicsGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void realSurvivalAndCreativeGrassPlacementRemainSuspended(GameTestHelper helper) {
+    public static void realSurvivalAndCreativeGrassAndSoulSandPlacementRemainSuspended(GameTestHelper helper) {
         run(helper, fixture -> {
             fixture.set(fixture.anchor, Blocks.STONE);
             BlockPos destination = fixture.anchor.east();
             for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
                 fixture.player.setGameMode(mode);
-                fixture.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GRASS_BLOCK, 2));
-                helper.assertTrue(fixture.place(fixture.anchor, Direction.EAST).consumesAction(), "Real grass item placement succeeds in " + mode);
-                helper.assertTrue(fixture.state(destination).is(Blocks.GRASS_BLOCK) && fixture.check(destination) == null,
-                        "Committed unsupported grass does not enter the soil collapse lifecycle");
-                helper.assertValueEqual(fixture.player.getMainHandItem().getCount(), mode == GameType.CREATIVE ? 2 : 1,
-                        "The exemption preserves ordinary creative and survival item consumption");
-                fixture.set(destination, Blocks.AIR);
+                for (Block block : List.of(Blocks.GRASS_BLOCK, Blocks.SOUL_SAND)) {
+                    PlacementDelay.clear(fixture.player);
+                    fixture.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(block, 2));
+                    helper.assertTrue(fixture.place(fixture.anchor, Direction.EAST).consumesAction(), "Placement succeeds in " + mode + " for " + block);
+                    helper.assertTrue(fixture.state(destination).is(block) && fixture.check(destination) == null,
+                            "The placed block stays suspended without a collapse check: " + block);
+                    helper.assertValueEqual(fixture.player.getMainHandItem().getCount(), mode == GameType.CREATIVE ? 2 : 1,
+                            "The exemption preserves ordinary creative and survival item consumption");
+                    fixture.set(destination, Blocks.AIR);
+                }
             }
-            helper.assertTrue(fixture.falling().isEmpty(), "Neither item-use transaction creates a falling grass entity");
+            helper.assertTrue(fixture.falling().isEmpty(), "Neither grass nor soul sand creates a falling entity");
             fixture.finish();
         });
     }
@@ -347,7 +350,7 @@ public final class CollapsePhysicsGameTests {
         run(helper, fixture -> {
             fixture.set(fixture.anchor, Blocks.GRASS_BLOCK);
             long started = fixture.level.getGameTime();
-            fixture.legacyGrassCheck(fixture.anchor, started + 20);
+            fixture.legacyCheck(fixture.anchor, started + 20);
             fixture.level.scheduleTick(fixture.anchor, Blocks.GRASS_BLOCK, 2);
             fixture.after(1, () -> helper.assertTrue(fixture.state(fixture.anchor).is(Blocks.GRASS_BLOCK)
                             && fixture.check(fixture.anchor) != null,
@@ -365,13 +368,15 @@ public final class CollapsePhysicsGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void removingGrassClearsItsSavedPendingMarkBeforeReplacement(GameTestHelper helper) {
+    public static void replacingGrassOrSoulSandClearsItsSavedPendingMark(GameTestHelper helper) {
         run(helper, fixture -> {
-            fixture.set(fixture.anchor, Blocks.GRASS_BLOCK);
-            fixture.legacyGrassCheck(fixture.anchor, Long.MIN_VALUE);
-            fixture.level.scheduleTick(fixture.anchor, Blocks.GRASS_BLOCK, 2);
-            fixture.set(fixture.anchor, Blocks.DIRT);
-            helper.assertTrue(fixture.check(fixture.anchor) == null, "Replacing legacy pending grass immediately retires its saved mark");
+            for (Block block : List.of(Blocks.GRASS_BLOCK, Blocks.SOUL_SAND)) {
+                fixture.set(fixture.anchor, block);
+                fixture.legacyCheck(fixture.anchor, Long.MIN_VALUE);
+                fixture.level.scheduleTick(fixture.anchor, block, 2);
+                fixture.set(fixture.anchor, Blocks.DIRT);
+                helper.assertTrue(fixture.check(fixture.anchor) == null, "Replacing the block clears its old mark: " + block);
+            }
             fixture.set(fixture.anchor, Blocks.GRASS_BLOCK);
             fixture.after(2, () -> {
                 helper.assertTrue(fixture.state(fixture.anchor).is(Blocks.GRASS_BLOCK) && fixture.check(fixture.anchor) == null,
@@ -389,17 +394,21 @@ public final class CollapsePhysicsGameTests {
             BlockPos upper = f.anchor.above();
             BlockPos side = f.anchor.east();
             f.set(upper, Blocks.DIRT);
-            f.set(side, Blocks.SOUL_SAND);
+            f.set(side, Blocks.COARSE_DIRT);
+            BlockPos soul = f.anchor.west();
+            f.set(soul, Blocks.SOUL_SAND);
             long start = f.level.getGameTime();
             Blocks.DIRT.stepOn(f.level, f.anchor, f.state(f.anchor), f.player);
             helper.assertTrue(f.state(f.anchor).isAir(), "Walking starts the initial native fall immediately");
             helper.assertTrue(f.check(upper).due() == start + 2 && f.check(side).due() == start + 2,
                     "The upper and horizontal source marks have independent exact two-tick deadlines");
-            f.after(1, () -> helper.assertTrue(f.state(upper).is(Blocks.DIRT) && f.state(side).is(Blocks.SOUL_SAND),
+            helper.assertTrue(f.check(soul) == null, "The same chain skips the adjacent soul sand");
+            f.after(1, () -> helper.assertTrue(f.state(upper).is(Blocks.DIRT) && f.state(side).is(Blocks.COARSE_DIRT),
                     "Neither propagation direction falls on the first native tick"));
             f.after(2, () -> {
                 helper.assertTrue(f.level.getGameTime() == start + 2, "The assertion observes the exact source deadline");
                 helper.assertTrue(f.state(upper).isAir() && f.state(side).isAir(), "Both queued native ticks fall on tick two");
+                helper.assertTrue(f.state(soul).is(Blocks.SOUL_SAND), "Soul sand stays suspended beside the collapsing soil");
                 helper.assertTrue(f.check(upper) == null && f.check(side) == null, "Consumed checks do not remain in chunk data");
                 helper.assertValueEqual(f.falling().size(), 3, "The chain creates precisely the initial, upper and side entities");
                 f.finish();
@@ -445,10 +454,10 @@ public final class CollapsePhysicsGameTests {
     public static void chunkNbtAndNativeTickSerializationPreserveVersionedPendingChecksAndPriorities(GameTestHelper helper) {
         run(helper, f -> {
             try {
-                f.set(f.anchor, Blocks.SOUL_SAND);
+                f.set(f.anchor, Blocks.DIRT);
                 LevelChunk chunk = f.level.getChunkAt(f.anchor);
                 ticks(chunk).removeIf(t -> t.pos().equals(f.anchor));
-                f.level.scheduleTick(f.anchor, Blocks.SOUL_SAND, 20, TickPriority.HIGH);
+                f.level.scheduleTick(f.anchor, Blocks.DIRT, 20, TickPriority.HIGH);
                 CollapsePhysics.schedule(f.level, f.anchor);
                 CollapsePhysics.Check original = f.check(f.anchor);
                 helper.assertTrue(original.due() == f.level.getGameTime() + 2 && original.nativeDue() == f.level.getGameTime() + 20
@@ -468,13 +477,13 @@ public final class CollapsePhysicsGameTests {
                         "An unsupported future schema is not silently accepted as current data");
                 ChunkAccess loaded = ChunkSerializer.read(f.level, f.level.getPoiManager(),
                         new RegionStorageInfo("mite-collapse-test", f.level.dimension(), "chunk"), chunk.getPos(), decoded);
-                helper.assertTrue(loaded.getBlockState(f.anchor).is(Blocks.SOUL_SAND)
+                helper.assertTrue(loaded.getBlockState(f.anchor).is(Blocks.DIRT)
                                 && original.equals(loaded.getData(CollapsePhysics.PENDING.get()).get(f.anchor)),
                         "Native chunk deserialization restores block state and its pending attachment together");
                 LevelChunkTicks<Block> restoredTicks = LevelChunkTicks.load(decoded.getList("block_ticks", 10),
                         key -> BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(key)), chunk.getPos());
                 restoredTicks.unpack(f.level.getGameTime());
-                helper.assertTrue(restoredTicks.getAll().anyMatch(t -> t.pos().equals(f.anchor) && t.type() == Blocks.SOUL_SAND
+                helper.assertTrue(restoredTicks.getAll().anyMatch(t -> t.pos().equals(f.anchor) && t.type() == Blocks.DIRT
                                 && t.triggerTick() == original.due()),
                         "Native tick-list deserialization also restores the two-tick callback that will consume the mark");
                 f.set(f.anchor, Blocks.AIR);
@@ -487,46 +496,54 @@ public final class CollapsePhysicsGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void existingTwentyTickSoulSandCallbackCannotPostponeATwoTickCollapse(GameTestHelper helper) {
+    public static void unsupportedSoulSandIgnoresMiningContactAndScheduledCollapse(GameTestHelper helper) {
         run(helper, f -> {
+            f.set(f.anchor.below(), Blocks.STONE);
             f.set(f.anchor, Blocks.SOUL_SAND);
             long start = f.level.getGameTime();
-            helper.assertTrue(f.scheduled(f.anchor).triggerTick() == start + 20,
-                    "Native soul-sand onPlace first schedules its ordinary twenty-tick update");
+            f.player.setPos(Vec3.atCenterOf(f.anchor).add(0D, 0D, 2D));
+            helper.assertTrue(f.player.gameMode.destroyBlock(f.anchor.below()), "The survival player mines the support");
+            helper.assertTrue(f.state(f.anchor).is(Blocks.SOUL_SAND) && f.state(f.anchor.below()).isAir(),
+                    "Soul sand stays in place after its support is mined");
+            Blocks.SOUL_SAND.stepOn(f.level, f.anchor, f.state(f.anchor), f.player);
+            f.state(f.anchor).entityInside(f.level, f.anchor, f.player);
+            CollapseSecondaryTriggers.removedSupport(f.level, f.anchor.below());
             CollapsePhysics.schedule(f.level, f.anchor);
-            helper.assertTrue(f.scheduled(f.anchor).triggerTick() == start + 2 && f.check(f.anchor).nativeDue() == start + 20,
-                    "The source check replaces the later callback instead of losing to native de-duplication");
-            f.after(1, () -> helper.assertTrue(f.state(f.anchor).is(Blocks.SOUL_SAND), "The block remains until the exact deadline"));
-            f.after(2, () -> {
-                helper.assertTrue(f.state(f.anchor).isAir() && f.check(f.anchor) == null,
-                        "The actual block scheduler collapses soul sand on tick two despite its original tick twenty");
-                helper.assertValueEqual(f.falling().size(), 1, "The replacement schedule cannot create duplicate entities");
+            helper.assertTrue(f.check(f.anchor) == null && f.scheduled(f.anchor).triggerTick() == start + 20,
+                    "Disturbance leaves the native bubble tick in place without a collapse mark");
+            f.after(20, () -> {
+                helper.assertTrue(f.state(f.anchor).is(Blocks.SOUL_SAND) && f.check(f.anchor) == null,
+                        "Even after its native tick, unsupported soul sand remains suspended");
+                helper.assertTrue(f.falling().isEmpty(), "Disturbing soul sand never creates a falling entity");
                 f.finish();
             });
         });
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void supportedSoulSandChecksDoNotRunTheOriginalBubbleTickEighteenTicksEarly(GameTestHelper helper) {
+    public static void savedSoulSandCheckRetiresWithoutFallingAndRestoresTheBubbleColumnTick(GameTestHelper helper) {
         run(helper, f -> {
-            f.set(f.anchor.below(), Blocks.BEDROCK);
             for (int y = 1; y <= 3; y++)
                 for (int x = -1; x <= 1; x++)
                     for (int z = -1; z <= 1; z++)
                         f.set(f.anchor.offset(x, y, z), x == 0 && z == 0 ? Blocks.WATER : Blocks.STONE);
             f.set(f.anchor, Blocks.SOUL_SAND);
             long start = f.level.getGameTime();
-            CollapsePhysics.schedule(f.level, f.anchor);
+            ticks(f.level.getChunkAt(f.anchor)).removeIf(t -> t.pos().equals(f.anchor));
+            f.legacyCheck(f.anchor, start + 20);
+            f.level.scheduleTick(f.anchor, Blocks.SOUL_SAND, 2);
             f.after(2, () -> {
                 helper.assertTrue(f.state(f.anchor).is(Blocks.SOUL_SAND) && f.check(f.anchor) == null,
-                        "The two-tick check consumes its mark while leaving supported soul sand in place");
+                        "The old check is consumed while unsupported soul sand stays in place");
                 helper.assertTrue(f.state(f.anchor.above()).is(Blocks.WATER), "A collapse check does not execute the displaced bubble callback early");
-                helper.assertTrue(f.scheduled(f.anchor).triggerTick() == start + 20, "The original native deadline is restored exactly");
+                ScheduledTick<Block> restored = f.scheduled(f.anchor);
+                helper.assertTrue(restored.triggerTick() == start + 20 && restored.priority() == TickPriority.HIGH,
+                        "The original native deadline and priority are restored exactly");
             });
             f.after(19, () -> helper.assertTrue(f.state(f.anchor.above()).is(Blocks.WATER), "The real bubble column still waits at tick nineteen"));
             f.after(20, () -> {
                 helper.assertTrue(f.state(f.anchor.above()).is(Blocks.BUBBLE_COLUMN), "The original callback executes through native soul-sand code at tick twenty");
-                helper.assertTrue(f.falling().isEmpty(), "A supported bubble-column fixture never produces falling soil");
+                helper.assertTrue(f.falling().isEmpty(), "The old mark cannot turn soul sand into a falling entity");
                 f.finish();
             });
         });
@@ -636,7 +653,7 @@ public final class CollapsePhysicsGameTests {
             return pending == null ? null : pending.get(pos);
         }
 
-        void legacyGrassCheck(BlockPos position, long nativeDue) {
+        void legacyCheck(BlockPos position, long nativeDue) {
             LevelChunk chunk = level.getChunkAt(position);
             CompoundTag saved = (CompoundTag) CollapsePhysics.Pending.CODEC.encodeStart(NbtOps.INSTANCE,
                     chunk.getData(CollapsePhysics.PENDING.get())).getOrThrow();
@@ -645,7 +662,7 @@ public final class CollapsePhysicsGameTests {
             saved.getList("checks", 10).add(check);
             chunk.setData(CollapsePhysics.PENDING.get(), CollapsePhysics.Pending.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
             chunk.setUnsaved(true);
-            helper.assertTrue(check(position) != null, "The fixture reloads a genuine version-one grass mark through its saved NBT codec");
+            helper.assertTrue(check(position) != null, "The fixture reloads a version-one collapse mark through its saved NBT codec");
         }
 
         List<FallingBlockEntity> falling() { return spawned.live(FallingBlockEntity.class); }
