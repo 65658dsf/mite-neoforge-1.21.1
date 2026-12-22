@@ -196,6 +196,10 @@ public final class JerClientAudit {
                 }
             }
             output(runtime, JEIConfig.VILLAGER_TYPE, item("mite:copper_sword"));
+            check(villagers.stream().anyMatch(entry -> entry instanceof JerVillagerTrades.StockPage page
+                    && page.getProfession() == VillagerProfession.CLERIC && page.minimumRank == 2
+                    && page.getOutputs().stream().anyMatch(stack -> stack.is(Items.ENCHANTED_BOOK))),
+                    "Cleric book trades from apprentice onward");
             for (var entry : villagers) if (entry instanceof VillagerEntry villager) {
                 check(villager.getOutputs().stream().noneMatch(RemovedDiamondEquipment::isRemoved), "Retired offer " + villager.getName());
                 if (villager instanceof JerVillagerTrades.StockPage page) {

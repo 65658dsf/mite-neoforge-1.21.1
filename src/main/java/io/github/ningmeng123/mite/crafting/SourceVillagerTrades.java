@@ -2,6 +2,7 @@ package io.github.ningmeng123.mite.crafting;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.api.MiteExtensions;
+import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentTable;
 import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
@@ -10,6 +11,7 @@ import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Listing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.Util;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -151,10 +154,9 @@ public final class SourceVillagerTrades {
                     new ItemStack(Items.FLINT,SourceVillagerTradeRules.count(4,6,random::nextInt)));
             case BOOK -> {
                 if (villager.getVillagerData().getLevel() < VillagerBookTrades.MINIMUM_LEVEL) yield null;
-                var definitions = R196EnchantmentCatalog.definitions().stream()
-                        .filter(definition -> io.github.ningmeng123.mite.config.MiteConfig.enchantmentEnabled(definition.resourceId())).toList();
+                var definitions = enabledBookEnchantments();
                 if (definitions.isEmpty()) yield null;
-                yield book(villager, definitions.get(random.nextInt(definitions.size())), random);
+                yield book(villager, Util.getRandom(definitions, random), random);
             }
             case ENCHANT -> {
                 int price = SourceVillagerTradeRules.count(2,5,random::nextInt);
@@ -168,6 +170,24 @@ public final class SourceVillagerTrades {
                 yield offer(new ItemCost(item),Optional.of(new ItemCost(Items.EMERALD,price)),output);
             }
         };
+    }
+
+    public static List<R196EnchantmentCatalog.Definition> enabledBookEnchantments() {
+        return R196EnchantmentCatalog.definitions().stream()
+                .filter(definition -> MiteConfig.enchantmentEnabled(definition.resourceId())).toList();
+    }
+
+    public static void addClericLevelUpBooks(Villager villager, MerchantOffers offers) {
+        var data = villager.getVillagerData();
+        if (villager.level().isClientSide || villager.isBaby() || data.getProfession() != VillagerProfession.CLERIC
+                || data.getLevel() < VillagerBookTrades.MINIMUM_LEVEL) return;
+
+        var definitions = enabledBookEnchantments();
+        if (definitions.isEmpty()) return;
+        var random = villager.getRandom();
+        for (int slot = 0; slot < 2; slot++) {
+            if (random.nextBoolean()) offers.add(book(villager, Util.getRandom(definitions, random), random));
+        }
     }
 
     public static MerchantOffer book(Villager villager, R196EnchantmentCatalog.Definition definition, RandomSource random) {

@@ -37,6 +37,13 @@ public abstract class SourceVillagerTradeLifecycleMixin {
         }
     }
 
+    // The promotion has already added both native trades and the regular source stock.
+    @Inject(method = "increaseMerchantCareer", at = @At("TAIL"))
+    private void mite$appendClericBooksOnLevelUp(CallbackInfo ci) {
+        var offers = ((VillagerRestockAccess)this).mite$existingOffers();
+        if (offers != null) SourceVillagerTrades.addClericLevelUpBooks((Villager)(Object)this, offers);
+    }
+
     @Inject(method = "updateSpecialPrices", at = @At("TAIL"))
     private void mite$limitCombinedDiscount(Player player, CallbackInfo ci) {
         // Reputation and Hero of the Village stack. Round the discount down so odd prices round up.

@@ -2,11 +2,9 @@ package io.github.ningmeng123.mite.integration.jei;
 
 import io.github.ningmeng123.mite.Mite;
 import io.github.ningmeng123.mite.api.MiteExtensions;
-import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
 import io.github.ningmeng123.mite.crafting.VillagerBookTrades;
 import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
-import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.item.RemovedDiamondEquipment;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -98,12 +96,14 @@ final class JerVillagerTrades {
         var villager = single.getVillagerEntity();
         var random = RandomSource.create(196L);
         var offers = new MerchantOffers();
+        boolean sellsBooks = single.getProfession() == VillagerProfession.CLERIC;
         for (var listing : pool) {
-            if (listing.kind() == SourceVillagerTradeRules.Kind.BOOK) {
-                for (var definition : R196EnchantmentCatalog.definitions())
-                    if (MiteConfig.enchantmentEnabled(definition.resourceId()))
-                        offers.add(SourceVillagerTrades.book(villager, definition, random));
-            } else offers.add(SourceVillagerTrades.create(villager, listing, random));
+            if (listing.kind() == SourceVillagerTradeRules.Kind.BOOK) sellsBooks = true;
+            else offers.add(SourceVillagerTrades.create(villager, listing, random));
+        }
+        if (sellsBooks) {
+            for (var definition : SourceVillagerTrades.enabledBookEnchantments())
+                offers.add(SourceVillagerTrades.book(villager, definition, random));
         }
         offers.add(SourceVillagerTrades.create(villager, SourceVillagerTrades.fallback(profession), random));
         var addon = MiteExtensions.policy().resourcePreviews();

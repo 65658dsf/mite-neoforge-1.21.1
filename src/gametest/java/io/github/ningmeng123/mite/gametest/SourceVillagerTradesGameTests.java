@@ -3,13 +3,16 @@ package io.github.ningmeng123.mite.gametest;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.crafting.SourceVillagerTrades;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
+import io.github.ningmeng123.mite.integration.VillagerRestockTiming;
 import io.github.ningmeng123.mite.registry.MiteFoods;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Kind;
 import io.github.ningmeng123.mite.rules.SourceVillagerTradeRules.Listing;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -50,6 +53,7 @@ import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
@@ -60,6 +64,69 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_trades")
 @PrefixGameTestTemplate(false)
 public final class SourceVillagerTradesGameTests {
+    @GameTest(template = "ranged_027")
+    public static void clericPromotionsAppendTwoIndependentBookRolls(GameTestHelper helper) {
+        var rolls = new ArrayDeque<Boolean>();
+        var controlled = new LegacyRandomSource(196L) {
+            @Override public boolean nextBoolean() { return rolls.removeFirst(); }
+        };
+        class Trader extends Villager {
+            List<MerchantOffer> regularStock;
+            Trader(VillagerProfession profession) {
+                super(EntityType.VILLAGER, helper.getLevel());
+                setVillagerData(getVillagerData().setProfession(profession));
+            }
+            @Override public RandomSource getRandom() { return controlled; }
+            @Override protected void updateTrades() {
+                super.updateTrades();
+                regularStock = List.copyOf(offers);
+            }
+            void promote() {
+                int rank = getVillagerData().getLevel();
+                setVillagerXp(VillagerData.getMaxXpPerLevel(rank));
+                notifyTrade(getOffers().getFirst());
+                for (int tick = 0; tick < 40; tick++) customServerAiStep();
+                helper.assertValueEqual(getVillagerData().getLevel(), rank + 1, "Trading triggered a promotion");
+            }
+        }
+
+        var cleric = new Trader(VillagerProfession.CLERIC);
+        var offers = cleric.getOffers();
+        helper.assertTrue(offers.stream().noneMatch(o -> o.getResult().is(Items.ENCHANTED_BOOK)), "No novice books");
+        record Outcome(boolean first, boolean second, int books) {}
+        for (var outcome : List.of(new Outcome(true, false, 1), new Outcome(false, false, 0),
+                new Outcome(false, true, 1), new Outcome(true, true, 2))) {
+            rolls.add(outcome.first());
+            rolls.add(outcome.second());
+            cleric.promote();
+            helper.assertTrue(rolls.isEmpty(), "Each promotion consumes both independent rolls");
+            int regular = cleric.regularStock.size();
+            helper.assertValueEqual(offers.size(), regular + outcome.books(), "Only successful rolls add offers");
+            helper.assertTrue(offers.subList(0, regular).equals(cleric.regularStock), "All prior and newly unlocked trades stay in order");
+            for (var book : offers.subList(regular, offers.size())) {
+                var result = book.getResult();
+                helper.assertTrue(result.is(Items.ENCHANTED_BOOK) && !result.get(DataComponents.STORED_ENCHANTMENTS).isEmpty(),
+                        "Each extra offer sells an enchanted book");
+                helper.assertTrue(book.getBaseCostA().is(Items.BOOK) && book.getCostB().is(Items.EMERALD), "Standard book price slots");
+            }
+        }
+        var loaded = new Trader(VillagerProfession.CLERIC);
+        loaded.load(cleric.saveWithoutId(new CompoundTag()));
+        helper.assertValueEqual(loaded.getOffers().size(), offers.size(), "Reload keeps the exact stock size");
+        loaded.getPersistentData().putLong(VillagerRestockTiming.RESTOCK_AT, helper.getLevel().getGameTime());
+        loaded.restock();
+        helper.assertValueEqual(loaded.getOffers().getFirst().getUses(), 0, "The restock completed");
+        helper.assertValueEqual(loaded.getOffers().stream().filter(o -> o.getResult().is(Items.ENCHANTED_BOOK)).count(),
+                4L, "Books accumulate across ranks and survive reload and restock without rerolling");
+        var farmer = new Trader(VillagerProfession.FARMER);
+        farmer.promote();
+        helper.assertTrue(farmer.getOffers().equals(farmer.regularStock), "Other professions gain only their regular stock");
+        cleric.discard();
+        loaded.discard();
+        farmer.discard();
+        helper.succeed();
+    }
+
     @GameTest(template = "ranged_027")
     public static void noviceFarmersBuyLemonsAlongsidePotatoesAndCarrots(GameTestHelper helper) {
         var farmer = new Villager(EntityType.VILLAGER, helper.getLevel());
