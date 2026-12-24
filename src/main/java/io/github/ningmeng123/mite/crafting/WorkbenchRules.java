@@ -7,6 +7,7 @@ import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
+import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -56,6 +57,14 @@ public final class WorkbenchRules {
         return MiteRangedItems.arrowMaterial(result) != null;
     }
 
+    /** Modern ITE also supplies its forge tier here. Only the minimum capacity is required. */
+    @Nullable
+    public static Block requiredWorkbench(ItemStack result) {
+        if (result.getItem() instanceof BlockItem item && item.getBlock() instanceof MaterialSmithingTableBlock table)
+            return MiteWorkbenches.TABLES.get(table.material()).get();
+        return null;
+    }
+
     public static float required(ItemStack result) {
         if (result.isEmpty()) return 0;
         if (result.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear)
@@ -94,7 +103,7 @@ public final class WorkbenchRules {
                     ? materialCapacity("mithril") : materialCapacity("adamantium");
         if (result.getItem() instanceof BlockItem item) {
             if (item.getBlock() instanceof MaterialWorkbenchBlock bench) return workshopConstructionCapacity(bench.material());
-            if (item.getBlock() instanceof MaterialSmithingTableBlock table) return materialCapacity(table.material());
+            if (requiredWorkbench(result) instanceof MaterialWorkbenchBlock minimum) return materialCapacity(minimum.material());
             if (item.getBlock() instanceof MaterialFletchingTableBlock table)
                 return Math.max(materialCapacity("flint"), workshopConstructionCapacity(table.material()));
         }
