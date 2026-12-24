@@ -7,7 +7,6 @@ import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
 import io.github.ningmeng123.mite.registry.MiteRangedItems;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
-import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -56,13 +55,7 @@ public final class WorkbenchRules {
     public static boolean requiresFletchingTable(ItemStack result) {
         return MiteRangedItems.arrowMaterial(result) != null;
     }
-    @Nullable
-    public static Block requiredWorkbench(ItemStack result) {
-        if (result.getItem() instanceof BlockItem item && item.getBlock() instanceof MaterialSmithingTableBlock table) {
-            return MiteWorkbenches.TABLES.get(table.material()).get();
-        }
-        return null;
-    }
+
     public static float required(ItemStack result) {
         if (result.isEmpty()) return 0;
         if (result.getItem() instanceof io.github.ningmeng123.mite.item.SpearItem spear)
@@ -101,6 +94,7 @@ public final class WorkbenchRules {
                     ? materialCapacity("mithril") : materialCapacity("adamantium");
         if (result.getItem() instanceof BlockItem item) {
             if (item.getBlock() instanceof MaterialWorkbenchBlock bench) return workshopConstructionCapacity(bench.material());
+            if (item.getBlock() instanceof MaterialSmithingTableBlock table) return materialCapacity(table.material());
             if (item.getBlock() instanceof MaterialFletchingTableBlock table)
                 return Math.max(materialCapacity("flint"), workshopConstructionCapacity(table.material()));
         }
@@ -124,9 +118,6 @@ public final class WorkbenchRules {
 
     public static boolean allows(AbstractContainerMenu menu, ItemStack result) {
         if (!correctStation(menu, result)) return false;
-        Block bench = requiredWorkbench(result);
-        if (bench != null) return menu instanceof CraftingMenu && menu instanceof WorkbenchAccess access
-                && access.mite$isWorkbench(bench);
         float required = required(result);
         if (result.getCount() == 9 && (menu instanceof InventoryMenu || menu instanceof CraftingMenu)
                 && menu.getSlot(1).container instanceof CraftingContainer grid)
@@ -136,7 +127,7 @@ public final class WorkbenchRules {
     }
     public static boolean allows(AbstractContainerMenu menu, ItemStack result, Level level) {
         if (allows(menu, result)) return true;
-        if (requiresFletchingTable(result) || !correctStation(menu, result) || requiredWorkbench(result) != null) return false;
+        if (requiresFletchingTable(result) || !correctStation(menu, result)) return false;
         if (!(menu instanceof CraftingMenu || menu instanceof InventoryMenu)
                 || !(menu.getSlot(1).container instanceof CraftingContainer grid)) return false;
         var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), level);

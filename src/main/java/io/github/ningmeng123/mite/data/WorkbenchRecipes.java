@@ -1,10 +1,12 @@
 package io.github.ningmeng123.mite.data;
 
+import io.github.ningmeng123.mite.crafting.WorkbenchRules;
 import io.github.ningmeng123.mite.registry.MiteItems;
 import io.github.ningmeng123.mite.registry.MiteFunctionalBlocks;
 import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
+import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
@@ -14,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.conditions.FalseCondition;
 import net.neoforged.neoforge.common.Tags;
 
@@ -48,9 +51,13 @@ public final class WorkbenchRecipes extends RecipeProvider {
         }
         MiteFunctionalBlocks.SMITHING_TABLES.forEach((material, table) -> {
             var ingot = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mite", material + "_ingot"));
+            float minimum = WorkbenchRules.materialCapacity(material);
+            var workbenches = MiteWorkbenches.TABLES.entrySet().stream()
+                    .filter(entry -> WorkbenchRules.materialCapacity(entry.getKey()) >= minimum)
+                    .map(entry -> entry.getValue().get()).toArray(Block[]::new);
             ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, table.get())
                     .pattern("I I").pattern(" T ").define('I', ingot).define('T', Items.SMITHING_TABLE)
-                    .unlockedBy("has_matching_workbench", has(MiteWorkbenches.TABLES.get(material).get()))
+                    .unlockedBy("has_compatible_workbench", inventoryTrigger(ItemPredicate.Builder.item().of(workbenches)))
                     .save(output, table.getId());
         });
         MiteFletchingTables.TABLES.forEach((material, table) -> {

@@ -77,11 +77,8 @@ public final class MiteJeiPlugin implements IModPlugin {
             boolean inventory = id.equals(WorkbenchJeiRecipes.INVENTORY);
             ItemStack bench = inventory ? new ItemStack(Items.CHEST) : furnace(id);
             Component title = inventory ? Component.translatable("jei.mite.inventory_crafting") : bench.getHoverName();
-            List<String> catalysts = WorkbenchJeiRecipes.categoryCatalysts(id);
-            List<ItemStack> additionalWorkstations = WorkbenchJeiRecipes.categoryWorkstations(id).stream()
-                    .filter(workstation -> !catalysts.contains(workstation)).map(MiteJeiPlugin::furnace).toList();
             registration.addRecipeCategories(new WorkbenchJeiCategory(type, bench,
-                    registration.getJeiHelpers().getGuiHelper(), title, additionalWorkstations));
+                    registration.getJeiHelpers().getGuiHelper(), title));
         });
         registration.addRecipeCategories(new AnvilJeiCategory(ANVIL_TYPE,
                 new ItemStack(Items.ANVIL), registration.getJeiHelpers().getGuiHelper()));
@@ -145,7 +142,7 @@ public final class MiteJeiPlugin implements IModPlugin {
                 new ItemStack(MiteFunctionalBlocks.EMERALD_ENCHANTING_TABLE.get()));
         TYPES.forEach((id, type) -> registration.addRecipeCatalysts(type, furnace(id)));
         WORKBENCH_TYPES.forEach((id, type) -> {
-            for (String workstation : WorkbenchJeiRecipes.categoryCatalysts(id))
+            for (String workstation : WorkbenchJeiRecipes.categoryWorkstations(id))
                 registration.addRecipeCatalysts(type, furnace(workstation));
         });
     }

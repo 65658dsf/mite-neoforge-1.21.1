@@ -7,14 +7,12 @@ import io.github.ningmeng123.mite.crafting.FoodManufacturingRecipe;
 import io.github.ningmeng123.mite.curse.PlayerCurses;
 import io.github.ningmeng123.mite.curse.R196Curse;
 import java.math.BigDecimal;
-import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
-import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
@@ -29,17 +27,15 @@ import net.minecraft.world.level.block.Block;
 public final class WorkbenchJeiCategory implements IRecipeCategory<WorkbenchJeiRecipe> {
     private static final int WIDTH = 160;
     private static final int HEIGHT = 100;
+    private static final int TIME_Y = 80;
     private final RecipeType<WorkbenchJeiRecipe> type;
     private final Component title;
     private final IDrawable icon;
     private final IDrawable arrow;
-    private final List<ItemStack> additionalWorkstations;
 
-    public WorkbenchJeiCategory(RecipeType<WorkbenchJeiRecipe> type, ItemStack bench, IGuiHelper gui, Component title,
-            List<ItemStack> additionalWorkstations) {
+    public WorkbenchJeiCategory(RecipeType<WorkbenchJeiRecipe> type, ItemStack bench, IGuiHelper gui, Component title) {
         this.type = type;
         this.title = title;
-        this.additionalWorkstations = List.copyOf(additionalWorkstations);
         icon = gui.createDrawableItemStack(bench);
         arrow = gui.getRecipeArrow();
     }
@@ -73,46 +69,33 @@ public final class WorkbenchJeiCategory implements IRecipeCategory<WorkbenchJeiR
             if (!remaining.isEmpty()) builder.addOutputSlot(137, 26).setStandardSlotBackground()
                     .setSlotName("wooden_body").addItemStack(remaining.getFirst());
         }
-        if (recipe.requiresExactWorkbench()) {
-            builder.addSlot(RecipeIngredientRole.CATALYST, 8, 62).setStandardSlotBackground()
-                    .addItemStack(new ItemStack(workbench(recipe.workstationId())));
-        } else if (!additionalWorkstations.isEmpty()) {
-            builder.addInvisibleIngredients(RecipeIngredientRole.CATALYST).addItemStacks(additionalWorkstations);
-        }
     }
 
     @Override
     public void draw(WorkbenchJeiRecipe recipe, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
         arrow.draw(graphics, 78, 27);
-        boolean exact = recipe.requiresExactWorkbench();
-        if (exact) {
-            drawFit(graphics, Component.translatable("jei.mite.workbench_required",
-                    workbench(recipe.workstationId()).getName()), 29, 66);
-        }
-        int timeLine = timeLine(recipe);
         if (recipe.rule() == null) {
-            drawFit(graphics, Component.translatable("jei.mite.workbench_untimed"), 5, timeLine);
+            drawFit(graphics, Component.translatable("jei.mite.workbench_untimed"), 5, TIME_Y);
         } else {
             var player = Minecraft.getInstance().player;
             int level = player == null ? 0 : player.experienceLevel;
             boolean clumsy = player != null && PlayerCurses.has(player, R196Curse.CLUMSINESS);
-            drawFit(graphics, Component.translatable("jei.mite.workbench_time_basis", level), 5, exact ? 79 : 67);
+            drawFit(graphics, Component.translatable("jei.mite.workbench_time_basis", level), 5, 67);
             var times = recipe.compatibleWorkstations().stream()
                     .mapToInt(id -> recipe.durationTicks(id, level, clumsy)).summaryStatistics();
             String duration = times.getCount() == 0 ? seconds(recipe.durationTicks(recipe.workstationId(), level, clumsy))
                     : times.getMin() == times.getMax() ? seconds(times.getMin())
                     : seconds(times.getMin()) + "–" + seconds(times.getMax());
-            drawFit(graphics, Component.translatable("jei.mite.workbench_time", duration), 5, timeLine);
+            drawFit(graphics, Component.translatable("jei.mite.workbench_time", duration), 5, TIME_Y);
         }
         if (isMixedMilk(recipe))
-            drawFit(graphics, Component.translatable("jei.mite.workbench_mixed_milk"), 5, timeLine + 11);
+            drawFit(graphics, Component.translatable("jei.mite.workbench_mixed_milk"), 5, TIME_Y + 11);
     }
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, WorkbenchJeiRecipe recipe, IRecipeSlotsView slots,
             double mouseX, double mouseY) {
-        int timeLine = timeLine(recipe);
-        if (recipe.rule() == null || mouseX < 5 || mouseX >= WIDTH - 5 || mouseY < timeLine - 2 || mouseY >= timeLine + 10) return;
+        if (recipe.rule() == null || mouseX < 5 || mouseX >= WIDTH - 5 || mouseY < TIME_Y - 2 || mouseY >= TIME_Y + 10) return;
         var player = Minecraft.getInstance().player;
         int level = player == null ? 0 : player.experienceLevel;
         boolean clumsy = player != null && PlayerCurses.has(player, R196Curse.CLUMSINESS);
@@ -121,8 +104,6 @@ public final class WorkbenchJeiCategory implements IRecipeCategory<WorkbenchJeiR
                     .append(Component.translatable("jei.mite.workbench_time", seconds(recipe.durationTicks(id, level, clumsy)))));
         }
     }
-
-    private static int timeLine(WorkbenchJeiRecipe recipe) { return recipe.requiresExactWorkbench() ? 90 : 80; }
 
     private static Block workbench(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));

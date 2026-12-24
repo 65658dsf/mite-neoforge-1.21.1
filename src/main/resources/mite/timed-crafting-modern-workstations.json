@@ -1,6 +1,6 @@
 {
   "author": "NingMeng123",
-  "source": "Modern workstation manufacturing adaptation: workstation assembly uses the existing chest batch (640); furnace variants use the existing furnace batch (1600). Material smithing tables require their matching workbench.",
+  "source": "Workstation assembly uses the existing chest batch (640). Furnace variants use the existing furnace batch (1600). Material smithing tables require a workbench of the same tier or higher.",
   "recipes": {
     "minecraft:grindstone": {"difficulty": 640.0, "required_bench": null, "source_order": -1},
     "minecraft:smithing_table": {"difficulty": 640.0, "required_bench": null, "source_order": -1},

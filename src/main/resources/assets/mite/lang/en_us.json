@@ -1186,7 +1186,6 @@
   "jei.mite.material_upgrade_table": "Minimum smithing table: %s",
   "jei.mite.material_upgrade_table_time": "%s: %s s",
   "jei.mite.material_upgrade_speed": "Reduces smithing time by 1/%s",
-  "jei.mite.workbench_required": "Required workbench: %s",
   "jei.mite.anvil_example": "Default quality and example damage; actual restoration depends on the input",
   "jei.mite.anvil_qualification": "Requires the ability to craft this quality; repairing itself consumes no XP",
   "jei.mite.anvil_preservation": "Preserves the left equipment's quality, enchantments and colors",

@@ -73,7 +73,7 @@ public final class NetheriteCraftingGameTests {
         for (String recipe : List.of("netherite_ingot", "netherite_ingot_from_netherite_block")) {
             var id = ResourceLocation.withDefaultNamespace(recipe);
             var page = pages.stream().filter(p -> p.source().id().equals(id)).findFirst().orElseThrow();
-            helper.assertFalse(page.requiresExactWorkbench(), recipe + " has a minimum workbench tier");
+            helper.assertValueEqual(page.workstationId(), benches.getFirst(), recipe + " starts at the mithril tier");
             helper.assertValueEqual(page.compatibleWorkstations(), benches, recipe + " supports all three workbenches");
         }
         helper.succeed();

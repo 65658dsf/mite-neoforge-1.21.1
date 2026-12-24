@@ -53,8 +53,6 @@ public final class WorkbenchJeiGroupingGameTests {
                 "The copper category includes copper, silver, gold and every stronger table on its left");
         helper.assertTrue(WorkbenchJeiRecipes.categoryWorkstations(INVENTORY).isEmpty(),
                 "Inventory crafting never claims that a placed workbench is required");
-        helper.assertTrue(Set.copyOf(WorkbenchJeiRecipes.categoryCatalysts(COPPER)).equals(METAL_TABLES),
-                "Tabs without exact-workbench recipes keep all their workbench catalysts");
         helper.assertValueEqual(categories.get(INVENTORY).gridSize(), 2, "Inventory retains its real two-by-two grid");
         helper.succeed();
     }
@@ -67,12 +65,12 @@ public final class WorkbenchJeiGroupingGameTests {
                 Set.of(IRON, "mite:ancient_metal_crafting_table", MITHRIL, ADAMANTIUM, VIBRANIUM));
         assertOutputGroup(helper, pages, "mite:mithril_pickaxe", MITHRIL, Set.of(MITHRIL, ADAMANTIUM, VIBRANIUM));
         assertOutputGroup(helper, pages, "mite:adamantium_pickaxe", ADAMANTIUM, Set.of(ADAMANTIUM, VIBRANIUM));
-        for (String material : List.of("ancient_metal", "mithril", "adamantium", "vibranium")) {
-            String workbench = "mite:" + material + "_crafting_table";
-            assertOutputGroup(helper, pages, "mite:" + material + "_smithing_table", workbench, Set.of(workbench));
-            helper.assertTrue(WorkbenchJeiRecipes.categoryCatalysts(workbench).equals(List.of(workbench)),
-                    "A mixed workbench tab advertises only its matching table for every recipe");
-        }
+        String ancient = "mite:ancient_metal_crafting_table";
+        assertOutputGroup(helper, pages, "mite:ancient_metal_smithing_table", ancient,
+                Set.of(ancient, MITHRIL, ADAMANTIUM, VIBRANIUM));
+        assertOutputGroup(helper, pages, "mite:mithril_smithing_table", MITHRIL, Set.of(MITHRIL, ADAMANTIUM, VIBRANIUM));
+        assertOutputGroup(helper, pages, "mite:adamantium_smithing_table", ADAMANTIUM, Set.of(ADAMANTIUM, VIBRANIUM));
+        assertOutputGroup(helper, pages, "mite:vibranium_smithing_table", VIBRANIUM, Set.of(VIBRANIUM));
         assertOutputGroup(helper, pages, "minecraft:oak_planks", FLINT, ALL_TABLES);
         helper.assertTrue(pages.stream().noneMatch(page -> page.workstationId().equals(INVENTORY)
                 && page.output().is(Items.OAK_PLANKS)), "Combining categories does not introduce forbidden inventory plank crafting");

@@ -131,9 +131,4 @@ public final class FletchingMenu extends AbstractContainerMenu implements Workbe
     public float mite$workbenchCapacity() {
         return access.evaluate((level, pos) -> WorkbenchRules.fletchingCapacity(level.getBlockState(pos)), 0F);
     }
-
-    @Override
-    public boolean mite$isWorkbench(Block block) {
-        return access.evaluate((level, pos) -> level.getBlockState(pos).is(block), false);
-    }
 }

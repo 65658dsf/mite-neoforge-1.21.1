@@ -9,7 +9,6 @@ import io.github.ningmeng123.mite.crafting.MossyDungeonEyeRecipe;
 import io.github.ningmeng123.mite.crafting.WorkbenchDismantleRecipe;
 import io.github.ningmeng123.mite.crafting.WorkbenchRules;
 import io.github.ningmeng123.mite.crafting.WaterBowlSuspiciousStewRecipe;
-import io.github.ningmeng123.mite.registry.MiteFunctionalBlocks;
 import io.github.ningmeng123.mite.registry.MiteFletchingTables;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import java.util.ArrayList;
@@ -76,14 +75,6 @@ public final class WorkbenchJeiRecipes {
         return profiles().values().stream().filter(profile -> profile.gridSize() == 3
                 && profile.fletching() == minimum.fletching()
                 && profile.capacity() >= minimum.capacity()).map(Profile::id).toList();
-    }
-
-    /** Category catalysts appear in JEI's sidebar and match every page in the category. */
-    public static List<String> categoryCatalysts(String categoryId) {
-        for (String material : MiteFunctionalBlocks.SMITHING_TABLES.keySet()) {
-            if (MiteWorkbenches.TABLES.get(material).getId().toString().equals(categoryId)) return List.of(categoryId);
-        }
-        return categoryWorkstations(categoryId);
     }
 
     public static Index groupedIndex(Level level) { return groupedIndex(index(level)); }
@@ -175,12 +166,10 @@ public final class WorkbenchJeiRecipes {
             var rule = CraftingQuality.rule(holder, output, example);
             float required = Math.max(WorkbenchRules.required(output), rule == null ? 0F : rule.requiredCapacity());
             boolean fletching = WorkbenchRules.requiresFletchingTable(output);
-            var requiredWorkbench = WorkbenchRules.requiredWorkbench(output);
-            String requiredId = requiredWorkbench == null ? null : BuiltInRegistries.BLOCK.getKey(requiredWorkbench).toString();
             boolean covered = false;
             for (Profile profile : profiles.values()) {
                 int inputWidth = profile.fletching() ? 1 : profile.gridSize();
-                if (profile.fletching() != fletching || (requiredId != null && !profile.id().equals(requiredId)) || profile.capacity() < required
+                if (profile.fletching() != fletching || profile.capacity() < required
                         || !recipe.canCraftInDimensions(inputWidth, profile.gridSize())
                         || profile.gridSize() == 2 && output.is(ItemTags.PLANKS)) continue;
                 int displayWidth = shapeless ? Math.min(inputWidth, count) : width;

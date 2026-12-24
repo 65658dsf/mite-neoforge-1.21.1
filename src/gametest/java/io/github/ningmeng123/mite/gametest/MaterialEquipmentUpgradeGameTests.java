@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1058,29 +1059,37 @@ public final class MaterialEquipmentUpgradeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void eachMaterialSmithingTableIsCraftedAtItsMatchingWorkbench(GameTestHelper helper) {
-        for (String material : SMITHING_MATERIALS.subList(1, SMITHING_MATERIALS.size())) {
-            Item smithingTable = smithingTable(material).asItem();
-            Item ingot = item("mite:" + material + "_ingot");
-            String wrongWorkbench = material.equals("vibranium") ? "adamantium" : "vibranium";
-            for (String workbench : List.of(wrongWorkbench, material)) {
-                try (CraftingSession session = new CraftingSession(helper, workbench)) {
+    public static void smithingTablesRequireTheirOwnTierOrHigher(GameTestHelper helper) {
+        for (String workbench : MiteWorkbenches.TABLES.keySet()) {
+            try (CraftingSession session = new CraftingSession(helper, workbench)) {
+                var bench = new ItemStack(MiteWorkbenches.TABLES.get(workbench).get());
+                session.player.getInventory().setItem(0, bench);
+                CriteriaTriggers.INVENTORY_CHANGED.trigger(session.player, session.player.getInventory(), bench);
+                for (String material : SMITHING_MATERIALS.subList(1, SMITHING_MATERIALS.size())) {
+                    Item smithingTable = smithingTable(material).asItem();
+                    Item ingot = item("mite:" + material + "_ingot");
+                    String context = material + " smithing table on " + workbench + " workbench";
+                    boolean allowed = SMITHING_MATERIALS.indexOf(workbench) >= SMITHING_MATERIALS.indexOf(material);
+                    helper.assertValueEqual(session.player.getRecipeBook().contains(id("mite:" + material + "_smithing_table")),
+                            allowed, "Recipe book unlock for " + context);
                     session.grid.setItem(0, new ItemStack(ingot));
                     session.grid.setItem(2, new ItemStack(ingot));
                     session.grid.setItem(4, new ItemStack(Items.SMITHING_TABLE));
                     session.menu.slotsChanged(session.grid);
-                    if (workbench.equals(material)) {
-                        helper.assertTrue(session.menu.getSlot(0).getItem().is(smithingTable), "The matching workbench displays the new table");
-                        TimedCraftingTestSupport.craftOne(helper, session.player, session.menu, ClickType.PICKUP);
+                    if (allowed) {
+                        helper.assertTrue(session.menu.getSlot(0).getItem().is(smithingTable), "Missing preview for " + context);
+                        TimedCraftingTestSupport.craftOne(helper, session.player, session.menu,
+                                workbench.equals(material) ? ClickType.PICKUP : ClickType.QUICK_MOVE);
                         helper.assertValueEqual(session.player.getInventory().countItem(smithingTable), 1,
-                                "The matching workbench produces one material smithing table");
+                                "Expected one " + context);
                         helper.assertTrue(session.grid.isEmpty(), "Manufacture consumes the two ingots and the vanilla smithing table");
                     } else {
-                        helper.assertTrue(session.menu.getSlot(0).getItem().isEmpty(), "A different workbench suppresses the recipe preview");
-                        helper.assertFalse(TimedCraftingController.start(session.player, session.menu), "The wrong workbench cannot start manufacture");
+                        helper.assertTrue(session.menu.getSlot(0).getItem().isEmpty(), "Unexpected preview for " + context);
+                        helper.assertFalse(TimedCraftingController.start(session.player, session.menu), "Cannot start " + context);
                         helper.assertTrue(session.menu.quickMoveStack(session.player, 0).isEmpty(), "Direct quick-move also respects the workbench gate");
                         helper.assertTrue(session.grid.getItem(0).is(ingot) && session.grid.getItem(2).is(ingot)
                                 && session.grid.getItem(4).is(Items.SMITHING_TABLE), "The rejected recipe consumes no ingredients");
+                        session.grid.clearContent();
                     }
                 }
             }

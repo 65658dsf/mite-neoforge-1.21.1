@@ -4,7 +4,9 @@ import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.crafting.TimedCraftingController;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRecipes;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRules;
+import io.github.ningmeng123.mite.crafting.WorkbenchRules;
 import io.github.ningmeng123.mite.integration.jei.WorkbenchJeiRecipes;
+import io.github.ningmeng123.mite.registry.MiteWorkbenches;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -38,8 +40,12 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("mite_crafting_audit")
 @PrefixGameTestTemplate(false)
 public final class VanillaCraftingTimingGameTests {
-    private record RecipeCase(String id, Item output, int outputCount, float difficulty,
-            int[] slots, Item[] ingredients) {}
+    private record RecipeCase(ResourceLocation id, Item output, int outputCount, float difficulty,
+            int[] slots, Item[] ingredients, String requiredBench) {
+        RecipeCase(String path, Item output, int outputCount, float difficulty, int[] slots, Item[] ingredients) {
+            this(ResourceLocation.withDefaultNamespace(path), output, outputCount, difficulty, slots, ingredients, null);
+        }
+    }
 
     private static RecipeCase chest() {
         return planks("chest", Items.CHEST, 1, 640F, 0, 1, 2, 3, 5, 6, 7, 8);
@@ -118,9 +124,11 @@ public final class VanillaCraftingTimingGameTests {
                     slots.add(index / width * 3 + index % width);
                     ingredients.add(ingredient.getItems()[0].getItem());
                 }
-                var recipe = new RecipeCase(id.getPath(), output.getItem(), output.getCount(),
-                        row.getValue().getAsJsonObject().get("difficulty").getAsFloat(),
-                        slots.stream().mapToInt(Integer::intValue).toArray(), ingredients.toArray(Item[]::new));
+                var data = row.getValue().getAsJsonObject();
+                var bench = data.get("required_bench");
+                var recipe = new RecipeCase(id, output.getItem(), output.getCount(), data.get("difficulty").getAsFloat(),
+                        slots.stream().mapToInt(Integer::intValue).toArray(), ingredients.toArray(Item[]::new),
+                        bench.isJsonNull() ? null : bench.getAsString());
                 checkOrdinary(helper, recipe, true);
                 checkContinuous(helper, recipe, true);
                 if (output.is(Items.GRINDSTONE) || output.is(Items.SMITHING_TABLE)) {
@@ -211,7 +219,7 @@ public final class VanillaCraftingTimingGameTests {
         var pages = WorkbenchJeiRecipes.build(helper.getLevel());
         for (RecipeCase recipe : recipes) {
             checkOrdinary(helper, recipe, true);
-            var page = pages.stream().filter(value -> value.source().id().equals(ResourceLocation.withDefaultNamespace(recipe.id))
+            var page = pages.stream().filter(value -> value.source().id().equals(recipe.id)
                     && value.workstationId().equals("mite:flint_crafting_table")).findFirst().orElseThrow();
             helper.assertValueEqual(page.baselineTicks(), TimedCraftingRules.period(recipe.difficulty, 0, .2F, false),
                     "JEI exposes the same nonzero whole-batch period as the real menu: " + recipe.id);
@@ -356,8 +364,11 @@ public final class VanillaCraftingTimingGameTests {
             player.removeAllEffects();
             table = helper.absolutePos(new BlockPos(1, 1, 1));
             original = helper.getLevel().getBlockState(table);
+            float modifier = 0F;
             if (workbench) {
-                helper.getLevel().setBlockAndUpdate(table, TimedCraftingTestSupport.flintTable().defaultBlockState());
+                String material = recipe.requiredBench == null ? "flint" : recipe.requiredBench;
+                helper.getLevel().setBlockAndUpdate(table, MiteWorkbenches.TABLES.get(material).get().defaultBlockState());
+                modifier = TimedCraftingRules.benchModifier(WorkbenchRules.materialCapacity(material), recipe.requiredBench != null);
                 menu = new CraftingMenu(42, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), table));
             } else menu = player.inventoryMenu;
             player.containerMenu = menu;
@@ -367,16 +378,15 @@ public final class VanillaCraftingTimingGameTests {
             }
             for (int slot = 0; slot < grid.getContainerSize(); slot++) inputs.add(grid.getItem(slot).copy());
             var actual = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), helper.getLevel()).orElseThrow();
-            ResourceLocation id = ResourceLocation.withDefaultNamespace(recipe.id);
-            helper.assertValueEqual(actual.id(), id, "The ingredients match the real loaded vanilla recipe " + id);
+            helper.assertValueEqual(actual.id(), recipe.id, "The ingredients match the real loaded recipe " + recipe.id);
             helper.assertTrue(menu.stillValid(player), "The player uses a valid inventory or physically placed workbench");
             helper.assertTrue(menu.getSlot(0).getItem().is(recipe.output), "The real result slot previews the requested vanilla item");
             helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), recipe.outputCount, "The result preview shows the expected full batch");
-            var rule = TimedCraftingRecipes.get(id);
-            helper.assertTrue(rule != null, "The vanilla recipe has an explicit R196 manufacturing rule");
+            var rule = TimedCraftingRecipes.get(recipe.id);
+            helper.assertTrue(rule != null, "The recipe has an explicit R196 manufacturing rule");
             helper.assertValueEqual(rule.difficulty(), recipe.difficulty, "R196 difficulty is calculated for the complete output batch");
-            helper.assertTrue(rule.requiredBench() == null, "These vanilla recipes need no special material workbench");
-            period = TimedCraftingRules.period(recipe.difficulty, 0, workbench ? .2F : 0F, false);
+            helper.assertTrue(java.util.Objects.equals(rule.requiredBench(), recipe.requiredBench), "Workbench minimum for " + recipe.id);
+            period = TimedCraftingRules.period(recipe.difficulty, 0, modifier, false);
             helper.assertValueEqual(TimedCraftingController.period(player, menu), period, "The real menu uses the R196 period, including its actual bench speed");
             assertAmounts(0);
         }

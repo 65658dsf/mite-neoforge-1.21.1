@@ -1186,7 +1186,6 @@
   "jei.mite.material_upgrade_table": "最低阶锻造台：%s",
   "jei.mite.material_upgrade_table_time": "%s：%s 秒",
   "jei.mite.material_upgrade_speed": "锻造耗时缩短 1/%s",
-  "jei.mite.workbench_required": "所需工作台：%s",
   "jei.mite.anvil_example": "默认品质、示例损伤；实际恢复量以放入装备为准",
   "jei.mite.anvil_qualification": "需要具备该品质的制作能力；修理本身不扣经验",
   "jei.mite.anvil_preservation": "保留左侧装备的品质、附魔及颜色",

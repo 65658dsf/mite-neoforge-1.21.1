@@ -200,10 +200,13 @@ public final class SmithingJeiLayoutAudit {
                         .map(material -> item("mite:" + material + "_smithing_table"))
                         .allMatch(expected -> nativeCatalysts.stream().anyMatch(actual -> ItemStack.matches(actual, expected))),
                 "All four MITE smithing tables are catalysts for native smithing recipes");
-        for (String material : TABLE_MATERIALS) {
+        for (int tier = 0; tier < TABLE_MATERIALS.size(); tier++) {
+            String material = TABLE_MATERIALS.get(tier);
             List<ItemStack> catalysts = workbenchCatalysts.getOrDefault(workbenchCategoryId(material), List.of());
-            check(catalysts.size() == 1 && ItemStack.matches(catalysts.getFirst(), item("mite:" + material + "_crafting_table")),
-                    "Only the matching workbench is a category-wide catalyst for " + material);
+            var expected = TABLE_MATERIALS.subList(tier, TABLE_MATERIALS.size());
+            check(catalysts.size() == expected.size() && expected.stream()
+                            .allMatch(bench -> catalysts.stream().anyMatch(stack -> stack.is(item("mite:" + bench + "_crafting_table").getItem()))),
+                    "Every workbench of the same tier or higher is a category-wide catalyst for " + material);
         }
         check(otherCalls[0] > 0, "The actual plugin also retains its other workstation catalyst registrations");
     }

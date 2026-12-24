@@ -50,6 +50,56 @@ public final class FletchingGameTests {
     private FletchingGameTests() {}
 
     @GameTest(template = "empty")
+    public static void materialFletchingTablesCanBeBuiltOnEveryEligibleWorkbench(GameTestHelper helper) {
+        var pages = WorkbenchJeiRecipes.groupedIndex(helper.getLevel()).recipes();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getFoodData().setFoodLevel(6);
+        player.getInventory().clearContent();
+        try {
+            for (var bench : MiteWorkbenches.TABLES.entrySet()) {
+                var menu = (CraftingMenu) open(helper, player, bench.getValue().get());
+                for (var target : MiteFletchingTables.TABLES.entrySet()) {
+                    var output = target.getValue().get().asItem();
+                    var page = pages.stream().filter(p -> p.output().is(output)).findFirst().orElseThrow();
+                    Material minimum = switch (target.getKey()) {
+                        case "obsidian", "copper", "silver", "gold" -> Material.FLINT;
+                        case "iron" -> Material.COPPER;
+                        case "ancient_metal" -> Material.IRON;
+                        case "mithril" -> Material.ANCIENT_METAL;
+                        case "adamantium" -> Material.MITHRIL;
+                        case "vibranium" -> Material.ADAMANTIUM;
+                        default -> throw new AssertionError(target.getKey());
+                    };
+                    boolean allowed = Material.byId(bench.getKey()).durability >= minimum.durability;
+                    String context = target.getKey() + " fletching table on " + bench.getKey() + " workbench";
+                    helper.assertValueEqual(page.compatibleWorkstations().contains(bench.getValue().getId().toString()),
+                            allowed, "JEI eligibility for " + context);
+                    menu.getSlot(1).set(page.inputs().getFirst().getFirst().copy());
+                    menu.getSlot(4).set(new ItemStack(Items.FLETCHING_TABLE));
+                    if (allowed) {
+                        helper.assertTrue(menu.getSlot(0).getItem().is(output), "Missing preview for " + context);
+                        int before = player.getInventory().countItem(output);
+                        TimedCraftingTestSupport.craftOne(helper, player, menu,
+                                bench.getKey().equals(minimum.id) ? ClickType.PICKUP : ClickType.QUICK_MOVE);
+                        helper.assertValueEqual(player.getInventory().countItem(output), before + 1, "Expected one " + context);
+                        helper.assertTrue(!menu.getSlot(1).hasItem() && !menu.getSlot(4).hasItem(), "Consumed both inputs for " + context);
+                    } else {
+                        helper.assertFalse(menu.getSlot(0).hasItem(), "Unexpected preview for " + context);
+                        helper.assertFalse(TimedCraftingController.start(player, menu), "Cannot start " + context);
+                        menu.getSlot(1).set(ItemStack.EMPTY);
+                        menu.getSlot(4).set(ItemStack.EMPTY);
+                    }
+                }
+            }
+        } finally {
+            player.closeContainer();
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void realFletchingMenusAcceptTheirTierAndEveryLowerTier(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);

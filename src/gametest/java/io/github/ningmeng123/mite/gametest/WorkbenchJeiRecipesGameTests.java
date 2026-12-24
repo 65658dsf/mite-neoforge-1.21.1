@@ -29,7 +29,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -350,6 +349,34 @@ public final class WorkbenchJeiRecipesGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void allWorkbenchPagesPreviewOnEveryEqualOrHigherTier(GameTestHelper helper) {
+        var profiles = WorkbenchJeiRecipes.profiles();
+        var pages = WorkbenchJeiRecipes.groupedIndex(helper.getLevel()).recipes().stream()
+                .filter(page -> ALL_TABLES.contains(page.workstationId())).toList();
+        helper.assertFalse(pages.isEmpty(), "The server loaded workbench recipes");
+        for (String table : ALL_TABLES) {
+            try (Fixture fixture = new Fixture(helper, table)) {
+                for (var page : pages) {
+                    boolean eligible = profiles.get(table).capacity() >= page.requiredCapacity();
+                    String context = page.displayId() + " on " + table;
+                    helper.assertValueEqual(page.compatibleWorkstations().contains(table), eligible, "JEI eligibility for " + context);
+                    if (!eligible) continue;
+                    fixture.menu.beginPlacingRecipe();
+                    fixture.grid.clearContent();
+                    for (int slot = 0; slot < page.inputs().size(); slot++) {
+                        var choices = page.inputs().get(slot);
+                        if (!choices.isEmpty()) fixture.grid.setItem(slot / page.width() * 3 + slot % page.width(),
+                                choices.getFirst().copy());
+                    }
+                    fixture.menu.finishPlacingRecipe(page.source());
+                    helper.assertTrue(fixture.menu.getSlot(0).getItem().is(page.output().getItem()), "Missing preview for " + context);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void realPlacedTablesRejectAndManufactureTheSameCopperEquipmentShownInPages(GameTestHelper helper) {
         var pages = WorkbenchJeiRecipes.build(helper.getLevel());
         try (Fixture low = new Fixture(helper, "mite:obsidian_crafting_table")) {
@@ -539,7 +566,7 @@ public final class WorkbenchJeiRecipesGameTests {
         private final GameTestHelper helper;
         private final ServerPlayer player;
         private final EmbeddedChannel channel;
-        private final AbstractContainerMenu menu;
+        private final CraftingMenu menu;
         private final CraftingContainer grid;
         private final BlockPos table;
         private final BlockState original;

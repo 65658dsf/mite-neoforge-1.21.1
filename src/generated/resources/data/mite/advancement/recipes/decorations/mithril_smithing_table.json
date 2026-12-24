@@ -1,11 +1,15 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_matching_workbench": {
+    "has_compatible_workbench": {
       "conditions": {
         "items": [
           {
-            "items": "mite:mithril_crafting_table"
+            "items": [
+              "mite:mithril_crafting_table",
+              "mite:adamantium_crafting_table",
+              "mite:vibranium_crafting_table"
+            ]
           }
         ]
       },
@@ -21,7 +25,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_matching_workbench"
+      "has_compatible_workbench"
     ]
   ],
   "rewards": {
