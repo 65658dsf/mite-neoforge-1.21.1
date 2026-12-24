@@ -1,7 +1,10 @@
 package io.github.ningmeng123.mite.mixin;
 
+import io.github.ningmeng123.mite.enchantment.R196BookAnvil;
 import io.github.ningmeng123.mite.registry.MiteTools;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.neoforged.neoforge.common.extensions.IItemStackExtension;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -9,13 +12,8 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(ItemStack.class)
 public abstract class ToolEnchantmentValueMixin implements IItemStackExtension {
     @Override
-    public boolean supportsEnchantment(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
-        ItemStack stack = (ItemStack)(Object)this;
-        if (!io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments.enabled(enchantment)) return false;
-        var definition = enchantment.unwrapKey().map(key ->
-                io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog.definition(key.location().toString())).orElse(null);
-        return definition == null ? stack.getItem().supportsEnchantment(stack, enchantment)
-                : io.github.ningmeng123.mite.enchantment.R196BookAnvil.supportsBook(enchantment, stack);
+    public boolean supportsEnchantment(Holder<Enchantment> enchantment) {
+        return R196BookAnvil.supportsBook(enchantment, (ItemStack)(Object)this);
     }
 
     @Override

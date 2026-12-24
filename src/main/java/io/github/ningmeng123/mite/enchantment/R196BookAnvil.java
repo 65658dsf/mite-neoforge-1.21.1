@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.crafting.MaterialAnvilRules;
 import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
+import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -23,17 +24,13 @@ public final class R196BookAnvil {
         return EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet().stream().anyMatch(entry -> definition(entry.getKey()) != null);
     }
     public static boolean supportsBook(Holder<Enchantment> enchantment, ItemStack stack) {
-        if (!ConfiguredEnchantments.enabled(enchantment)) return false;
+        if (stack.isEmpty() || stack.is(Items.BOOK) || !ConfiguredEnchantments.enabled(enchantment)) return false;
         // Books store any enabled, compatible enchantment without equipment target restrictions.
         if (stack.is(Items.ENCHANTED_BOOK)) return true;
-        var definition = definition(enchantment);
-        if (definition == null) return stack.getItem() instanceof PhantomBladeItem
-                ? stack.supportsEnchantment(enchantment) : enchantment.value().canEnchant(stack);
-        // Modern anvil adaptation: leather accepts Unbreaking books, including source levels IV/V.
-        // Keep the table's original metal-only candidate predicate in the source catalogue.
-        return definition.supported(stack) || definition.resourceId().equals("minecraft:unbreaking")
-                && (stack.is(Items.LEATHER_HELMET) || stack.is(Items.LEATHER_CHESTPLATE)
-                || stack.is(Items.LEATHER_LEGGINGS) || stack.is(Items.LEATHER_BOOTS));
+        if (!VanillaTableEnchanting.supportsBook(stack, enchantment)) return false;
+        // Match the source transfer gate without blocking native book-only equipment such as elytra.
+        return R196EnchantmentTable.enchantability(stack) > 0 || definition(enchantment) == null
+                || !R196EnchantmentTable.isSourceEquipment(stack);
     }
     private static MaterialAnvilRules.Plan rejected() { return new MaterialAnvilRules.Plan(ItemStack.EMPTY, 0, 0, false); }
 
@@ -92,23 +89,22 @@ public final class R196BookAnvil {
         if (!book) return second.isEnchanted() ? rejected() : null;
         if (first.getMaxStackSize() != 1 || !combiningBooks && R196EnchantmentTable.enchantability(first) < 1) return rejected();
         ItemEnchantments stored = second.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-        boolean applicableSource = stored.entrySet().stream().anyMatch(entry -> {
-            var definition = definition(entry.getKey());
-            return ConfiguredEnchantments.enabled(entry.getKey()) && definition != null && supportsBook(entry.getKey(), first);
-        });
+        boolean applicableSource = stored.keySet().stream().anyMatch(holder -> definition(holder) != null && supportsBook(holder, first));
         // An irrelevant source entry must not make an otherwise modern-only transfer free.
-        if (!blade && !combiningBooks && !applicableSource && stored.entrySet().stream().anyMatch(entry -> definition(entry.getKey()) == null
-                && entry.getKey().value().canEnchant(first))) return null;
+        if (!blade && !combiningBooks && !applicableSource && stored.keySet().stream().anyMatch(holder -> definition(holder) == null
+                && supportsBook(holder, first))) return null;
         ItemEnchantments.Mutable resultEnchantments = new ItemEnchantments.Mutable(
                 EnchantmentHelper.getEnchantmentsForCrafting(first));
+        // Phantom blades inherit the matching sword's material rules for both targets and conflicts.
+        ItemStack conflictTarget = first.getItem() instanceof PhantomBladeItem phantom
+                ? new ItemStack(MitePhantomBlades.sword(phantom.material())) : first;
         boolean changed = false;
         for (var entry : stored.entrySet()) {
-            if (!ConfiguredEnchantments.enabled(entry.getKey())) continue;
-            var definition = definition(entry.getKey());
             if (!supportsBook(entry.getKey(), first)) continue;
+            var definition = definition(entry.getKey());
             // Check both retained and newly added entries; the same enchantment is an upgrade candidate.
             if (resultEnchantments.keySet().stream().anyMatch(previous -> !previous.equals(entry.getKey())
-                    && !MiteExtensions.policy().anvilEnchantmentsCompatible(first, previous, entry.getKey(),
+                    && !MiteExtensions.policy().anvilEnchantmentsCompatible(conflictTarget, previous, entry.getKey(),
                             Enchantment.areCompatible(previous, entry.getKey())))) return rejected();
             int current = resultEnchantments.getLevel(entry.getKey());
             int incoming = entry.getIntValue();

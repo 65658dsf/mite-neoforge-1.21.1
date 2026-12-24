@@ -153,13 +153,14 @@ public final class R196EnchantmentCatalog {
             return blade.accepts(id, sword -> supported(id, sword));
         return io.github.ningmeng123.mite.api.MiteExtensions.policy().enchantmentApplicable(id, stack, nativeSupported(id, stack));
     }
-    private static boolean nativeSupported(String id, ItemStack stack) {
+    static boolean nativeSupported(String id, ItemStack stack) {
         Definition definition = definition(id);
         if (definition == null || stack.isEmpty() || io.github.ningmeng123.mite.item.RemovedDiamondEquipment.isRemoved(stack)) return false;
         ToolFamily family = family(stack);
         boolean armor = stack.getItem() instanceof ArmorItem && !(stack.getItem() instanceof AnimalArmorItem);
         ArmorItem.Type type = armor ? ((ArmorItem)stack.getItem()).getType() : null;
         boolean sword = family == ToolFamily.SWORD || family == ToolFamily.DAGGER || family == ToolFamily.KNIFE;
+        boolean sharpWeapon = sword || family == ToolFamily.BATTLE_AXE || family == ToolFamily.SCYTHE;
         boolean cudgel = family == ToolFamily.CUDGEL || family == ToolFamily.CLUB;
         return switch (definition.id()) {
             case "protection", "fire_protection" -> armor;
@@ -168,8 +169,8 @@ public final class R196EnchantmentCatalog {
             case "respiration", "aqua_affinity" -> type == ArmorItem.Type.HELMET;
             case "thorns", "regeneration", "endurance" -> type == ArmorItem.Type.CHESTPLATE;
             case "free_action" -> type == ArmorItem.Type.LEGGINGS;
-            case "sharpness" -> sword || family == ToolFamily.BATTLE_AXE || family == ToolFamily.SCYTHE;
-            case "smite" -> family == ToolFamily.WAR_HAMMER;
+            case "sharpness" -> sharpWeapon;
+            case "smite" -> sharpWeapon || family == ToolFamily.WAR_HAMMER;
             case "bane_of_arthropods", "fire_aspect" -> sword;
             case "knockback", "stun" -> cudgel || family == ToolFamily.WAR_HAMMER;
             case "looting" -> cudgel || sword;

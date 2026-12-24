@@ -71,7 +71,7 @@ SWORD_FAMILIES = set(FAMILIES) - {"sai", "greataxe", "halberd", "greathammer", "
 # Matches SimplySwordsCompat.durabilityFamily and R196EnchantmentCatalog.supported.
 ENCHANT_FAMILIES = {
     "sharpness": SWORD_FAMILIES | {"sai", "greataxe", "halberd", "scythe"},
-    "smite": {"greathammer"},
+    "smite": {"greathammer"},  # Also inherits the Sharpness tag below.
     "bane_of_arthropods": SWORD_FAMILIES | {"sai"},
     "fire_aspect": SWORD_FAMILIES | {"sai"},
     "knockback": {"greathammer"},
@@ -367,6 +367,8 @@ def main() -> None:
             supported = [item for item in native_ids if native_family(item) in allowed]
             supported.extend(entry["id"] for entry in entries if entry["family"] in allowed
                              and not (enchantment == "vampiric" and entry["material"] in {"silver", "mithril"}))
+            if enchantment == "smite":
+                supported.append("#mite:simplyswords/enchantable/sharpness")
             put(f"data/mite/tags/item/simplyswords/enchantable/{enchantment}.json", optional(supported))
 
     for locale, names in translations.items():

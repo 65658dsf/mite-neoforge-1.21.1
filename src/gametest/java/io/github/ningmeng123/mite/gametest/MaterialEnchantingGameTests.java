@@ -241,6 +241,8 @@ public final class MaterialEnchantingGameTests {
             var input = new ItemStack(Items.IRON_SWORD);
             helper.assertTrue(VanillaTableEnchanting.select(input, 30, new SelectionRandom(.5F), List.of(sharpness), 100).isEmpty(),
                     "An extension's applicability restriction also overrides a matching native primary-item tag");
+            helper.assertFalse(input.supportsEnchantment(sharpness),
+                    "A matching native sword category cannot bypass the extension's book restriction");
         } finally {
             policy.set(null, original);
         }

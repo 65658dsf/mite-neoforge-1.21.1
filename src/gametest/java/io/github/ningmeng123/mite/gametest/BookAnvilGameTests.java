@@ -2,13 +2,18 @@ package io.github.ningmeng123.mite.gametest;
 
 import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.block.entity.MaterialAnvilBlockEntity;
+import io.github.ningmeng123.mite.compat.simplyswords.SimplySwordsCompat;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.crafting.AnvilExperienceAccess;
 import io.github.ningmeng123.mite.crafting.WorkbenchRules;
+import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
 import io.github.ningmeng123.mite.enchantment.R196BookAnvil;
+import io.github.ningmeng123.mite.enchantment.VanillaTableEnchanting;
+import io.github.ningmeng123.mite.item.RemovedDiamondEquipment;
 import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
 import io.github.ningmeng123.mite.registry.MiteFunctionalBlocks;
+import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import java.lang.reflect.Field;
@@ -17,15 +22,18 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -44,6 +52,121 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class BookAnvilGameTests {
     private BookAnvilGameTests() {}
+
+    @GameTest(template = "empty")
+    public static void everyTableTargetAcceptsTheSameBookAtItsMaterialLimit(GameTestHelper helper) {
+        var pool = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getTag(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow();
+        int checked = 0;
+        try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
+            for (Item item : BuiltInRegistries.ITEM) {
+                var stack = new ItemStack(item);
+                if (stack.isEmpty() || stack.is(Items.BOOK) || RemovedDiamondEquipment.isRemoved(stack)
+                        || !stack.isEnchantable() || VanillaTableEnchanting.selectionEnchantability(stack) < 1) continue;
+                for (var enchantment : pool) {
+                    if (!ConfiguredEnchantments.enabled(enchantment) || !VanillaTableEnchanting.primaryItem(stack, enchantment)) continue;
+                    var key = enchantment.unwrapKey().orElseThrow();
+                    int level = VanillaTableEnchanting.maximumLevel(stack, enchantment);
+                    f.prepare(stack, book(helper, new Entry(key, level)));
+                    var preview = f.menu.getSlot(2).getItem();
+                    helper.assertTrue(stack.supportsEnchantment(enchantment) && preview.is(item)
+                                    && preview.getTagEnchantments().getLevel(enchantment) == level && f.menu.getSlot(2).mayPickup(f.owner),
+                            "Table target must accept a book at the same rank: " + item + " / " + key.location() + " " + level);
+                    checked++;
+                }
+            }
+        }
+        helper.assertTrue(checked > 0, "The registry contains enabled table candidates");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void nativeBookTargetsIncludeSecondaryEquipmentWithoutExpandingTableChoices(GameTestHelper helper) {
+        record Target(Item item, ResourceKey<Enchantment> key, boolean secondary) {}
+        var registry = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        for (var target : List.of(new Target(Items.IRON_AXE, Enchantments.SHARPNESS, true),
+                new Target(Items.IRON_HELMET, Enchantments.THORNS, true), new Target(Items.MACE, Enchantments.SMITE, true),
+                new Target(Items.ELYTRA, Enchantments.UNBREAKING, false), new Target(Items.CROSSBOW, Enchantments.UNBREAKING, false),
+                new Target(Items.TRIDENT, Enchantments.UNBREAKING, false), new Target(Items.MACE, Enchantments.UNBREAKING, false)))
+                try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
+            var input = new ItemStack(target.item());
+            var enchantment = registry.getHolderOrThrow(target.key());
+            if (target.secondary()) helper.assertFalse(VanillaTableEnchanting.primaryItem(input, enchantment),
+                    "A book-only combination must stay out of the table: " + target);
+            f.prepare(input, book(helper, new Entry(target.key(), 3)));
+            f.menu.clicked(2, 0, ClickType.PICKUP, f.owner);
+            var result = f.menu.getCarried();
+            helper.assertTrue(result.is(target.item()) && result.getTagEnchantments().getLevel(enchantment) == 3,
+                    "A native book must work on this equipment: " + target);
+            helper.assertValueEqual(f.owner.totalExperience, 2000, "Book pickup costs 8000 XP once");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void mixedBookAddsOnlyApplicableEntriesAndKeepsExistingWeaponEnchantments(GameTestHelper helper) {
+        var sword = new ItemStack(MiteTools.get("vibranium_sword"));
+        sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SMITE), 5);
+        try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
+            f.prepare(sword, book(helper, new Entry(Enchantments.KNOCKBACK, 2), new Entry(Enchantments.UNBREAKING, 5),
+                    new Entry(Enchantments.SWEEPING_EDGE, 3), new Entry(Enchantments.EFFICIENCY, 4)));
+            f.menu.clicked(2, 0, ClickType.PICKUP, f.owner);
+            var result = f.menu.getCarried();
+            helper.assertTrue(result.is(sword.getItem()) && result.getTagEnchantments().size() == 4
+                            && stored(helper, result, Enchantments.SMITE) == 5 && stored(helper, result, Enchantments.KNOCKBACK) == 2
+                            && stored(helper, result, Enchantments.UNBREAKING) == 5 && stored(helper, result, Enchantments.SWEEPING_EDGE) == 3,
+                    "The sword keeps Smite and gains all three compatible entries without Efficiency");
+            helper.assertValueEqual(f.owner.totalExperience, 2000, "Multiple applied entries share one book fee");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void smiteBooksApplyToBladedWeaponsAndWarHammersThroughAnvilPickup(GameTestHelper helper) {
+        var smite = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SMITE);
+        List<Item> weapons = new ArrayList<>(List.of(MiteTools.get("vibranium_sword"), Items.IRON_SWORD,
+                MiteTools.get("copper_sword"), MiteTools.get("mithril_dagger"), MiteTools.get("vibranium_knife"),
+                MiteTools.get("adamantium_battle_axe"), MiteTools.get("iron_scythe"), MiteTools.get("iron_war_hammer"),
+                MitePhantomBlades.get("vibranium")));
+        if (SimplySwordsCompat.enabled()) for (String family : SimplySwordsCompat.families()) {
+            weapons.add(SimplySwordsCompat.weapon("vibranium", family));
+        }
+        for (Item weapon : weapons) try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
+            ItemStack input = new ItemStack(weapon);
+            f.prepare(input, book(helper, new Entry(Enchantments.SMITE, 5)));
+            ItemStack preview = f.menu.getSlot(2).getItem().copy();
+            helper.assertTrue(preview.is(weapon) && preview.getTagEnchantments().getLevel(smite) == 5,
+                    "A Smite V book produces an enchanted weapon in the anvil preview: " + weapon);
+            helper.assertTrue(input.supportsEnchantment(smite) && smite.value().definition().supportedItems().contains(input.getItemHolder()),
+                    "Stack and registry support agree on Smite: " + weapon);
+            assertFee(helper, f.menu, 8000);
+            f.menu.clicked(2, 0, ClickType.PICKUP, f.owner);
+            helper.assertTrue(ItemStack.matches(f.menu.getCarried(), preview), "Pickup delivers the preview: " + weapon);
+            helper.assertTrue(f.menu.getSlot(0).getItem().isEmpty() && f.menu.getSlot(1).getItem().isEmpty(),
+                    "Pickup consumes the weapon and book once");
+            helper.assertValueEqual(f.owner.totalExperience, 2000, "Smite costs the usual 8000 XP once");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void smiteBooksStillRejectConflictingDamageEnchantmentsAndNonWeapons(GameTestHelper helper) {
+        var registry = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
+            for (var conflict : List.of(Enchantments.SHARPNESS, Enchantments.BANE_OF_ARTHROPODS)) {
+                var sword = new ItemStack(Items.IRON_SWORD);
+                sword.enchant(registry.getHolderOrThrow(conflict), 1);
+                f.prepare(sword, book(helper, new Entry(Enchantments.SMITE, 5)));
+                helper.assertTrue(f.menu.getSlot(2).getItem().isEmpty(), "Smite conflicts with " + conflict.location());
+            }
+            for (Item item : List.of(Items.WOODEN_SWORD, MiteTools.get("vibranium_pickaxe"), Items.IRON_CHESTPLATE)) {
+                if (MiteExtensions.policy().enchantmentApplicable("minecraft:smite", new ItemStack(item), false)) continue;
+                f.prepare(new ItemStack(item), book(helper, new Entry(Enchantments.SMITE, 5)));
+                helper.assertTrue(f.menu.getSlot(2).getItem().isEmpty(), "Smite remains inapplicable to " + item);
+            }
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty")
     public static void vibraniumLimitsApplyThroughRealAnvilPickupAndPreservePointFees(GameTestHelper helper)
@@ -96,6 +219,14 @@ public final class BookAnvilGameTests {
             helper.assertTrue(R196BookAnvil.plan(book(helper, new Entry(Enchantments.PROTECTION, 4)),
                     book(helper, new Entry(Enchantments.FIRE_PROTECTION, 4))).output().isEmpty(),
                     "Ordinary books retain their original conflict rules without a high-tier target");
+            var sharpness = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SHARPNESS);
+            for (String material : List.of("iron", "vibranium")) {
+                var blade = new ItemStack(MitePhantomBlades.get(material));
+                blade.enchant(sharpness, 1);
+                var plan = R196BookAnvil.plan(blade, book(helper, new Entry(Enchantments.SMITE, 1)));
+                helper.assertValueEqual(plan.allowed(), material.equals("vibranium"),
+                        "A phantom blade inherits its sword's material-specific conflict rules");
+            }
         }
         helper.succeed();
     }
@@ -158,11 +289,11 @@ public final class BookAnvilGameTests {
     public static void compatibleSourceAndModernBooksMergeInEitherOrderWithStoredEntriesAndFees(GameTestHelper helper) {
         List<Merge> cases = List.of(
                 new Merge(List.of(new Entry(Enchantments.EFFICIENCY, 2)), List.of(new Entry(Enchantments.UNBREAKING, 3)), 8000, 550),
-                new Merge(List.of(new Entry(Enchantments.UNBREAKING, 4)), List.of(new Entry(Enchantments.MENDING, 1)), 8000, 550),
-                new Merge(List.of(new Entry(Enchantments.MENDING, 1)), List.of(new Entry(Enchantments.UNBREAKING, 4)), 8000, 550),
+                new Merge(List.of(new Entry(Enchantments.UNBREAKING, 4)), List.of(new Entry(Enchantments.MULTISHOT, 1)), 8000, 550),
+                new Merge(List.of(new Entry(Enchantments.MULTISHOT, 1)), List.of(new Entry(Enchantments.UNBREAKING, 4)), 8000, 550),
                 new Merge(List.of(new Entry(Enchantments.EFFICIENCY, 2)),
-                        List.of(new Entry(Enchantments.UNBREAKING, 3), new Entry(Enchantments.MENDING, 1)), 8000, 720),
-                new Merge(List.of(new Entry(Enchantments.MENDING, 1)), List.of(new Entry(Enchantments.QUICK_CHARGE, 2)), 8000, 330));
+                        List.of(new Entry(Enchantments.UNBREAKING, 3), new Entry(Enchantments.MULTISHOT, 1)), 8000, 720),
+                new Merge(List.of(new Entry(Enchantments.MULTISHOT, 1)), List.of(new Entry(Enchantments.QUICK_CHARGE, 2)), 8000, 330));
         for (Merge merge : cases) for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE))
                 try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
             f.prepare(book(helper, merge.first.toArray(Entry[]::new)), book(helper, merge.second.toArray(Entry[]::new)));
@@ -198,8 +329,8 @@ public final class BookAnvilGameTests {
                 new Merge(List.of(new Entry(Enchantments.SHARPNESS, 2)), List.of(new Entry(Enchantments.SMITE, 2)), 0, 0),
                 new Merge(List.of(new Entry(Enchantments.SILK_TOUCH, 1)), List.of(new Entry(Enchantments.FORTUNE, 3)), 0, 0),
                 new Merge(List.of(new Entry(Enchantments.PROTECTION, 4)), List.of(new Entry(Enchantments.BLAST_PROTECTION, 4)), 0, 0),
-                new Merge(List.of(new Entry(Enchantments.UNBREAKING, 2), new Entry(Enchantments.MENDING, 1)),
-                        List.of(new Entry(Enchantments.INFINITY, 1)), 0, 0));
+                new Merge(List.of(new Entry(Enchantments.UNBREAKING, 2), new Entry(Enchantments.MULTISHOT, 1)),
+                        List.of(new Entry(Enchantments.PIERCING, 1)), 0, 0));
         for (Merge merge : rejected) for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE))
                 try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
             ItemStack first = book(helper, merge.first.toArray(Entry[]::new));

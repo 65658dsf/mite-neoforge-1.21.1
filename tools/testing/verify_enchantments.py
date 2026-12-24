@@ -2,7 +2,7 @@
 
 This audit does not call the Java production catalogue, support predicates or selection helper.
 Source item eligibility comes from the recorded old runtime IDs and earlier equipment evidence.
-Modern level adaptations are Protection V and Sharpness VII; their R196 evidence stays unchanged.
+Modern adaptations include Protection V, Sharpness VII and Smite on bladed weapons.
 Author: NingMeng123
 """
 
@@ -66,7 +66,9 @@ def main() -> int:
         298: "minecraft:leather_helmet", 299: "minecraft:leather_chestplate", 300: "minecraft:leather_leggings", 301: "minecraft:leather_boots",
         306: "minecraft:iron_helmet", 307: "minecraft:iron_chestplate", 308: "minecraft:iron_leggings", 309: "minecraft:iron_boots",
     })
-    source_items = {item for row in expected for item in row["supported_items"]["runtime_registered_item_ids_matching_predicate"]}
+    source_support = {row["suggested_modern_id"]: set(row["supported_items"]["runtime_registered_item_ids_matching_predicate"])
+                      for row in expected}
+    source_items = set().union(*source_support.values())
     excluded = set(range(1050, 1058))
     check(source_items - set(mapped) == excluded, "Only the eight previously user-excluded metal knives lack a modern mapping")
     report["source_item_mappings"] = {
@@ -201,9 +203,13 @@ def main() -> int:
                   and optional_entries[0]["id"] == f"#mite:simplyswords/enchantable/{name}"
                   and optional_entries[0]["required"] is False,
                   f"Source support has only its exact optional Simply Swords tag: {resource_id}")
-            old_eligible = set(source["supported_items"]["runtime_registered_item_ids_matching_predicate"])
+            eligible = source_support[resource_id]
+            if resource_id == "minecraft:smite":
+                eligible = eligible | source_support["minecraft:sharpness"]
+                report["modern_adaptations"][resource_id] = {"additional_support": "minecraft:sharpness"}
+                check("mite:vibranium_sword" in values, "Smite supports the modern vibranium sword")
             for old in source_items & set(mapped):
-                check((mapped[old] in values) == (old in old_eligible), f"Independently extracted supported item {legacy}/{old}/{mapped[old]}")
+                check((mapped[old] in values) == (old in eligible), f"Independently extracted supported item {legacy}/{old}/{mapped[old]}")
             check(not values.intersection({"minecraft:crossbow", "minecraft:trident", "minecraft:mace", "minecraft:elytra"}), f"Modern-only device is not accidentally source equipment: {resource_id}")
             check(("minecraft:shield" in values) == (resource_id == "minecraft:unbreaking"),
                   f"Modern shield source-support adaptation is exactly Unbreaking: {resource_id}")
@@ -244,7 +250,7 @@ def main() -> int:
         added = {value for value in source_ids if value.startswith("mite:")}
         for name in ["in_enchanting_table", "tradeable", "on_random_loot", "non_treasure"]:
             tag = read_json(generated_file("tags/enchantment", "minecraft:" + name))
-            expected_tag = added | {"mite:lunge"}
+            expected_tag = added | {"mite:lunge", "mite:swift_strike"}
             check(tag["replace"] is False and set(tag["values"]) == expected_tag, f"New enchantment availability is additive for modern tags: {name}")
         check({p.stem for p in (generated / "minecraft/enchantment").glob("*.json")} == {x.split(":", 1)[1] for x in source_ids if x.startswith("minecraft:")}, "Only the 21 old source-equivalent vanilla definitions are overridden")
         check({p.stem for p in (generated / "mite/enchantment").glob("*.json")} == {x.split(":", 1)[1] for x in added}, "Exactly 17 enabled MITE enchantments are generated")

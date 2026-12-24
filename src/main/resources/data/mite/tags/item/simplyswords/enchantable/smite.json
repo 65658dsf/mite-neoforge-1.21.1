@@ -148,6 +148,10 @@
     {
       "id": "mite:simplyswords_vibranium_greathammer",
       "required": false
+    },
+    {
+      "id": "#mite:simplyswords/enchantable/sharpness",
+      "required": false
     }
   ]
 }

@@ -3,7 +3,9 @@ package io.github.ningmeng123.mite.enchantment;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.item.RemovedDiamondEquipment;
 import io.github.ningmeng123.mite.item.WoodenClubBehavior;
 import io.github.ningmeng123.mite.phantom.PhantomBladeItem;
 import io.github.ningmeng123.mite.rules.WoodenClubRules;
@@ -195,32 +197,48 @@ public final class VanillaTableEnchanting {
     private static boolean tableCompatible(ItemStack stack, Holder<Enchantment> left, Holder<Enchantment> right) {
         boolean original = compatible(left, right) && R196EnchantmentCatalog.compatible(
                 left.unwrapKey().orElseThrow().location().toString(), right.unwrapKey().orElseThrow().location().toString());
-        return io.github.ningmeng123.mite.api.MiteExtensions.policy().tableEnchantmentsCompatible(stack, left, right, original);
+        return MiteExtensions.policy().tableEnchantmentsCompatible(stack, left, right, original);
     }
 
     /** Source registry overrides must not remove a native item's ordinary table enchantments. */
     public static boolean primaryItem(ItemStack stack, Holder<Enchantment> enchantment) {
-        if (stack.is(Items.BOOK)) return true;
-        String id = enchantment.unwrapKey().map(key -> key.location().toString()).orElse("");
-        if (stack.getItem() instanceof PhantomBladeItem blade)
-            return blade.accepts(id, sword -> primaryItem(sword, enchantment));
-        return io.github.ningmeng123.mite.api.MiteExtensions.policy()
-                .enchantmentApplicable(id, stack, nativePrimaryItem(stack, enchantment));
+        return stack.is(Items.BOOK) || matchesEquipment(stack, enchantment, true);
     }
 
-    private static boolean nativePrimaryItem(ItemStack stack, Holder<Enchantment> enchantment) {
-        if (stack.is(Items.WOODEN_SWORD)) return WoodenClubBehavior.allowsEnchantment(enchantment);
+    /** Books use the same equipment categories, including secondary targets such as axes and helmets. */
+    static boolean supportsBook(ItemStack stack, Holder<Enchantment> enchantment) {
+        return matchesEquipment(stack, enchantment, false);
+    }
+
+    private static boolean matchesEquipment(ItemStack stack, Holder<Enchantment> enchantment, boolean primary) {
+        if (stack.isEmpty() || RemovedDiamondEquipment.isRemoved(stack)) return false;
         String id = enchantment.unwrapKey().map(key -> key.location().toString()).orElse("");
+        if (stack.getItem() instanceof PhantomBladeItem blade)
+            return blade.accepts(id, sword -> matchesEquipment(sword, enchantment, primary));
+        // Apply add-on restrictions after combining the native category, source rule and item hook.
+        return MiteExtensions.policy().enchantmentApplicable(id, stack, defaultTarget(stack, enchantment, id, primary));
+    }
+
+    private static boolean defaultTarget(ItemStack stack, Holder<Enchantment> enchantment, String id, boolean primary) {
+        // The retained wooden_sword ID represents a club. Its source books include Stun.
+        if (stack.is(Items.WOODEN_SWORD)) return WoodenClubBehavior.allowsEnchantment(enchantment)
+                || !primary && R196EnchantmentCatalog.nativeSupported(id, stack);
         Profile vanilla = PROFILES.get(id);
-        if (vanilla == null) {
-            var source = R196EnchantmentCatalog.definition(id);
-            return stack.isPrimaryItemFor(enchantment) || source != null && source.supported(stack);
+        if (vanilla != null) {
+            if (matchesProfile(stack, vanilla, primary)) return true;
+            if (!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")) {
+                ItemStack equivalent = nativeEquipmentCategory(stack);
+                if (!equivalent.isEmpty() && matchesProfile(equivalent, vanilla, primary)) return true;
+            }
+            if (primary) return false;
         }
-        if (matchesItemSet(stack, vanilla.supportedItems()) && matchesItemSet(stack, vanilla.primaryItems())) return true;
-        if (BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")) return false;
-        ItemStack equivalent = nativeEquipmentCategory(stack);
-        return !equivalent.isEmpty() && matchesItemSet(equivalent, vanilla.supportedItems())
-                && matchesItemSet(equivalent, vanilla.primaryItems());
+        if (R196EnchantmentCatalog.nativeSupported(id, stack)) return true;
+        // The stack's supportsEnchantment hook enters this method, so delegate to the item directly.
+        return primary ? stack.isPrimaryItemFor(enchantment) : stack.getItem().supportsEnchantment(stack, enchantment);
+    }
+
+    private static boolean matchesProfile(ItemStack stack, Profile profile, boolean primary) {
+        return matchesItemSet(stack, profile.supportedItems()) && (!primary || matchesItemSet(stack, profile.primaryItems()));
     }
 
     /** Added materials inherit their native equipment category, including native primary-item restrictions. */
