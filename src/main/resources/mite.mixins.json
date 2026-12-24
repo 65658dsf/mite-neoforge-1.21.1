@@ -86,6 +86,7 @@
     "SimplySwordsUniqueLootMixin",
     "SimplySwordsImplicitComponentMixin",
     "SimplySwordsImplicitRegistryMixin",
+    "SimplySwordsRunicAnvilMixin",
     "AnvilDurabilityMenuMixin",
     "BlazeChargeAccess",
     "SourceStatusEffectInstanceMixin",

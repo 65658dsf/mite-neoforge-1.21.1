@@ -130,6 +130,7 @@ public final class BookAnvilGameTests {
                 MitePhantomBlades.get("vibranium")));
         if (SimplySwordsCompat.enabled()) for (String family : SimplySwordsCompat.families()) {
             weapons.add(SimplySwordsCompat.weapon("vibranium", family));
+            weapons.add(SimplySwordsCompat.weapon("runic", family));
         }
         for (Item weapon : weapons) try (Fixture f = new Fixture(helper, Blocks.ANVIL)) {
             ItemStack input = new ItemStack(weapon);
@@ -477,6 +478,7 @@ public final class BookAnvilGameTests {
             owner.moveTo(pos.getCenter());
             PlayerExperience.setTotal(owner, 10000);
             menu = new AnvilMenu(71, owner.getInventory(), ContainerLevelAccess.create(helper.getLevel(), pos));
+            owner.containerMenu = menu;
         }
 
         MaterialAnvilBlockEntity entity() { return (MaterialAnvilBlockEntity) helper.getLevel().getBlockEntity(pos); }
